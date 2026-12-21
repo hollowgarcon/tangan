@@ -49,7 +49,7 @@ export default {
     const W = (geo, color, x = 0, y = 0, z = 0, parent) => { const g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: color === FAR ? 0.35 : 0.1 })); g.castShadow = color !== FAR; g.receiveShadow = true; g.position.set(x, y, z); (parent || scene).add(g); return g; };
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 1.5)); const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 5, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -8, right: 8, top: 7, bottom: -2, near: 0.5, far: 24 }); scene.add(key);
     const CY = 0x8a8a8a, DIM = 0xcdcdcb, CO = 0xff2a1a, WH = 0x0c0c0c, FAR = 0xf2f2f0;   // FAR: the room itself stays down in the dots and colons
-    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), over = (x, y, r) => Math.hypot(HP.x - x, HP.y - y) < r;
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), over = (x, y, r) => E.stick(x, y, r);
     const setCol = (g, c) => { g.material.color.set(c); g.material.emissive.set(c); };
     const bars = (pts, m, parent, th = 0.05) => { for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b), o = new THREE.Mesh(B(len + th, th, th), m); o.position.copy(a).add(b).multiplyScalar(0.5); o.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); parent.add(o); } };
     const line = (pts, c) => { const g = new THREE.Group(); g.material = new THREE.MeshBasicMaterial({ color: c }); bars(pts, g.material, g); scene.add(g); return g; };

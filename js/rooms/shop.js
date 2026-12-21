@@ -51,7 +51,7 @@ export default {
     const mine = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.115, 1.7, 10), mat(0x30180e, { emissive: 0x160a06 })); mine.castShadow = true; mine.visible = false; mine.quaternion.setFromUnitVectors(V3(0, 1, 0), F); scene.add(mine);   // your own sleeve, seen only while he has hold of you
     const pin = { pos: V3(), quat: MINE, k: KP, curl: 0.62 }, upY = V3(0, 1, 0), wrist = V3(), av = V3();
     his.g.position.copy(REST); his.g.scale.setScalar(0.001);
-    let seen = 0, near = 0, turns = 0, dir = 0, peakY = 0, bothT = 0, out = 0, ended = false, pump = 0;
+    const sizes = []; let tipT = 0, seen = 0, near = 0, turns = 0, dir = 0, peakY = 0, bothT = 0, out = 0, ended = false, pump = 0;
     A.sample('handshake', null, 0);
     E.after(1.2, () => E.say('LB-01'));
     const stage = s => { E.setStage(s); A.sample('chime', A.sfx.tap, 0.5); };
@@ -69,7 +69,11 @@ export default {
         // once you have hold of him your hand is drawn clasped in his, and goes where the shake goes
         E.pin = held ? pin : null; mine.visible = held; if (held) { pin.pos.copy(his.g.position).add(CLASP); mine.position.copy(pin.pos).addScaledVector(F, -UP_ * 1.12 - 0.85); }
         if (!live) return;
-        if (st === 'show') { seen = input.present && !input.grasp ? seen + dt : 0; if (seen > 1.6) stage('reach'); }
+        if (st === 'show') {   // while he looks at your hand the game measures it: how big it is at rest, and whether there is light enough to see it by
+          const ok = input.present && !input.grasp; seen = ok ? seen + dt : 0; if (ok && seen > 0.5) sizes.push(input.rsize);
+          const big = input.rsize > 0.34, small = input.rsize < 0.085, dim = input.mode === 'hand' && input.luma < 42;
+          if (ok && (tipT -= dt) < 0) { tipT = 1; E.goal(dim ? 'It is dark where you are. Turn on a light, or he will lose sight of your hands.' : big ? 'Sit back a little. Your hand fills his whole view.' : small ? 'Come a little closer. He can barely see your hand.' : GOAL.show); }
+          if (seen > 1.8 && (!(big || small) || seen > 6)) { sizes.sort((a, b) => a - b); if (input.mode === 'hand' && sizes.length) E.calibrate(sizes[sizes.length >> 1]); stage('reach'); } }
         if (st === 'reach') { near = over() ? near + dt : 0; if (Math.hypot(HP.x - G.x, HP.y - G.y) < 0.9) E.progress(); if (near > 0.5) { stage('grip'); E.say('LB-02'); } }
         if (st === 'grip') { if (input.grasp && over()) { A.sample('handshake', A.sfx.thud, 0.8); turns = 0; dir = 0; peakY = HP.y; stage('shake'); } }
         if (st === 'shake') {

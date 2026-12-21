@@ -22,9 +22,10 @@ export const input = {
   depth: 1,               // hand size vs calibrated size (mouse: wheel)
   events: [],             // 'swipeL' 'swipeR' 'push'
   hands: [],              // raw landmark arrays (screen px) for the overlay
+  rsize: 0.18, luma: 110,   // the main hand's size in the picture, and how bright the picture is
   covered: false,         // the camera lens is covered (mouse: hold H)
   shapes: [],             // each hand in three dimensions: {p: 21 points, sigma: which face is the palm}
-  calibSize: 0.18,
+  calibSize: (() => { try { return +localStorage.getItem('tangan_cal') || 0.18; } catch { return 0.18; } })(),
 };
 
 let stageSvg = null;
@@ -144,7 +145,9 @@ const ease = [null, null];
 function settle(i, h) {
   const prev = ease[i], cur = h.shape.p;
   if (prev && prev.key === h.shape.key) { let move = 0; for (let j = 0; j < 21; j++) move = Math.max(move, Math.abs(cur[j][0] - prev.p[j][0]) + Math.abs(cur[j][1] - prev.p[j][1]));
-    const a = Math.min(1, 0.45 + move * 1.6); for (let j = 0; j < 21; j++) for (let k = 0; k < 3; k++) cur[j][k] = prev.p[j][k] + (cur[j][k] - prev.p[j][k]) * (k === 2 ? a * 0.7 : a); }
+    // seen edge-on or end-on the camera is guessing, so the hand is eased harder in exactly those poses
+    const w0 = cur[0], u5 = [cur[5][0] - w0[0], cur[5][1] - w0[1], cur[5][2] - w0[2]], u17 = [cur[17][0] - w0[0], cur[17][1] - w0[1], cur[17][2] - w0[2]], nz = Math.abs(u5[0] * u17[1] - u5[1] * u17[0]) / (Math.hypot(u5[1] * u17[2] - u5[2] * u17[1], u5[2] * u17[0] - u5[0] * u17[2], u5[0] * u17[1] - u5[1] * u17[0]) || 1);
+    const a = Math.min(1, 0.45 + move * 1.6) * (0.4 + 0.6 * Math.min(1, nz * 1.4)); for (let j = 0; j < 21; j++) for (let k = 0; k < 3; k++) cur[j][k] = prev.p[j][k] + (cur[j][k] - prev.p[j][k]) * (k === 2 ? a * 0.7 : a); }
   ease[i] = { p: cur, key: h.shape.key };
 }
 
@@ -160,7 +163,7 @@ function handFrame(now) {
     // a palm laid over the lens: the picture goes dark. Rooms can use that (Depth 300 hides this way).
     if (!lumaCtx) { const c = document.createElement('canvas'); c.width = 16; c.height = 12; lumaCtx = c.getContext('2d', { willReadFrequently: true }); }
     if ((lumaN++ & 1) === 0) { try { lumaCtx.drawImage(video, 0, 0, 16, 12); const d = lumaCtx.getImageData(0, 0, 16, 12).data; let l = 0; for (let i = 0; i < d.length; i += 4) l += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; l /= 192;
-        const cut = Math.max(14, Math.min(55, lumaBase * 0.38)); input.covered = input.covered ? l < cut * 1.5 : l < cut; if (!input.covered) lumaBase += (l - lumaBase) * 0.02; } catch { /* a frame that cannot be read changes nothing */ } }
+        const cut = Math.max(14, Math.min(55, lumaBase * 0.38)); input.covered = input.covered ? l < cut * 1.5 : l < cut; if (!input.covered) lumaBase += (l - lumaBase) * 0.02; input.luma = lumaBase; } catch { /* a frame that cannot be read changes nothing */ } }
     const res = input.covered ? { landmarks: [] } : landmarker.detectForVideo(video, now), hd = res.handedness || res.handednesses || [];
     let got = (res.landmarks || []).map((lm, i) => analyse(lm, res.worldLandmarks?.[i], hd[i]?.[0]?.categoryName || 'h' + i)).sort((a, b) => b.size - a.size);
     // the tracker sometimes reports one hand twice
@@ -195,7 +198,7 @@ function handFrame(now) {
   setGrasp(fist || pinch || now - graspAt < 170, now);   // one bad frame from the tracker does not make you drop what you are holding
   input.open = h.ext >= 4 && h.curl > 1.6;
   input.fingers = h.ext;                                             // fingers are counted on the main hand only
-  input.depth = h.rsize / input.calibSize;
+  input.rsize = h.rsize; input.depth = h.rsize / input.calibSize;
   // cursor: middle knuckle, mirrored, with gain toward the frame centre
   const [tx, ty] = mapPt(1 - h.cx, h.cy);
   const a = 0.35;

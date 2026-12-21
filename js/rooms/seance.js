@@ -115,7 +115,7 @@ export default {
     const snuff = (mistake) => { const cd = candles.filter(q => q.lit).pop(); if (!cd) return; cd.lit = false; cd.f.visible = false; lit--; A.sample('snuff', () => A.sfx.hiss(0.3)); drawMirror(shown, (7 - lit) / 7);
       if (lit <= 0) { A.sample('shriek', null, 1); rush = 1; ghost.visible = true; ghost.position.set(0, 2.6, -3.0); return E.die(); }
       if (lit === 4 || lit === 2 || (mistake && lit < 6)) { peek = lit === 2 ? 0.55 : 0.35; ghost.visible = true; ghost.position.set((Math.random() - 0.5) * 3, 2.3, -1.6); ghost.scale.setScalar(lit === 2 ? 1.3 : 0.9); E.scare(lit === 2 ? 0.7 : 0.45); } };
-    const over = (x, z, r) => Math.hypot(HP.x - x, HP.z - z) < r;
+    const over = (x, z, r) => E.stick(x, z, r, HP, true);
     E.after(0.9, () => E.say('AS-10')); E.after(14, () => E.stage === 'plan' && E.say('AS-11'));
 
     function play(dt, tt) {

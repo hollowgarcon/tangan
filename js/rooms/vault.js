@@ -96,7 +96,7 @@ export default {
     const colA = new THREE.Color(), colB = new THREE.Color(), tmpV = V3(); let fireAt = null, frostAt = null; const tmpW = V3(), LOCKP = V3(0, 2.35, 0);
     let tooth = 0, heat = 0, over = 0, quench = 0, ruined = 0, wz = 0, frozen = 0, burn = 0, woke = false, opened = 0, side = 1, hissT = 0, stepT = 0;
     E.after(1.0, () => E.say('DV-00')); E.after(9, () => { if (E.stage === 'gate') E.say('DV-20'); });
-    const near = (h, p, r) => h && Math.hypot(h.pos.x - p.x, h.pos.y - p.y) < r;
+    const near = (h, p, r) => !!h && E.stick(p.x, p.y, r, h.pos);
     const startForge = () => { E.setStage('forge'); key.visible = true; gauge.forEach(g => g.visible = true); A.sfx.solve?.(); E.say('DV-21'); };
     const startWarden = () => { E.setStage('warden'); woke = true; wz = 0; E.scare(0.7); E.say('DV-05'); E.after(2.6, () => E.say('DV-22')); gauge.forEach(g => g.visible = false); };
     return {

@@ -191,8 +191,12 @@ function updateHand(dt) {
   room?.mapHand?.(HT);
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
   hand.visible = input.present && !!R;
+  // the instant a grab registers the hand tightens and flares, so you always know the game saw your fist
+  if (input.grasp && !wasGrasp) pulse = 1; wasGrasp = input.grasp; pulse = Math.max(0, pulse - dt * 5); HM.emissiveIntensity = 1 + pulse * 0.9;
+  // a hand the camera has lost leaves a mark where it went, so you know which way to bring it back
+  lostT = input.present || input.covered || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
   const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
-  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z));
+  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z) * (1 - pulse * 0.07));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is
   const o = input.other, O = E.other;
   if (o && R) {
@@ -206,6 +210,7 @@ function updateHand(dt) {
 
 /* ---------- what a room gets to work with ---------- */
 let idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
+let sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
 const load = () => { try { return { solved: {}, ...JSON.parse(localStorage.getItem('tangan3') || '{}') }; } catch { return { solved: {} }; } };
 const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } catch {} };
 export const E = {
@@ -220,6 +225,9 @@ export const E = {
   say(id) { const l = room.lines[id]; if (l) A.say(room.voiceDir || room.id, id, l, { label: room.voices[l.v], lang: room.lang || 'en-GB', silent: l.silent }); },
   progress() { idle = 0; $('nudge').classList.remove('on'); },
   setStage(s) { E.stage = s; hintTier = 0; E.progress(); if (room?.goal?.[s]) lastStep = s; const g = room?.goal?.[s]; if (g !== undefined || s === 'won' || s === 'lost') { $('goal').textContent = g || ''; $('goal').classList.toggle('on', !!g); } },
+  // A target you are on stays yours until you clearly leave it: in at r, out at 1.5 r. Tracking wobble at the edge of a target no longer drops it.
+  stick(x, y, r, P = HP, useZ = false) { const k = (P === HP ? 'a' : 'b') + x.toFixed(2) + ',' + y.toFixed(2), d = Math.hypot(P.x - x, (useZ ? P.z : P.y) - y), on = d < (sticky[k] ? r * 1.5 : r); sticky[k] = on; return on; },
+  calibrate(size) { input.calibSize = size / 0.95; try { localStorage.setItem('tangan_cal', String(input.calibSize)); } catch {} },
   goal(text) { $('goal').textContent = text; $('goal').classList.add('on'); },
   tell(tier = 1) { hintTier = tier; nudge(tier); idle = 0; },
   after(sec, fn) { const r = room; timers.push(setTimeout(() => { if (room === r && R) fn(); }, sec * 1000)); },
@@ -315,7 +323,7 @@ function startRoom(id) {
   E.scene = new THREE.Scene(); E.scene.background = new THREE.Color(room.pal[0]); E.scene.add(hand);
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
-  E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
+  sticky = {}; E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
   cam.position.set(...room.cam.pos);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
