@@ -1,264 +1,262 @@
-// Room 3 — Omah Dalang. A Javanese shadow-puppet master's house; the Punakawan guide you. No deaths.
-import { el, rotator, draggable, striker, pager, fingerEntry, hoverHold } from '../widgets.js';
-import { backdrop, txt, vignette, shuffle, ART } from './common.js';
-
-const GOLD = '#f2b84b', INDIGO = '#0e0b1f', SOGAN = '#6b4226', KELIR = '#f6e6c4';
-
-// Simple wayang silhouettes, drawn around (0,0) at their feet.
-// Shadows are cast by carved buffalo-hide puppets: soft-edged, warm-black, pierced with tiny holes.
-const TATAH = `<defs><pattern id="tatah" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#1b1209"/><circle cx="4" cy="4" r="1.1" fill="#f6e6c4" opacity=".35"/><circle cx="11" cy="10" r=".8" fill="#f6e6c4" opacity=".28"/><path d="M0 7 Q3.5 5 7 7 T14 7" stroke="#f6e6c4" stroke-width=".6" fill="none" opacity=".18"/></pattern>
-  <linearGradient id="kulit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8322a"/><stop offset=".5" stop-color="#7a1e18"/><stop offset="1" stop-color="#3a1a0e"/></linearGradient>
-  <linearGradient id="prada" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe39a"/><stop offset=".5" stop-color="#c8902a"/><stop offset="1" stop-color="#7a5418"/></linearGradient></defs>`;
-const PUPPET_RAW = {
-  semar: `<path d="M-46 0 L-40 -60 Q-70 -110 -30 -150 Q-10 -175 20 -160 Q50 -150 44 -110 Q60 -60 46 0 Z M-8 -176 Q0 -200 12 -178 Z" fill="#1b1209"/><circle cx="18" cy="-140" r="4" fill="${KELIR}"/><line x1="0" y1="0" x2="0" y2="70" stroke="#1b1209" stroke-width="5"/>`,
-  petruk: `<path d="M-20 0 L-16 -120 Q-24 -200 -6 -250 Q4 -272 18 -256 L70 -246 L22 -236 Q30 -180 20 -120 L22 0 Z" fill="#1b1209"/><circle cx="8" cy="-246" r="4" fill="${KELIR}"/><line x1="0" y1="0" x2="0" y2="70" stroke="#1b1209" stroke-width="5"/>`,
-  bagong: `<path d="M-56 0 Q-80 -70 -50 -110 Q-20 -140 20 -130 Q66 -116 60 -60 Q58 -20 50 0 Z" fill="#1b1209"/><circle cx="20" cy="-100" r="14" fill="${KELIR}"/><circle cx="22" cy="-100" r="6" fill="#1b1209"/><line x1="0" y1="0" x2="0" y2="70" stroke="#1b1209" stroke-width="5"/>`,
-  gareng: `<path d="M-30 0 L-26 -100 Q-40 -150 -10 -176 Q20 -190 34 -160 L48 -150 L30 -144 Q36 -110 24 -100 L28 0 Z" fill="#1b1209"/><circle cx="14" cy="-156" r="4" fill="${KELIR}"/>`,
+// Room — Omah Dalang. A wayang stage in a box: one lamp, one screen, your hand between them.
+// Look: ordered dither on a lamp-lit batik ramp (after Return of the Obra Dinn's post-process dithering).
+const LINES = {
+  'OD-00': { v: 'semar', text: 'Lakone kudu rampung sadurunge subuh, Le.', sub: 'The story must be finished before dawn, child.' },
+  'OD-01': { v: 'semar', text: 'Lha, ana tamu. Mrene, Le, mrene. Lakone durung rampung.', sub: 'Ah, a guest. Come here, child. The story isn\u2019t finished.' },
+  'OD-02': { v: 'bagong', text: 'Waduh! Gendhinge ilang! Aku lali nadane!', sub: 'Oh no! The song is gone! I forgot the notes!' },
+  'OD-03': { v: 'petruk', text: 'Delengen bayanganku. Ngganteng ta? Saiki gawe sing padha.', sub: 'Look at my shadow. Handsome, right? Now make one the same.' },
+  'OD-05': { v: 'semar', text: 'Sumangga, kula aturi ngrampungaken lampahan punika.', sub: 'Please, I ask you to complete this story.' },
+  'OD-06': { v: 'sastro', text: 'Matur nuwun sanget. Panjenengan sampun ngluwari kula.', sub: 'Thank you so much. You have set me free.' },
+  'OD-07': { v: 'semar', text: 'Ora apa-apa, Le. Bengi isih bakal teka maneh.', sub: 'It\u2019s alright, child. Night will come again.' },
+  'OD-10': { v: 'semar', text: 'Ki Sastro ilang ing tengah lakon, Le. Yen lakone ora rampung, dheweke ora bisa bali.', sub: 'Ki Sastro vanished in the middle of the play, child. Unless the story is finished, he cannot come back.' },
+  'OD-11': { v: 'semar', text: 'Blencong meh mati. Tanpa cahya, ora ana wayang. Ayomana genine nganggo tanganmu.', sub: 'The lamp is almost dead. Without light there are no shadows. Shelter the flame with your hand.' },
+  'OD-12': { v: 'gareng', text: 'A-awake dhewe kelangan papan, Mas. Balekna bayangan kita ing kelir.', sub: 'W-we have lost our places. Put our shadows back on the screen.' },
+  'OD-13': { v: 'petruk', text: 'Awas! Butane teka! Tutupana nganggo bayangan tanganmu!', sub: 'Look out! The ogre is coming! Smother it with the shadow of your hand!' },
+  'OD-16': { v: 'semar', text: 'Butane bali, luwih gedhe! Tangan siji ora cukup, Le. Tangan loro!', sub: 'The ogre is back, and bigger! One hand is not enough, child. Both hands!' },
+  'OD-14': { v: 'bagong', text: 'Hahaha! Butane mlayu! Butane mlayu!', sub: 'Ha ha! The ogre ran away!' },
+  'OD-15': { v: 'semar', text: 'Saiki gendhing panutup. Elingana cacahe, banjur tirokna, Le.', sub: 'Now the closing song. Remember the count, then give it back, child.' },
+  'OD-17': { v: 'semar', text: 'Tembange mabur, Le. Gawea manuk nganggo tangan loro, banjur goleka nadane.', sub: 'The song has flown away, child. Make a bird with both hands, and fetch the notes.' },
+  'OD-09': { v: 'bagong', text: 'Salah, salah! Baleni maneh!', sub: 'Wrong, wrong! Again!' },
 };
-// The kayon is held in front of the screen: painted hide, gold leaf (prada), horn rod.
-const PUPPET = Object.fromEntries(Object.entries(PUPPET_RAW).map(([k, v]) => [k, `<g filter="url(#m-shadow)">${v.replace(/fill="#1b1209"/g, 'fill="url(#tatah)"')}</g>`]));
-const GUNUNGAN = `<g filter="url(#m-ivory)"><path d="M0 -300 Q60 -230 90 -150 Q120 -60 100 0 L-100 0 Q-120 -60 -90 -150 Q-60 -230 0 -300 Z" fill="url(#kulit)" stroke="url(#prada)" stroke-width="9"/>
-  <path d="M0 -262 Q48 -196 62 -130 Q80 -70 66 -18 L-66 -18 Q-80 -70 -62 -130 Q-48 -196 0 -262 Z" fill="none" stroke="url(#prada)" stroke-width="3"/>
-  <path d="M0 -270 Q30 -200 0 -140 Q-30 -200 0 -270 Z" fill="#2a5a3a"/><path d="M0 -250 Q14 -200 0 -160 Q-14 -200 0 -250 Z" fill="url(#prada)"/>
-  ${[-1, 1].map(s => `<path d="M0 -150 Q${s * 50} -170 ${s * 70} -120 Q${s * 40} -130 0 -110 Z" fill="#2a5a3a"/><path d="M0 -110 Q${s * 60} -120 ${s * 80} -70 Q${s * 40} -86 0 -76 Z" fill="url(#prada)" opacity=".9"/>`).join('')}
-  <path d="M-60 -60 Q0 -130 60 -60 Z" fill="#1a3a5a"/><rect x="-40" y="-60" width="80" height="60" fill="#5a2a18" stroke="url(#prada)" stroke-width="4"/><path d="M-14 -60 L-14 0 M14 -60 L14 0" stroke="url(#prada)" stroke-width="3"/></g>
-  <line x1="0" y1="0" x2="0" y2="96" stroke="#3a2a1a" stroke-width="9" stroke-linecap="round" filter="url(#m-bone)"/>`;
+const NUDGE = {
+  lamp: ['', 'Hold your open hand beside the lamp until it steadies.'],
+  open: ['', 'Grab the gold kayon in the middle and plant it at the far right.'],
+  match: ['', 'Grab a puppet. Move it toward the lamp until its shadow fills its stain.', 'Hold a puppet and press \u2193 to pull it back toward the lamp and grow its shadow, \u2191 to shrink it.'],
+  ogre2: ['', 'Cover him with both hands at once, each one near the lamp.', 'Pull back with \u2193, put your shadow on one half of him, hold Space to leave a hand there, then cover the other half.'],
+  ogre: ['', 'Put your hand\u2019s shadow over the ogre. Pull your hand back toward the lamp to make it bigger.', 'Move over the ogre and press \u2193 until your shadow swallows it.'],
+  bird: ['', 'Hold both open hands together, thumbs touching, like a bird. Fly its shadow over each note.', 'Hold B to make the bird, and fly its shadow over each note.'],
+  close: ['', 'Carry the kayon back to the centre and let go.'],
+};
+const GOAL = {
+  lamp: 'The lamp is dying. A flame likes to be held in two hands.', open: 'Open the play: move the kayon aside.', match: 'Four clowns have lost their shadows. A shadow grows as it nears the lamp.',
+  ogre: 'The ogre fears only a shadow bigger than his own.', bird: 'The notes have flown. Only a bird can catch them.', close: 'End the story: plant the kayon.',
+};
 
-const pendopo = (id, extra = '') => backdrop(id, '#1a1230', INDIGO) + TATAH + `
-  ${ART.on ? '' : '<rect x="0" y="720" width="1600" height="180" fill="#1a0f08"/>'}
-  <g filter="url(#m-cloth)"><rect x="140" y="90" width="1320" height="600" fill="${KELIR}" opacity="${ART.on ? .7 : .95}"/></g>
-  <radialGradient id="blencong" cx="50%" cy="8%" r="75%"><stop offset="0" stop-color="#fff4d0" stop-opacity=".55"/><stop offset=".45" stop-color="#ffd890" stop-opacity=".12"/><stop offset="1" stop-color="#3a1a08" stop-opacity=".5"/></radialGradient>
-  <rect x="140" y="90" width="1320" height="600" fill="url(#blencong)"/>
-  <rect x="140" y="90" width="1320" height="600" fill="url(#lampglow)"/>
-  <defs><radialGradient id="lampglow" cx="50%" cy="20%" r="70%"><stop offset="0" stop-color="#fff6d8" stop-opacity=".0"/><stop offset="1" stop-color="#6b4226" stop-opacity=".55"/></radialGradient></defs>
-  <g filter="url(#m-wood)"><rect x="120" y="66" width="1360" height="26" fill="#5a3418"/><rect x="120" y="688" width="1360" height="26" fill="#5a3418"/></g>
-  <g filter="url(#m-wood)"><rect x="100" y="700" width="1400" height="54" rx="27" fill="#4a5a26"/></g><rect x="100" y="700" width="1400" height="54" rx="27" fill="#000" opacity=".25"/>${txt(800, 735, '', {})}
-  <g transform="translate(800 40)"><g filter="url(#m-brass)"><path d="M-30 0 L30 0 L18 26 L-18 26 Z" fill="#a07a3a"/></g><ellipse cx="0" cy="-6" rx="10" ry="16" fill="#ffd27a" filter="url(#m-glow)"><animate attributeName="ry" values="16;19;14;16" dur="1.4s" repeatCount="indefinite"/></ellipse></g>
-  ${extra}`;
 
 export default {
-  id: 'dalang', title: 'Omah Dalang', genre: 'Javanese myth · no deaths', total: 1500,
-  accent: GOLD, bg: INDIGO, iconMat: 'drop',
-  theme: { light: '#e8c08a', glow: '#ffc15a', head: "'Amarante', serif", body: "'Cormorant Garamond', serif", mono: "'Cormorant Garamond', serif" },
-  intro: 'Ki Sastro Wiguno, an old dalang of Surakarta, vanished halfway through an all-night wayang. The guests have fled. The lamp still burns, the screen still glows — and the four Punakawan puppets have started talking. The house will not let you leave until the story is finished before dawn.',
-  warning: 'Characters speak Javanese and Indonesian, with English subtitles.',
-  icon: `${TATAH}<g transform="translate(0 -10) scale(.62)">${GUNUNGAN}</g>`,
-  voices: {
-    semar: { label: 'Semar', pitch: 0.55, rate: 0.82, lang: 'id-ID' },
-    gareng: { label: 'Gareng', pitch: 1.2, rate: 0.95, lang: 'id-ID' },
-    petruk: { label: 'Petruk', pitch: 1.3, rate: 1.15, lang: 'id-ID' },
-    bagong: { label: 'Bagong', pitch: 1.6, rate: 1.05, lang: 'id-ID' },
-    sastro: { label: 'Ki Sastro', pitch: 0.8, rate: 0.85, lang: 'id-ID' },
+  grab: 'grab_dalang',
+  constHand: true, id: 'dalang', title: 'Omah Dalang', tag: 'shadow play', lang: 'id-ID', first: 'lamp', total: 600, look: 0, px: 2,
+  pal: ['#0b0916', '#3a2146', '#7a3b1e', '#e2a03f', '#fff0c8'],
+  css: { night: '#0b0916', plum: '#3a2146', sogan: '#7a3b1e', gold: '#e2a03f', cream: '#fff0c8' },
+  fonts: ["'Amarante',serif", "'Cormorant Garamond',serif"],
+  voices: { semar: 'Semar', bagong: 'Bagong', petruk: 'Petruk', gareng: 'Gareng', sastro: 'Ki Sastro' }, lines: LINES, nudge: NUDGE, goal: GOAL,
+  story: 'Surakarta. The dalang Ki Sastro vanished halfway through an all-night shadow play. His four clown puppets say the story must be finished before dawn, or he stays gone.',
+  cam: { pos: [2.3, 2.9, 6.9], look: [0.1, 1.72, 0.5], par: 0.3, zoom: 1.1 },
+  win: { title: 'Tancep kayon', tag: 'The story is told.', line: 'OD-06', lineDelay: 2200, delay: 6.5 },
+  lose: { title: 'Subuh', tag: 'Dawn came first. The puppets are only leather again, and Ki Sastro is still gone.', line: 'OD-07', quiet: true, delay: 5 },
+  build(E) {
+    E.sigil(0.24, -2.4, 0.95, 0.03, '#2a0f08');              // inked into the corner of the screen
+const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, tmp = V3(), GOLD = new THREE.Color(0xe2a03f);
+/* ---------- the stage ---------- */
+const L = V3(0, 2.0, 2.1);                    // the flame. Screen is the plane z = 0.
+// the set carries its own faint warmth (emissive) so no fill light ever washes out the shadows on the screen
+const WOOD = mat(0x6a3a1c, { emissive: 0x8a5028 }), DARKWOOD = mat(0x2c1a12, { emissive: 0x5c3c2c }), BRASS = mat(0xc89238, { emissive: 0xb8842c });
+const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0x21140f, { emissive: 0x3c2826 })); table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+box(5.6, 0.42, 3.6, DARKWOOD, 0, 0.21, 0.9);                                    // the box the stage folds out of
+box(0.16, 3.0, 0.16, WOOD, -2.42, 1.9, 0); box(0.16, 3.0, 0.16, WOOD, 2.42, 1.9, 0); // gawang posts
+box(5.2, 0.18, 0.2, WOOD, 0, 3.4, 0); box(5.2, 0.14, 0.18, WOOD, 0, 0.5, 0);
+const kelir = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 2.8), mat(0xf6e7c0)); kelir.position.set(0, 1.95, 0); kelir.receiveShadow = true; scene.add(kelir);
+box(4.7, 0.09, 0.02, mat(0x1a0c10), 0, 3.3, 0.012, false); box(4.7, 0.09, 0.02, mat(0x7a1e1a), 0, 0.6, 0.012, false);
+const gedebog = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 4.9, 10), mat(0x5d6b30)); gedebog.rotation.z = Math.PI / 2; gedebog.position.set(0, 0.55, 0.2); gedebog.castShadow = true; gedebog.receiveShadow = true; scene.add(gedebog);
+// set dressing: a saron and a gong, so the notes have somewhere to come from
+const bars = [];
+box(1.5, 0.16, 0.5, WOOD, -2.6, 0.5, 2.3);
+for (let i = 0; i < 6; i++) bars.push(box(0.19, 0.05, 0.4 - i * 0.02, BRASS, -3.18 + i * 0.235, 0.62, 2.3));
+box(0.08, 1.5, 0.08, WOOD, 2.5, 1.17, 2.4); box(0.08, 1.5, 0.08, WOOD, 3.5, 1.17, 2.4); box(1.16, 0.08, 0.08, WOOD, 3.0, 1.92, 2.4);
+const gong = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.1, 20), BRASS); gong.rotation.x = Math.PI / 2; gong.position.set(3.0, 1.25, 2.4); gong.castShadow = true; scene.add(gong);
+const boss = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), BRASS); boss.position.z = 0; boss.position.y = 0.06; gong.add(boss);
+
+// the blencong: body sits just behind the flame so it never shadows the screen
+const lamp = new THREE.Group(); lamp.position.copy(L); scene.add(lamp);
+const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), BRASS); body.scale.set(1.1, 0.45, 1.1); body.position.set(0, -0.19, 0.04); lamp.add(body);
+const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 6, 5), BRASS); chain.position.set(0, 3.0, 0.16); lamp.add(chain);
+const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 7), new THREE.MeshBasicMaterial({ color: 0xfff4d8 })); flame.position.set(0, 0.02, 0); lamp.add(flame);
+const spot = new THREE.SpotLight(0xffd9a0, 60, 16, 1.32, 0.5, 1.25); spot.position.copy(L); spot.target.position.set(0, 1.85, 0); scene.add(spot, spot.target);
+spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 0.08; spot.shadow.camera.far = 7; spot.shadow.bias = -0.0006; spot.shadow.radius = 2.5;
+const glow = new THREE.PointLight(0xffb060, 3, 16, 1.4); glow.position.set(L.x, L.y + 0.5, L.z + 1.2); scene.add(glow);
+const sky = new THREE.HemisphereLight(0x4a4480, 0x1a100c, 0.35); scene.add(sky);
+
+/* ---------- puppets: flat hide, pierced, on a horn stick ---------- */
+const K = 0.42;
+function puppet(id, pts, holes, color) {
+  const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
+  sh.splineThru(pts.slice(1).concat([pts[0]]).map(p => new THREE.Vector2(p[0], p[1])));
+  for (const [x, y, rx, ry] of holes) { const h = new THREE.Path(); h.absellipse(x, y, rx, ry ?? rx, 0, Math.PI * 2, true); sh.holes.push(h); }
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false, curveSegments: 10 }), mat(color, { emissive: 0x000000 }));
+  m.scale.setScalar(K); m.castShadow = true; g.add(m);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 5), mat(0x1c120c)); stick.castShadow = true; g.add(stick);
+  g.userData = { id, sh, m, stick, rest: V3(0, 0, 0), held: false, locked: false, grab: false };
+  scene.add(g); return g;
+}
+const setStick = p => { const len = Math.max(0.12, p.position.y - 0.5); p.userData.stick.scale.y = len; p.userData.stick.position.y = -len / 2; };
+const kayon = puppet('kayon', [[0, 3.05], [0.5, 2.35], [0.88, 1.55], [1.0, 0.75], [0.82, 0], [-0.82, 0], [-1.0, 0.75], [-0.88, 1.55], [-0.5, 2.35]],
+  [[0, 2.3, 0.13, 0.3], [0, 1.55, 0.2, 0.26], [-0.45, 1.5, 0.12, 0.2], [0.45, 1.5, 0.12, 0.2], [-0.55, 0.85, 0.14, 0.18], [0.55, 0.85, 0.14, 0.18], [0, 0.6, 0.2, 0.3], [-0.26, 1.95, 0.07], [0.26, 1.95, 0.07], [0, 1.08, 0.09]], 0xc08a2c);
+const PUPS = [
+  puppet('semar', [[-0.45, 0], [-0.52, 0.5], [-0.64, 0.95], [-0.42, 1.3], [-0.2, 1.45], [-0.08, 1.64], [0.07, 1.72], [0.14, 1.55], [0.32, 1.45], [0.5, 1.3], [0.36, 1.12], [0.54, 0.9], [0.62, 0.5], [0.48, 0]], [[0.2, 1.36, 0.06], [-0.1, 0.7, 0.1, 0.16], [0.2, 0.45, 0.08]], 0xc87a3a),
+  puppet('petruk', [[-0.2, 0], [-0.18, 1.2], [-0.27, 1.9], [-0.12, 2.4], [0.05, 2.56], [0.2, 2.46], [0.78, 2.4], [0.22, 2.28], [0.27, 1.9], [0.2, 1.2], [0.22, 0]], [[0.08, 2.4, 0.05], [0, 1.6, 0.07, 0.2], [0, 0.8, 0.07, 0.2]], 0xb8642c),
+  puppet('bagong', [[-0.55, 0], [-0.76, 0.6], [-0.5, 1.0], [-0.2, 1.22], [0.2, 1.25], [0.52, 1.1], [0.66, 0.88], [0.6, 0.5], [0.5, 0]], [[0.24, 0.98, 0.13], [-0.2, 0.5, 0.1, 0.14]], 0xa85428),
+];
+PUPS.push(puppet('gareng', [[-0.3, 0], [-0.26, 1.0], [-0.4, 1.5], [-0.1, 1.76], [0.2, 1.9], [0.34, 1.6], [0.5, 1.5], [0.3, 1.44], [0.36, 1.1], [0.24, 1.0], [0.28, 0]], [[0.14, 1.58, 0.05], [0, 0.6, 0.07, 0.16]], 0xb05a2a));
+const REST = { kayon: V3(0, 0.66, 0.14), semar: V3(-2.1, 0.66, 0.14), petruk: V3(-1.72, 0.66, 0.14), bagong: V3(-1.3, 0.66, 0.14), gareng: V3(-0.9, 0.66, 0.14) };
+const PARK = V3(2.05, 0.66, 0.14);
+for (const p of [kayon, ...PUPS]) { p.userData.rest.copy(REST[p.userData.id]); p.position.copy(p.userData.rest); setStick(p); }
+PUPS.forEach(p => p.visible = false);
+
+// where a point's shadow lands, and how much the lamp magnifies it
+const shadowOf = P => { const t = L.z / (L.z - P.z); return { x: L.x + (P.x - L.x) * t, y: L.y + (P.y - L.y) * t, s: t }; };
+const TARGETS = { semar: { x: -1.55, y: 0.78, s: 1.9 }, petruk: { x: -0.5, y: 0.78, s: 1.55 }, gareng: { x: 0.7, y: 0.78, s: 1.75 }, bagong: { x: 1.55, y: 0.78, s: 1.25 } };
+const stains = {};
+for (const p of PUPS) {
+  const T = TARGETS[p.userData.id];
+  const s = new THREE.Mesh(new THREE.ShapeGeometry(p.userData.sh, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 }));
+  s.scale.setScalar(K * T.s); s.position.set(T.x, T.y, 0.014); scene.add(s); stains[p.userData.id] = s;
+}
+// the forgotten count, inked on the screen
+const SLENDRO = [0, 294, 338, 388, 446, 512];
+// the closing song comes in three rounds: shown once, then played back from memory
+const ROUNDS = [[2, 3], [4, 1, 3], [3, 2, 4, 1]];
+let rnd = 0, phase = 'idle', markG = [];
+function buildMarks(seq) {
+  markG.forEach(g => scene.remove(g));
+  markG = seq.map((n, i) => {
+    const g = new THREE.Group(); g.position.set((i - (seq.length - 1) / 2) * 1.1, 2.86, 0.014);
+    const m = new THREE.MeshBasicMaterial({ color: 0x1a0c10, transparent: true, opacity: 0 });
+    for (let k = 0; k < n; k++) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.075, 14), m); d.position.x = (k - (n - 1) / 2) * 0.2; g.add(d); }
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.03), new THREE.MeshBasicMaterial({ color: 0x1a0c10, transparent: true, opacity: 0.5 })); bar.position.y = -0.16; g.add(bar);
+    g.userData = { m }; scene.add(g); return g;
+  });
+}
+function startRound() {
+  const seq = ROUNDS[rnd]; buildMarks(seq); phase = 'show'; markI = 0; dwell = 0;
+  seq.forEach((n, i) => E.after(0.7 + i * 0.95, () => { markG[i].userData.m.opacity = 1; strike(n); }));
+  E.after(0.7 + seq.length * 0.95 + 1.3, () => { markG.forEach(g => g.userData.m.opacity = 0); phase = 'input'; });
+}
+// the ogre is only a shadow, so only a bigger shadow can beat it
+const ogSh = new THREE.Shape(); ogSh.moveTo(-0.6, 0); ogSh.splineThru([[-0.82, 0.7], [-0.6, 1.3], [-0.85, 1.75], [-0.42, 1.5], [0, 1.72], [0.42, 1.5], [0.85, 1.75], [0.6, 1.3], [0.82, 0.7], [0.6, 0], [0.3, 0.28], [0, 0.06], [-0.3, 0.28], [-0.6, 0]].map(q => new THREE.Vector2(q[0], q[1])));
+for (const sx of [-0.3, 0.3]) { const h = new THREE.Path(); h.absellipse(sx, 1.05, 0.14, 0.1, 0, 6.3, true); ogSh.holes.push(h); }
+const ogre = new THREE.Mesh(new THREE.ShapeGeometry(ogSh, 8), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.92 })); ogre.visible = false; ogre.position.z = 0.016; scene.add(ogre);
+const og = { n: 0, x: 2.5, y: 1, s: 0.45, hold: 0, flee: 0 };
+function ogreStart() { NUDGE.ogre1 ??= NUDGE.ogre; NUDGE.ogre = og.n === 3 ? NUDGE.ogre2 : NUDGE.ogre1; og.x = 2.4; og.y = 0.8 + Math.random() * 0.9; og.s = og.n === 3 ? 1.3 : 0.45 + og.n * 0.14; if (og.n === 3) { og.y = 0.75; E.say('OD-16'); E.goal('He is too big for one shadow.'); E.scare(0.3); } og.hold = 0; og.flee = 0; ogre.visible = true; A.sample('ogre', A.sfx.rumble, 0.8); }
+function startSong() { E.setStage('bird'); ringGong(); E.say('OD-02'); E.after(4.2, () => E.say('OD-17')); E.after(5, () => notes.forEach(n => n.g.visible = true)); }
+// the song is five notes loose on the screen, and a bird's shadow that exists only while two hands hold its shape
+const BINK = new THREE.MeshBasicMaterial({ color: 0x1a0c10, transparent: true, opacity: 0.88 });
+const bird = new THREE.Group(); bird.visible = false; scene.add(bird);
+{ const tri = (a, b, c) => { const g = new THREE.BufferGeometry().setFromPoints([V3(...a), V3(...b), V3(...c)]); g.setIndex([0, 1, 2, 0, 2, 1]); return new THREE.Mesh(g, BINK); };
+  bird.add(tri([-0.3, 0, 0], [0.34, 0, 0], [0, -0.13, 0])); bird.add(tri([0.3, 0.02, 0], [0.46, 0.1, 0], [0.36, -0.05, 0]));       // body, head
+  const wl = tri([-0.12, 0, 0], [0.14, 0, 0], [-0.3, 0.52, 0]), wr = tri([-0.12, 0, 0], [0.14, 0, 0], [-0.26, -0.48, 0]); bird.add(wl, wr); bird.userData = { wl, wr }; }
+const notes = [[-1.75, 2.75], [1.6, 2.9], [-0.7, 1.25], [1.95, 1.35], [0.1, 2.15]].map(([x, y], i) => { const g = new THREE.Group(); g.position.set(x, y, 0.014); g.visible = false;
+  const head = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), BINK); head.scale.y = 0.75; const stem = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.36), BINK); stem.position.set(0.085, 0.18, 0); g.add(head, stem); scene.add(g); return { g, x, y, got: false, ph: i * 1.3 }; });
+let caught = 0, lostT = 0, flapT = 0;
+
+let flameLvl = 0.1, shelter = 0, done = 0, markI = 0, dwell = 0, wrongT = 0, wrongCD = 0;
+const strike = i => { const b = bars[clamp(i, 0, 5)]; b.position.y = 0.66; A.sample('saron', () => A.sfx.saron(SLENDRO[i] || 294), 0.9, (SLENDRO[i] || 338) / 338); };
+const ringGong = () => { A.sample('gong', A.sfx.gong); gong.userData.swing = 1; };
+const grabbable = () => E.stage === 'open' || E.stage === 'close' ? [kayon] : E.stage === 'match' ? PUPS.filter(p => !p.userData.locked) : [];
+
+function play(dt) {
+  const stage = E.stage, clock = E.clock; wrongCD -= dt;
+
+  const hot = E.carry(grabbable(), dt, { minY: 0.66 }), held = E.held;
+  for (const p of [kayon, ...PUPS]) {
+    const u = p.userData, pulse = (p === hot || p === held) ? 0.5 : grabbable().includes(p) ? 0.12 + 0.1 * Math.sin(clock * 3) : 0;
+    u.m.material.emissive.setScalar(0).lerp(GOLD, pulse * 0.6);
+    if (!u.held) { if (!u.locked) p.position.lerp(u.rest, 1 - Math.pow(0.002, dt)); p.rotation.z *= Math.pow(0.02, dt); }
+    setStick(p);
+  }
+  if (stage === 'lamp') {
+    const by = input.present && Math.hypot(HP.x - L.x, HP.y - L.y) < 0.8, cup = E.gesture === 'cup' && Math.hypot(E.gpos.x - L.x, E.gpos.y - L.y) < 1.0;   // one hand shelters it; two cupped hands feed it
+    shelter = clamp(shelter + (cup ? dt / 0.8 : by ? dt / 3.2 : -dt / 3), 0, 1); flameLvl = 0.1 + shelter * 0.9;
+    if (by) E.progress();
+    if (shelter >= 1) { A.sample('flame', A.sfx.whoosh); E.setStage('open'); E.say('OD-01'); }
+  }
+  if (stage === 'match' && held) {
+    const id = held.userData.id, sh = shadowOf(held.position);
+    for (const k in TARGETS) {
+      const T = TARGETS[k], off = Math.hypot(sh.x - T.x, sh.y - T.y), fit = clamp(1 - off / 0.9, 0, 1) * clamp(1 - Math.abs(sh.s / T.s - 1) / 0.5, 0, 1);
+      if (k === id) {
+        stains[k].material.opacity = 0.45 + fit * 0.3;
+        if (off < 0.3 && Math.abs(sh.s / T.s - 1) < 0.16) { dwell += dt; if (dwell > 0.35) lock(held, T); } else dwell = Math.max(0, dwell - dt * 2);
+      } else if (fit > 0.8 && !stains[k].userData.done) { wrongT += dt; if (wrongT > 1.1 && wrongCD < 0) { E.say('OD-09'); wrongCD = 7; wrongT = 0; } }
+    }
+  }
+  if (stage === 'ogre' && ogre.visible) {
+    if (og.flee > 0) {
+      og.flee -= dt; og.x += dt * 4; ogre.scale.multiplyScalar(Math.pow(0.05, dt));
+      if (og.flee <= 0) { og.n++; if (og.n === 4) { ogre.visible = false; E.setStage('pause'); E.say('OD-14'); E.after(3.4, startSong); } else ogreStart(); }
+    } else {
+      og.x -= dt * (og.n === 3 ? 0.1 : 0.26 + og.n * 0.09); og.y += Math.sin(clock * 2 + og.n) * dt * 0.25;
+      const sh = shadowOf(HP), s2 = E.other.on ? shadowOf(E.other.pos) : null, cy = og.y + og.s * 0.85, nearO = q => Math.hypot(q.x - og.x, q.y - cy) < og.s * 0.75 && q.s > 1.5;
+      const cover = og.n === 3 ? !!s2 && nearO(sh) && nearO(s2) && Math.abs(sh.x - s2.x) > 0.25 : Math.hypot(sh.x - og.x, sh.y - cy) < 0.34 * sh.s && 0.42 * sh.s > og.s * 1.05;
+      og.hold = cover ? og.hold + dt : Math.max(0, og.hold - dt); if (cover) E.progress();
+      ogre.material.opacity = 0.92 - og.hold * 0.5;
+      if (og.hold > 0.8) { og.flee = 0.7; A.sample('ogre_hit', A.sfx.whoosh); strike(4); }
+      if (og.x < -1.9) { E.clock += 25; ogreStart(); }       // it ate some of the night
+      ogre.scale.setScalar(og.s * (1 + 0.04 * Math.sin(clock * 9)));
+    }
+    ogre.position.x = og.x; ogre.position.y = og.y;
+  }
+  if (stage === 'bird') {
+    const on = E.gesture === 'bird' && E.other.on, sh = shadowOf(E.gpos);
+    bird.visible = on; if (on) { bird.position.set(clamp(sh.x, -2.3, 2.3), clamp(sh.y, 0.75, 3.25), 0.016); const f = Math.sin(clock * 11); bird.userData.wl.scale.y = 0.35 + 0.65 * Math.abs(f); bird.userData.wr.scale.y = 0.35 + 0.65 * Math.abs(f); bird.rotation.z = Math.sin(clock * 2) * 0.08; lostT = 0; E.progress(); if ((flapT -= dt) < 0) { flapT = 0.42; A.sample('wings', null, 0.35, 0.9 + Math.random() * 0.2); } }
+    notes.forEach(n => { if (!n.got) { n.g.position.x = n.x + Math.sin(clock * 0.7 + n.ph) * 0.28; n.g.position.y = n.y + Math.cos(clock * 0.9 + n.ph) * 0.16;
+      if (on && Math.hypot(bird.position.x - n.g.position.x, bird.position.y - n.g.position.y) < 0.36) { n.got = true; n.g.visible = false; strike(caught % 6); caught++; if (caught === notes.length) { bird.visible = false; E.setStage('close'); E.after(0.9, () => { ringGong(); E.say('OD-05'); }); } } } });
+    // let the shape fall apart and the bird is gone; the last note it carried goes with it
+    if (!on && caught > 0 && caught < notes.length && (lostT += dt) > 1.4) { lostT = 0; const n = notes.filter(q => q.got).pop(); n.got = false; n.g.visible = true; caught--; E.say('OD-09'); }
+  }
+  if (stage === 'song' && phase === 'input') {
+    const seq = ROUNDS[rnd], want = seq[markI], n = input.present ? input.fingers : 0;
+    if (n === want) { wrongT = 0; if ((dwell += dt) > 0.55) { strike(want); markG[markI].userData.m.opacity = 1; markI++; dwell = 0; E.progress();
+      if (markI === seq.length) { phase = 'idle'; rnd++; if (rnd === ROUNDS.length) { E.setStage('close'); E.after(0.9, () => { ringGong(); E.say('OD-05'); }); } else E.after(1.6, startRound); } } }
+    else { dwell = 0; if (n > 0 && n < 6) { if ((wrongT += dt) > 1.3) { wrongT = 0; phase = 'idle'; E.say('OD-09'); E.after(2.2, startRound); } } else wrongT = 0; }
+  }
+}
+const INK = new THREE.MeshBasicMaterial({ color: 0x1a0c10 });
+function lock(p, T) {
+  const u = p.userData; u.locked = true; E.drop(); dwell = 0;
+  p.position.set(L.x + (T.x - L.x) / T.s, L.y + (T.y - L.y) / T.s, L.z * (1 - 1 / T.s));
+  stains[u.id].material.opacity = 0; stains[u.id].userData.done = true;
+  strike(1 + done * 2); done++; E.progress();
+  if (done === 1) E.after(0.8, () => E.say('OD-03'));
+  if (done === 4) { E.setStage('ogre'); og.n = 0; E.after(0.9, () => { ringGong(); E.say('OD-13'); }); E.after(3.6, ogreStart); }
+}
+function release(p) {
+  const u = p.userData, stage = E.stage;
+  if (stage === 'open' && p.position.x > 1.4) { u.rest.copy(PARK); A.sample('plant', A.sfx.thud); ringGong(); E.setStage('match'); PUPS.forEach(q => q.visible = true); for (const k in stains) stains[k].material.opacity = 0.45; E.after(1.4, () => E.say('OD-12')); }
+  else if (stage === 'close' && Math.abs(p.position.x) < 0.6) { u.rest.copy(REST.kayon); A.sample('plant', A.sfx.thud); E.end(true); }
+}
+
+
+kayon.userData.drop = release;
+['saron', 'gong', 'plant', 'flame', 'grab_dalang'].forEach(n => A.sample(n, null, 0));
+E.after(0.9, () => E.say('OD-10')); E.after(8.5, () => E.stage === 'lamp' && E.say('OD-11')); ['ogre', 'ogre_hit', 'wings'].forEach(n => A.sample(n, null, 0));
+const night = new THREE.Color(0x04030a), rose = new THREE.Color(0xa86a5a);
+return {
+  update(dt, tt, live) {
+    if (live) play(dt);
+    // the flame breathes, and because it moves, every shadow on the screen is alive
+    const fl = 0.86 + 0.09 * Math.sin(tt * 11.3) + 0.06 * Math.sin(tt * 23.7 + 1.3), gut = flameLvl < 0.5 ? 0.5 + 0.5 * Math.sin(tt * 31) * Math.sin(tt * 7.1) : 1, lvl = flameLvl * fl * gut;
+    spot.intensity = 21 * lvl; glow.intensity = 5 * lvl;
+    spot.position.set(L.x + Math.sin(tt * 9.1) * 0.012, L.y + Math.sin(tt * 13.3) * 0.01, L.z);
+    flame.scale.set(0.5 + flameLvl * 0.6, (0.5 + flameLvl * 0.7) * fl, 0.5 + flameLvl * 0.6);
+    bars.forEach(b => b.position.y += (0.62 - b.position.y) * Math.min(1, dt * 10));
+    if (gong.userData.swing > 0.01) { gong.userData.swing *= Math.pow(0.35, dt); gong.rotation.z = Math.sin(tt * 7) * 0.12 * gong.userData.swing; }
+    // dawn is the only clock: the sky behind the box slowly pales
+    const dawn = Math.pow(clamp(E.clock / 600, 0, 1), 2.2) + (E.stage === 'won' ? clamp((performance.now() - E.endT) / 6000, 0, 1) * 0.6 : 0);
+    scene.background.copy(night).lerp(rose, clamp(dawn, 0, 1)); sky.intensity = 0.35 + dawn * 1.6;
+    E.lift = E.stage === 'lost' ? 0.5 : 0;
+    if (E.stage === 'won' && !this.rung) { this.rung = true; ringGong(); }
   },
-  hintVoice: 'semar',
-  lines: {
-    'OD-00': { v: 'semar', text: 'Lakone kudu rampung sadurunge subuh, Le. Gamelan, wayang, sesaji, kabeh kudu bali.', sub: 'The story must be finished before dawn, child. The gamelan, the puppets, the offerings: all of it must come back.' },
-    'OD-01': { v: 'semar', text: 'Lha, ana tamu. Mrene, Le, mrene. Lakone durung rampung.', sub: 'Ah, a guest. Come here, child. The story isn\u2019t finished.' },
-    'OD-02': { v: 'bagong', text: 'Waduh! Gendhinge ilang! Aku lali nadane!', sub: 'Oh no! The song is gone! I forgot the notes!' },
-    'OD-03': { v: 'petruk', text: 'Delengen bayanganku. Ngganteng ta? Saiki gawe sing padha.', sub: 'Look at my shadow. Handsome, right? Now make one the same.' },
-    'OD-04': { v: 'gareng', text: 'S-s-sing ati-ati, Mas. Cape kuwi gampang rusak.', sub: 'C-c-careful. The stamps break easily.' },
-    'OD-05': { v: 'semar', text: 'Sumangga, kula aturi ngrampungaken lampahan punika.', sub: 'Please, I ask you to complete this story.' },
-    'OD-06': { v: 'sastro', text: 'Matur nuwun sanget. Panjenengan sampun ngluwari kula.', sub: 'Thank you so much. You have set me free.' },
-    'OD-07': { v: 'semar', text: 'Ora apa-apa, Le. Bengi isih bakal teka maneh.', sub: 'It\u2019s alright, child. Night will come again.' },
-    'OD-08': { v: 'semar', text: 'Kembang telon dhisik, banjur kemenyan. Pisang raja, jajan pasar, kopi pait pungkasan.', sub: 'First the three flowers, then the incense. Plantains, market sweets, and bitter coffee last.' },
-    'OD-09': { v: 'bagong', text: 'Salah, salah! Baleni maneh!', sub: 'Wrong, wrong! Again!' },
+    get og() { return { ...og, vis: ogre.visible }; }, get notes() { return notes.map(n => [n.g.position.x, n.g.position.y, n.got]); }, get flame() { return shelter; },
+  skip() {
+    const stage = E.stage;
+    if (stage === 'lamp') shelter = 2;
+    else if (stage === 'open') { kayon.position.x = 2; release(kayon); }
+    else if (stage === 'match') PUPS.filter(p => !p.userData.locked).forEach(p => lock(p, TARGETS[p.userData.id]));
+    else if (stage === 'ogre') { ogre.visible = false; startSong(); }
+    else if (stage === 'bird') { notes.forEach(n => { n.got = true; n.g.visible = false; }); bird.visible = false; E.setStage('close'); }
+    else if (stage === 'close') { kayon.position.x = 0; release(kayon); }
   },
-  failLine: 'OD-07', escapeLine: 'OD-06',
-  ambient: { drones: [146.8, 220, 293.7], wave: 'triangle', vol: 0.04, noise: 300, pulse: () => {}, pulseEvery: 12000 },
-  clock: run => { const h = 23 + (1 - Math.max(0, run.t) / (run.total + run.bonus)) * 5.6; const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return `NIGHT ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · SUBUH 04:36`; },
-  escape: { title: 'Tancep kayon', text: 'Ki Sastro steps out of the screen as a man and bows. The Punakawan wave from the kelir as the call to dawn prayer drifts over the rooftops, and the sky turns gold.' },
-  fail: { title: 'Subuh', text: 'The call to dawn prayer rises. The blencong gutters out and the story stays unfinished. Semar, softly: \u201cOra apa-apa, Le. Bengi isih bakal teka maneh.\u201d It\u2019s alright, child. Night will come again.' },
-
-  puzzles: [
-    /* 1 — Opening the Kayon */
-    {
-      name: 'Opening the Kayon', objective: 'Lift the gunungan and sweep it through the three glowing marks, left to right, then plant it on the right.',
-      hints: ['Grab the gunungan by its stick, low on the screen.', 'Pass it through each mark in order — left, top, right — without letting go.', 'Grab it, sweep through the three marks, then release it over the planting spot on the far right.'],
-      build(ctx) {
-        ctx.svg(pendopo('db1'));
-        const marks = [[400, 380], [800, 240], [1200, 380]];
-        const mk = marks.map(([x, y]) => el('circle', { cx: x, cy: y, r: 40, fill: 'none', stroke: GOLD, 'stroke-width': 4, 'stroke-dasharray': '8 8' }, ctx.layer));
-        ctx.svg(`<rect x="1330" y="640" width="80" height="60" fill="${GOLD}" opacity=".25" rx="8"/>${txt(1370, 630, 'plant here', { size: 16, fill: '#3a2410' })}`);
-        const g = el('g', {}, ctx.layer); g.innerHTML = GUNUNGAN;
-        let idx = 0;
-        const reset = () => { idx = 0; mk.forEach(m => m.setAttribute('fill', 'none')); };
-        draggable(ctx, { el: g, x: 800, y: 690, r: 110, targets: [{ x: 1370, y: 690, r: 90 }],
-          onPick: reset,
-          onMove: w => { const m = marks[idx]; if (m && Math.hypot(w.x - m[0], w.y - 150 - m[1]) < 70) { mk[idx].setAttribute('fill', GOLD); idx++; ctx.sfx.saron([294, 330, 392][idx - 1]); } },
-          onDrop: () => {
-            if (idx < 3) { ctx.sfx.wrong(); ctx.objective('Not yet — the kayon must pass through all three marks first.'); return false; }
-            ctx.sfx.gong();
-            ctx.svg(`<g opacity=".9">${['semar', 'gareng', 'petruk', 'bagong'].map((p, i) => `<g transform="translate(${360 + i * 230} 640) scale(.9)">${PUPPET[p]}</g>`).join('')}</g>`);
-            ctx.objective('The kelir comes alive. Four shadows step onto the screen.');
-            ctx.say('OD-01'); ctx.room.puzzles[0].holdAfter = 5; ctx.solve();
-          } });
-      },
-    },
-
-    /* 2 — Bagong Lost the Tune */
-    {
-      name: 'Bagong Lost the Tune', objective: 'Put Ki Sastro\u2019s script pages in order, then strike the gendhing on the saron.',
-      hints: ['Each page is marked with gong circles. They tell you the order.', 'One gong first, then two, then three. Read the numbers in that order.', 'Strike: 3 5 6, 6 5 3, 2 1 2. Bring your hand down sharply onto each key.'],
-      build(ctx) {
-        const page = (g, notes) => `<rect x="160" y="130" width="440" height="440" rx="6" fill="#efe0bc"/>${Array.from({ length: g }, (_, i) => `<circle cx="${210 + i * 44}" cy="180" r="14" fill="none" stroke="#3a2410" stroke-width="4"/>`).join('')}
-          <text x="380" y="360" text-anchor="middle" font-size="64" fill="#3a2410" class="mono">${notes}</text>${txt(380, 520, 'Ki Sastro\u2019s gendhing script', { size: 18, fill: '#6b4a2a' })}`;
-        ctx.svg(ART.on ? backdrop('db2') : pendopo('db2'));
-        pager(ctx, { arrows: { l: 200, r: 560, y: 610 }, pages: [page(2, '6 5 3'), page(3, '2 1 2'), page(1, '3 5 6')] });
-        const F = { 1: 262, 2: 300, 3: 344, 5: 396, 6: 452 };
-        const keys = [1, 2, 3, 5, 6].map((n, i) => {
-          const x = 700 + i * 140, y = 470;
-          ctx.svg(`<g filter="url(#m-brass)"><rect x="${x}" y="${y}" width="120" height="170" rx="16" fill="#9a7230"/></g><circle cx="${x + 60}" cy="${y + 16}" r="6" fill="#2a1a0a"/><circle cx="${x + 60}" cy="${y + 154}" r="6" fill="#2a1a0a"/><text x="${x + 60}" y="${y + 108}" text-anchor="middle" font-size="46" fill="#3a2410" class="title" filter="url(#m-engrave)">${n}</text>`);
-          const hl = el('rect', { x, y, width: 120, height: 170, rx: 14, fill: '#fff', opacity: 0 }, ctx.layer);
-          return { id: n, x, y, w: 120, h: 170, hl };
-        });
-        ctx.svg(`<g filter="url(#m-wood)"><rect x="664" y="626" width="752" height="64" rx="10" fill="#6a2a14"/></g><path d="M700 658 q30 -18 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" fill="none" stroke="url(#prada)" stroke-width="3" opacity=".8"/>${TATAH}`);
-        const want = [3, 5, 6, 6, 5, 3, 2, 1, 2];
-        const dots = el('text', { x: 1050, y: 420, 'text-anchor': 'middle', 'font-size': 40, fill: '#3a2410', class: 'mono' }, ctx.layer);
-        let pos = 0;
-        striker(ctx, { keys, onStrike: id => {
-          ctx.sfx.saron(F[id]);
-          const k = keys.find(k => k.id === id); k.hl.setAttribute('opacity', .8); ctx.after(.15, () => k.hl.setAttribute('opacity', 0));
-          if (id === want[pos]) { pos++; if (pos === want.length) { ctx.sfx.gong(); ctx.objective('The gamelan plays itself again. A hidden drawer slides open.'); ctx.solve(); } }
-          else { pos = 0; ctx.say('OD-09'); }
-          dots.textContent = '●'.repeat(pos) + '○'.repeat(want.length - pos);
-        } });
-        dots.textContent = '○'.repeat(want.length);
-        ctx.say('OD-02');
-      },
-    },
-
-    /* 3 — Petruk's Scene */
-    {
-      name: 'Petruk\u2019s Scene', objective: 'Place each puppet over its faint outline at the right size. Closer to the camera makes the shadow bigger.',
-      hints: ['The outlines differ in shape and in size. Tall nose is Petruk, round eyes is Bagong, the tuft is Semar.', 'Hold a puppet and move your hand toward or away from the camera to resize its shadow (mouse: scroll wheel). Release over its outline.', 'Petruk is large (move closer), Bagong is small (move back), Semar is normal size.'],
-      build(ctx) {
-        const T = [{ id: 'semar', x: 460, y: 640, s: 1.0 }, { id: 'petruk', x: 800, y: 640, s: 1.35 }, { id: 'bagong', x: 1140, y: 640, s: 0.7 }];
-        ctx.svg(pendopo('db3', T.map(t => `<g transform="translate(${t.x} ${t.y}) scale(${t.s})" opacity=".25">${PUPPET_RAW[t.id].replace(/fill="#1b1209"/g, 'fill="none" stroke="#1b1209" stroke-width="3" stroke-dasharray="6 6"')}</g>`).join('')));
-        const meter = el('text', { x: 800, y: 140, 'text-anchor': 'middle', 'font-size': 22, fill: '#3a2410', class: 'mono' }, ctx.layer);
-        let placed = 0;
-        const order = shuffle(T);
-        order.forEach((t, i) => {
-          const g = el('g', {}, ctx.layer); g.innerHTML = PUPPET[t.id];
-          draggable(ctx, { el: g, x: 300 + i * 500, y: 860, r: 90, scaleWithDepth: true, targets: T.map(o => ({ ...o, r: 110 })),
-            onMove: w => { meter.textContent = `shadow size ${Math.round((w.scale || 1) * 100)}%`; },
-            onDrop: (w, tg) => {
-              meter.textContent = '';
-              if (tg.id !== t.id) { ctx.sfx.wrong(); ctx.objective('That is not this puppet\u2019s shadow.'); return false; }
-              if (Math.abs((w.scale || 1) - tg.s) > 0.16) { ctx.sfx.wrong(); ctx.objective((w.scale || 1) < tg.s ? 'Too small — bring your hand closer to the camera.' : 'Too big — move your hand back from the camera.'); return false; }
-              w.scale = tg.s; w.locked = true; placed++;
-              if (placed === 3) { ctx.sfx.gong(); ctx.objective('The shadows lock in and act out a scene: Ki Sastro hiding copper stamps in the batik room.'); ctx.room.puzzles[2].holdAfter = 4; ctx.solve(); }
-            } });
-        });
-        ctx.say('OD-03');
-      },
-    },
-
-    /* 4 — The Batik Cap */
-    {
-      name: 'The Batik Cap', objective: 'Turn the three copper stamps until the parang pattern runs unbroken across the cloth.',
-      hints: ['Parang is a diagonal pattern. All three stamps must slope the same way.', 'The first stamp is fixed. Match the other two to it.', 'Turn each stamp so its stripes run from bottom-left to top-right, like the first.'],
-      build(ctx) {
-        ctx.svg(backdrop('db4', '#2a1a10', '#120a06') + `
-          ${TATAH}<g filter="url(#m-paper)"><path d="M140 566 Q800 548 1460 570 L1460 820 Q800 834 140 816 Z" fill="#e8e0cc"/></g>${Array.from({ length: 9 }, (_, i) => `<path d="M${200 + i * 150} 560 q10 130 -4 262" stroke="#000" stroke-opacity=".06" stroke-width="18" fill="none"/>`).join('')}
-          <g id="cloth" opacity="0" filter="url(#m-cloth)" style="mix-blend-mode:multiply"><clipPath id="clc"><path d="M140 566 Q800 548 1460 570 L1460 820 Q800 834 140 816 Z"/></clipPath><g clip-path="url(#clc)">${Array.from({ length: 24 }, (_, i) => `<path d="M${100 + i * 60} 830 L${240 + i * 60} 550" stroke="${SOGAN}" stroke-width="22"/><path d="M${126 + i * 60} 830 L${266 + i * 60} 550" stroke="#3a1a0a" stroke-width="4" stroke-dasharray="6 10"/>`).join('')}</g></g>
-          <g id="aks" opacity="0"><rect x="560" y="610" width="480" height="160" rx="16" fill="#f2e6cc" stroke="${SOGAN}" stroke-width="4"/><text x="800" y="725" text-anchor="middle" font-size="84" fill="#3a2410" class="jav">ꦱꦼꦩꦂ</text></g>
-          ${txt(800, 860, 'mori cloth', { size: 16, op: .5 })}`);
-        // a batik cap: a copper stamping block — thin copper strips soldered edge-on, set in a wooden handle frame
-        const stripe = `<defs><clipPath id="capclip"><rect x="-100" y="-100" width="200" height="200" rx="6"/></clipPath></defs><rect x="-112" y="-112" width="224" height="224" rx="10" fill="#4a2a14"/><rect x="-100" y="-100" width="200" height="200" rx="6" fill="#2a1408"/><g clip-path="url(#capclip)">${[-140, -80, -20, 40, 100].map(o => `<path d="M${o - 90} 90 L${o + 30} -90" stroke="#c87a3a" stroke-width="9" stroke-linecap="round"/><path d="M${o - 74} 90 L${o + 46} -90" stroke="#c87a3a" stroke-width="3" stroke-linecap="round" opacity=".8"/>`).join('')}</g>`;
-        const st = [0, 1, 2].map(i => {
-          const cx = 400 + i * 400, cy = 300;
-          const g = el('g', {}, ctx.layer); g.innerHTML = `<g transform="translate(${cx} ${cy})">${stripe}</g>`;
-          const ring = el('rect', { x: cx - 120, y: cy - 120, width: 240, height: 240, rx: 20, fill: 'none', stroke: GOLD, 'stroke-width': 5, opacity: .15 }, ctx.layer);
-          const start = i === 0 ? 0 : [1, 3][Math.floor(Math.random() * 2)];
-          const r = rotator(ctx, { cx, cy, r: 130, steps: 4, start: start * 90, el: g, ring, gain: 1.3, onRelease: check, mat: 'copper' });
-          if (i === 0) r.locked = true;
-          return r;
-        });
-        ctx.say('OD-04');
-        function check() {
-          if (st.every(s => ((s.snapped() % 2) + 2) % 2 === 0)) {
-            ctx.sfx.whoosh();
-            ctx.layer.querySelector('#cloth').setAttribute('opacity', 1);
-            ctx.after(1.2, () => { ctx.layer.querySelector('#aks').setAttribute('opacity', 1); ctx.sfx.gong(); ctx.objective('Aksara glow on the cloth: ꦱꦼꦩꦂ — \u201cSemar\u201d. He has something to sing to you.'); });
-            ctx.room.puzzles[3].holdAfter = 5; ctx.solve();
-          }
-        }
-      },
-    },
-
-    /* 5 — The Sesajen */
-    {
-      name: 'The Sesajen', objective: 'Listen to Semar\u2019s tembang. Lay the offerings on the tray in the order he sings, then light the kemenyan.',
-      hints: ['Hold your hand over Semar to hear the song again.', 'Flowers first, coffee last.', 'Kembang telon, kemenyan, pisang raja, jajan pasar, kopi pait. Then hold your hand still over the brazier.'],
-      build(ctx) {
-        const ITEMS = [
-          ['kembang', 'kembang telon', `<circle cx="-18" cy="0" r="16" fill="#e8455a"/><circle cx="0" cy="-14" r="16" fill="#fff"/><circle cx="18" cy="0" r="16" fill="#f2d14b"/>`],
-          ['kemenyan', 'kemenyan', `<path d="M-20 10 L-12 -16 L12 -16 L20 10 Z" fill="#8a6a4a"/><circle cx="0" cy="-20" r="10" fill="#c8a878"/>`],
-          ['pisang', 'pisang raja', `<path d="M-34 0 Q0 30 34 -10 Q0 10 -34 0 Z" fill="#f2d14b" stroke="#8a6a1a" stroke-width="3"/><path d="M-30 -10 Q0 18 30 -22" fill="none" stroke="#e2b42b" stroke-width="10"/>`],
-          ['jajan', 'jajan pasar', `<rect x="-28" y="-14" width="22" height="22" fill="#3aa86a"/><rect x="-4" y="-14" width="22" height="22" fill="#e86a9a"/><circle cx="26" cy="-4" r="11" fill="#f2f2e6"/>`],
-          ['kopi', 'kopi pait', `<path d="M-18 -20 L18 -20 L14 18 L-14 18 Z" fill="#f2f2e6"/><ellipse cx="0" cy="-20" rx="18" ry="6" fill="#3a1a0a"/>`],
-        ];
-        ctx.svg(backdrop('db5', '#1a1230', '#0a0614') + `
-          ${TATAH}<g filter="url(#m-brass)"><rect x="280" y="${ART.on ? 600 : 420}" width="1040" height="160" rx="80" fill="#8a6428"/></g>
-          ${[0, 1, 2, 3, 4].map(i => `<g filter="url(#m-wood)"><circle cx="${380 + i * 210}" cy="${ART.on ? 680 : 500}" r="62" fill="#26401a"/></g><circle cx="${380 + i * 210}" cy="${ART.on ? 680 : 500}" r="50" fill="none" stroke="#1a3a10" stroke-width="2" stroke-dasharray="4 5"/>${txt(380 + i * 210, ART.on ? 790 : 610, String(i + 1), { size: 18, op: .7 })}`).join('')}
-          ${ART.on ? txt(470, 480, 'Semar — hold your hand here to hear the song', { size: 16, op: .8 }) : `<g transform="translate(160 330) scale(.9)">${PUPPET.semar}</g>${txt(160, 420, 'Semar', { size: 16, op: .6 })}`}
-          ${ART.on ? '' : `<g id="brazier"><path d="M1380 700 L1480 700 L1460 780 L1400 780 Z" fill="#5a3a20" stroke="${GOLD}" stroke-width="3"/></g>`}
-          <g id="smoke" opacity="0">${[0, 1, 2].map(i => `<path d="M${(ART.on ? 1165 : 1420) + i * 10} ${ART.on ? 495 : 690} q-30 -60 0 -120 q30 -60 0 -140" stroke="#ddd" stroke-width="8" fill="none" opacity=".5"><animate attributeName="opacity" values=".1;.6;.1" dur="${2 + i}s" repeatCount="indefinite"/></path>`).join('')}</g>`);
-        const slots = [0, 1, 2, 3, 4].map(i => ({ x: 380 + i * 210, y: ART.on ? 680 : 500, r: 70, i }));
-        let next = 0, lit = null;
-        shuffle(ITEMS).forEach(([id, label, art], k) => {
-          const g = el('g', {}, ctx.layer); g.innerHTML = `<g filter="url(#m-ivory)">${art}</g><text x="0" y="52" text-anchor="middle" font-size="19" fill="#f3ece2" style="paint-order:stroke;stroke:#120a06;stroke-width:4px">${label}</text>`;
-          draggable(ctx, { el: g, x: 300 + k * 250, y: ART.on ? 850 : 800, r: 60, targets: slots, onDrop: (w, t) => {
-            const want = ITEMS[next][0];
-            if (t.i !== next || id !== want) { ctx.sfx.wrong(); ctx.objective('Gareng winces. That is not the order Semar sang.'); return false; }
-            w.locked = true; next++; ctx.sfx.saron(300 + next * 40);
-            if (next === 5) {
-              ctx.objective('Now light the kemenyan: hold your hand still over the brazier.');
-              lit = hoverHold(ctx, { x: ART.on ? 1175 : 1430, y: ART.on ? 505 : 740, r: 70, time: 3, still: true, color: GOLD, onDone: () => {
-                ctx.layer.querySelector('#smoke').setAttribute('opacity', 1); ctx.sfx.gong();
-                ctx.objective('Incense smoke curls up and drifts toward Ki Sastro\u2019s room, drawing a path in the air.');
-                ctx.room.puzzles[4].holdAfter = 4; ctx.solve();
-              } });
-            }
-          } });
-        });
-        hoverHold(ctx, { x: ART.on ? 470 : 160, y: ART.on ? 260 : 250, r: ART.on ? 120 : 80, time: 1.2, repeat: true, color: GOLD, onDone: () => ctx.say('OD-08') });
-        ctx.after(1, () => ctx.say('OD-08'));
-        void lit;
-      },
-    },
-
-    /* 6 — Tancep Kayon */
-    {
-      name: 'Tancep Kayon', objective: 'Finish Ki Sastro\u2019s story. Answer each beat with the number Semar calls, then plant the kayon in the centre.',
-      hints: ['The numbers are in Javanese. Ki Sastro\u2019s note on the left lists them.', 'Hold up that many fingers and keep them still for a second.', 'Telu = 3, loro = 2, papat = 4, siji = 1. Then grab the kayon and plant it at the centre.'],
-      build(ctx) {
-        const BEATS = [['telu', 3, 'Semar descends from Kahyangan'], ['loro', 2, 'The knights doubt him'], ['papat', 4, 'The Punakawan stand together'], ['siji', 1, 'One truth remains']];
-        ctx.svg(pendopo('db6', `<g transform="translate(250 520)"><rect x="-90" y="-200" width="180" height="250" fill="#efe0bc" stroke="${SOGAN}" stroke-width="3"/>${['siji 1', 'loro 2', 'telu 3', 'papat 4', 'lima 5'].map((s, i) => txt(0, -160 + i * 44, s, { size: 24, fill: '#3a2410', cls: 'mono' })).join('')}</g>
-          <g transform="translate(1250 690) scale(1.1)" id="sastro" opacity=".35"><path d="M-40 0 L-30 -140 Q-50 -200 -10 -230 Q30 -240 40 -200 L36 -140 L44 0 Z" fill="#1b1209"/></g>`));
-        const beatTxt = el('text', { x: 800, y: 260, 'text-anchor': 'middle', 'font-size': 60, fill: '#3a2410', class: 'title' }, ctx.layer);
-        const beatSub = el('text', { x: 800, y: 310, 'text-anchor': 'middle', 'font-size': 24, fill: '#6b4a2a' }, ctx.layer);
-        let b = 0;
-        const showBeat = () => { beatTxt.textContent = BEATS[b][0]; beatSub.textContent = BEATS[b][2]; ctx.sfx.saron(262 + b * 40); };
-        showBeat();
-        const fe = fingerEntry(ctx, { x: 800, y: 380, color: '#3a2410', onDigit: n => {
-          if (n !== BEATS[b][1]) { ctx.say('OD-09'); return; }
-          ctx.sfx.gong(); b++;
-          if (b < BEATS.length) showBeat();
-          else {
-            fe.locked = true; beatTxt.textContent = 'Tancep kayon'; beatSub.textContent = 'Plant the gunungan at the centre of the screen';
-            const g = el('g', {}, ctx.layer); g.innerHTML = GUNUNGAN;
-            ctx.svg(`<circle cx="800" cy="690" r="60" fill="${GOLD}" opacity=".3"/>`);
-            draggable(ctx, { el: g, x: 1400, y: 690, r: 110, targets: [{ x: 800, y: 690, r: 90 }], onDrop: (w) => {
-              w.locked = true; ctx.sfx.gong(); ctx.flash();
-              ctx.layer.querySelector('#sastro').setAttribute('opacity', 1);
-              ctx.objective('The blencong flares. Ki Sastro steps out of the screen.');
-              ctx.solve();
-            } });
-          }
-        } });
-        ctx.say('OD-05');
-      },
-    },
-  ],
+};
+  },
 };

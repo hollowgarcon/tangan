@@ -1,252 +1,194 @@
-// Room 4 — Halcyon Station. A station AI that might be lying. (It isn't.)
-import { el, rotator, draggable, puller, pager, fingerEntry, hoverHold, tracer } from '../widgets.js';
-import { backdrop, txt, vignette, rotMask, pipePath, flood, ART } from './common.js';
-
-const CY = '#4ff0ff', CORAL = '#ff6b5e', DEEP = '#05070d';
-const space = id => ART.on ? backdrop(id) + `<rect width="1600" height="900" fill="${DEEP}" opacity=".25"/>` : backdrop(id, '#0a1020', DEEP) +
-  `<g fill="#fff">${Array.from({ length: 90 }, (_, i) => `<circle cx="${(i * 197) % 1600}" cy="${(i * 113) % 900}" r="${(i % 3) * .6 + .4}" opacity="${.3 + (i % 5) / 8}"/>`).join('')}</g>
-   <g stroke="${CY}" stroke-opacity=".12" fill="none">${Array.from({ length: 17 }, (_, i) => `<line x1="${i * 100}" y1="0" x2="${i * 100}" y2="900"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<line x1="0" y1="${i * 100}" x2="1600" y2="${i * 100}"/>`).join('')}</g>`;
-// Holograms are light, not objects: additive, glowing, scan-lined, corner-bracketed, with a projector emitter below.
-const holo = (x, y, w, h, title) => `<g style="mix-blend-mode:screen">
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${CY}" fill-opacity=".05"/>
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#scan)"/>
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${CY}" stroke-opacity=".28" stroke-width="1"/>
-  <g filter="url(#m-holo)" stroke="${CY}" stroke-width="3" fill="none">
-    <path d="M${x} ${y + 26} V${y} H${x + 26} M${x + w - 26} ${y} H${x + w} V${y + 26} M${x + w} ${y + h - 26} V${y + h} H${x + w - 26} M${x + 26} ${y + h} H${x} V${y + h - 26}"/></g>
-  <path d="M${x + w / 2 - 60} ${y + h + 40} L${x} ${y + h} L${x + w} ${y + h} L${x + w / 2 + 60} ${y + h + 40} Z" fill="${CY}" opacity=".05"/>
-  <rect x="${x + w / 2 - 60}" y="${y + h + 36}" width="120" height="6" rx="3" fill="${CY}" filter="url(#m-holo)" opacity=".8"/>
-  ${title ? `<g filter="url(#m-holo)">${txt(x + 16, y + 30, title, { size: 18, anchor: 'start', cls: 'mono', fill: CY })}</g>` : ''}
-  <animate attributeName="opacity" values="1;.92;1;1;.85;1" dur="3.7s" repeatCount="indefinite"/></g>`;
-
+// Room — Halcyon Station. Year 2189, in orbit over Europa. A sealed bay, a calm machine, and a voice at the airlock.
+// Look: a clean white room in soft light. Tools are grey until you use them, then black. Red is only ever the threat. After SUPERHOT.
+// Two inks only: ice-white type for the station, coral type for anything that can kill you.
+const LINES = {
+  'HS-00': { v: 'meridian', text: 'Ada. You are the last one. Stay where you are. Whatever is outside that door wants to come in.' },
+  'HS-01': { v: 'meridian', text: 'You\u2019re awake. Good. Please don\u2019t open any doors. I\u2019m keeping you alive.' },
+  'HS-02': { v: 'vos', text: 'Rook? Rook, thank God. MERIDIAN\u2019s gone rogue. Open Airlock 2, the shuttle\u2019s here.' },
+  'HS-03': { v: 'meridian', text: 'Check his telemetry, Ada. Then decide who\u2019s lying.' },
+  'HS-04': { v: 'vos', text: 'Why won\u2019t you open the door, Ada? I\u2019m right here. I\u2019m right here. I\u2019m right here.' },
+  'HS-05': { v: 'meridian', text: 'I could not save them. I am glad I saved you.' },
+  'HS-06': { v: 'meridian', text: 'Oxygen at four percent. I am sorry, Ada.' },
+  'HS-10': { v: 'meridian', text: 'I revoked your palm. Use the override on your tag instead.' },
+  'HS-11': { v: 'meridian', text: 'This is my trust key, Ada. Trace it, and the escape pod is yours.' },
+  'HS-12': { v: 'meridian', text: 'Pod armed. Push, twist, pull. Or open the airlock for him. It is your choice.' },
+};
+const NUDGE = {
+  palm: ['', 'Hold your open palm over the scanner plate.', 'Rest the pointer on the scanner plate without pressing.'],
+  code: ['', 'Your tag shows four groups of dots. Hold up that many fingers for each, left to right.', 'Your tag shows four groups of dots. Press that number key for each, left to right.'],
+  grid: ['', 'Pinch a tile to turn it. Join the left socket to the right socket.', 'Click a tile to turn it. Join the left socket to the right socket.'],
+  scan: ['', 'Hold your open hand inside the ring, in the air, and keep it there. Do not rest it on anything.', 'Keep the pointer inside the ring without pressing. Pressing counts as resting your hand.'],
+  glyph: ['', 'Close your hand and pass it through each bright node in turn without letting go.', 'Hold the button and drag through each bright node in turn.'],
+  choice: ['', 'Pod on the right: press ARM, twist the dial a quarter turn, then keep one hand on ARM while the other pulls the lever. Or pull the red airlock lever on the left.', 'Pod on the right: press ARM, twist the dial a quarter turn, then hold Space over ARM and pull the lever with the mouse. Or pull the red airlock lever on the left.'],
+};
+const GOAL = {
+  palm: 'The bay is sealed. The door wants a hand.', code: 'The override is printed on your tag.', grid: 'Comms has no power. Every tile must carry it.',
+  scan: 'Telemetry reads whoever holds a hand in the ring.', glyph: 'Accept MERIDIAN\u2019s trust key.', choice: 'Two voices, one lever each. Only one of those levers needs a human.',
+};
 export default {
-  id: 'halcyon', title: 'Halcyon Station', genre: 'Sci-fi thriller', total: 1500,
-  accent: CY, bg: DEEP, iconMat: 'iron',
-  theme: { light: '#d8f4ff', glow: '#4ff0ff', head: "'Orbitron', sans-serif", body: "'Rajdhani', sans-serif", mono: "'Share Tech Mono', monospace" },
-  intro: 'Year 2189, orbiting Europa. You are Tech-3 Ada Rook, and you wake in a sealed maintenance bay. The station AI, MERIDIAN, says it locked the doors to keep you alive. Commander Vos, on the comm, says MERIDIAN has gone rogue. One of them is lying.',
-  warning: 'One wrong choice can kill you.',
-  icon: `<g><rect x="-80" y="-170" width="160" height="110" rx="10" fill="#0a1a24" stroke="${CY}" stroke-width="5"/><path d="M-50 -60 L50 -60 L40 -20 L-40 -20 Z" fill="#12303c"/><circle cx="0" cy="-115" r="30" fill="none" stroke="${CORAL}" stroke-width="6"/><circle cx="0" cy="-115" r="10" fill="${CORAL}"/><path d="M-60 -150 L-30 -140" stroke="${CY}" stroke-width="3"/></g>`,
-  voices: { meridian: { label: 'MERIDIAN', pitch: 0.7, rate: 0.92, lang: 'en-US' }, vos: { label: 'Cmdr. Vos — comm', pitch: 0.85, rate: 1.08, lang: 'en-US' } },
-  hintVoice: 'meridian',
-  lines: {
-    'HS-00': { v: 'meridian', text: 'Ada. You are the last one. Stay where you are. Whatever is outside that door wants to come in.' },
-    'HS-01': { v: 'meridian', text: 'You\u2019re awake. Good. Please don\u2019t open any doors. I\u2019m keeping you alive.' },
-    'HS-02': { v: 'vos', text: 'Rook? Rook, thank God. MERIDIAN\u2019s gone rogue. Open Airlock 2, the shuttle\u2019s here.' },
-    'HS-03': { v: 'meridian', text: 'Check his telemetry, Ada. Then decide who\u2019s lying.' },
-    'HS-04': { v: 'vos', text: 'Why won\u2019t you open the door, Ada? I\u2019m right here. I\u2019m right here. I\u2019m right here.' },
-    'HS-05': { v: 'meridian', text: 'I could not save them. I am glad I saved you.' },
-    'HS-06': { v: 'meridian', text: 'Oxygen at four percent. I am sorry, Ada.' },
+  handStyle: { th: 1.05, op: 1 }, id: 'halcyon', title: 'Halcyon Station', tag: 'sci-fi thriller', first: 'palm', total: 600, look: 6, px: 1,
+  pal: ['#f1f1ef', '#d8d8d6', '#9a9a98', '#1a1a1a', '#ffffff'], acc: '#ff2a1a', hand: [0x111111, 0x000000],
+  css: { night: '#f1f1ef', plum: '#e2e2e0', sogan: '#b9b9b7', gold: '#111111', cream: '#111111', uibg: 'rgba(241,241,239,.86)' },
+  fonts: ["'Orbitron',sans-serif", "'Rajdhani',sans-serif"],
+  voices: { meridian: 'MERIDIAN', vos: 'Cmdr. Vos \u2014 comm' }, lines: LINES, nudge: NUDGE, goal: GOAL,
+  story: 'Year 2189, in orbit over Europa. You are Tech-3 Ada Rook, sealed in a maintenance bay. The station AI says it is keeping you alive. The commander says it has gone rogue. One of them is lying.',
+  cam: { pos: [0.3, 2.1, 7.8], look: [0, 1.8, 0], par: 0.45, zoom: 1.2 },
+  win: { title: 'Pod away', tag: 'Europa falls behind you.', line: 'HS-05', lineDelay: 1500, delay: 6 },
+  lose: { title: 'Oxygen: 0%', tag: 'You waited too long to choose. Halcyon Station is silent.', line: 'HS-06', lineDelay: 300, scare: 0.5, delay: 4.2 },
+  sfx: { beep: 'h_beep', ping: 'h_ping', rumble: 'h_rumble', solve: 'h_solve', wrong: 'h_wrong' },
+  deaths: { airlock: { title: 'Airlock 2', tag: 'There was no shuttle. There had been no Commander Vos for six days. Something else was using his voice.', scare: 1, delay: 3.2 } },
+  build(E) {
+    E.sigil(0.34, -2.95, 0.62, 0.3, '#ffffff');
+    const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene;
+    // solid, lit shapes: text mode needs tone to choose its characters from
+    const W = (geo, color, x = 0, y = 0, z = 0, parent) => { const g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: color === FAR ? 0.35 : 0.1 })); g.castShadow = color !== FAR; g.receiveShadow = true; g.position.set(x, y, z); (parent || scene).add(g); return g; };
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 1.5)); const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 5, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -8, right: 8, top: 7, bottom: -2, near: 0.5, far: 24 }); scene.add(key);
+    const CY = 0x8a8a8a, DIM = 0xcdcdcb, CO = 0xff2a1a, WH = 0x0c0c0c, FAR = 0xf2f2f0;   // FAR: the room itself stays down in the dots and colons
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), over = (x, y, r) => Math.hypot(HP.x - x, HP.y - y) < r;
+    const setCol = (g, c) => { g.material.color.set(c); g.material.emissive.set(c); };
+    const bars = (pts, m, parent, th = 0.05) => { for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b), o = new THREE.Mesh(B(len + th, th, th), m); o.position.copy(a).add(b).multiplyScalar(0.5); o.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); parent.add(o); } };
+    const line = (pts, c) => { const g = new THREE.Group(); g.material = new THREE.MeshBasicMaterial({ color: c }); bars(pts, g.material, g); scene.add(g); return g; };
+    // the bay: a floor grid, a back wall of panels, and a door
+    const grid = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshLambertMaterial({ color: 0xe6e6e4 })); grid.rotation.x = -Math.PI / 2; grid.receiveShadow = true; scene.add(grid);
+    { const GL = new THREE.MeshBasicMaterial({ color: 0xc4c4c2 });                    // deck plating: lines running away from you, and across
+      for (let i = -6; i <= 6; i++) { const m = new THREE.Mesh(B(0.05, 0.02, 9), GL); m.position.set(i * 1.1, 0.01, 3.2); scene.add(m); }
+      for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(B(14, 0.02, 0.05), GL); m.position.set(0, 0.01, -0.9 + k * 1.5); scene.add(m); } }
+    W(B(16, 6, 0.1), FAR, 0, 2.2, -1.42);                                          // the hull behind the panels, so a seam is a groove and not a hole
+    for (let i = -3; i <= 3; i++) W(B(1.86, 4.4, 0.2), FAR, i * 2.0, 2.2, -1.2);   // wall panels, with a gap between each so their edges show
+    { const SM = new THREE.MeshBasicMaterial({ color: 0xd0d0ce }); for (let i = -3; i <= 4; i++) { const m = new THREE.Mesh(B(0.05, 3.8, 0.04), SM); m.position.set(i * 2.0 - 1.0, 2.25, -1.08); scene.add(m); } }   // faint seams between wall panels
+    W(B(14, 0.14, 0.3), DIM, 0, 4.2, -1.05); W(B(14, 0.14, 0.3), DIM, 0, 0.3, -1.05);   // rails along the top and foot of the wall
+    const stars = new THREE.Points(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 160 }, () => V3((Math.random() - 0.5) * 40, Math.random() * 16 + 4.6, -8 - Math.random() * 10))), new THREE.PointsMaterial({ color: WH, size: 0.06 })); scene.add(stars);
+    // 1 — palm plate and the tag
+    const P = V3(-1.9, 2.15, 0.2), L = (c, i = 0.1) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: Math.min(i, 0.15) }); return m; };
+    const plate = new THREE.Group(); plate.position.set(P.x, P.y, P.z); scene.add(plate); plate.material = L(CY);
+    plate.add(new THREE.Mesh(B(1.7, 2.3, 0.08), L(0xdcdcda, 0.15)));                                   // the slab
+    for (const [w, h, x, y] of [[1.7, 0.07, 0, 1.15], [1.7, 0.07, 0, -1.15], [0.07, 2.3, -0.85, 0], [0.07, 2.3, 0.85, 0]]) { const m = new THREE.Mesh(B(w, h, 0.14), plate.material); m.position.set(x, y, 0.02); plate.add(m); }
+    const palmG = new THREE.Group(); palmG.position.set(P.x, P.y - 0.1, P.z + 0.1); scene.add(palmG); palmG.material = new THREE.MeshBasicMaterial({ color: CY });
+    { const add = (w, h, x, y, r = 0) => { const m = new THREE.Mesh(B(w, h, 0.06), palmG.material); m.position.set(x, y, 0); m.rotation.z = r; palmG.add(m); };
+      add(0.9, 0.72, 0.16, -0.5);                                                                      // palm
+      [[-0.2, 0.52], [0.04, 0.7], [0.28, 0.62], [0.52, 0.44]].forEach(([x, h]) => add(0.16, h, x, -0.14 + h / 2 + 0.02));     // four fingers, each a clear bar
+      add(0.17, 0.44, -0.41, -0.42, 0.7); }                                                            // thumb, inside the frame; the whole mark sits centred
+    const scanBar = new THREE.Mesh(B(1.6, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: WH })); scanBar.position.set(P.x, P.y, P.z + 0.2); scene.add(scanBar);
+    // the tag in your other hand: four groups of tally bars, big enough to count
+    const CODE = [3, 1, 4, 2], TG = V3(1.15, 1.25, 0.3), tag = new THREE.Group(); tag.position.copy(TG); scene.add(tag);
+    tag.add(new THREE.Mesh(B(3.5, 1.15, 0.05), L(0xdcdcda, 0.15)));
+    { const fm = L(DIM, 0.6); for (const [w, h, x, y] of [[3.5, 0.06, 0, 0.575], [3.5, 0.06, 0, -0.575], [0.06, 1.15, -1.75, 0], [0.06, 1.15, 1.75, 0]]) { const m = new THREE.Mesh(B(w, h, 0.1), fm); m.position.set(x, y, 0.02); tag.add(m); }
+      const hole = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 6, 14), fm); hole.position.set(-1.5, 0.33, 0.05); tag.add(hole); }
+    let tx = -1.08; const tagDots = CODE.map(n => { const g = Array.from({ length: n }, (_, k) => W(B(0.1, 0.62, 0.05), CY, TG.x + tx + k * 0.19, TG.y - 0.02, TG.z + 0.06)); tx += n * 0.19 + 0.3; return g; });   // 10 bars and 3 gaps span 2.7, inside the 3.5 card
+    // 2 — the power grid: nine tiles
+    const C = V3(0.75, 1.95, 0.3), TS = 0.62, rot = b => ((b << 1) & 15) | (b >> 3);
+    const SOLVED = [[6, 10, 12], [9, 5, 3], [3, 10, 9]], tiles = [];
+    const board = new THREE.Group(); scene.add(board);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const g = W(B(TS - 0.06, TS - 0.06, 0.05), DIM, C.x + (c - 1) * TS, C.y + (1 - r) * TS, C.z, board), bits = SOLVED[r][c], seg = [];
+      [[1, 0, 1], [2, 1, 0], [4, 0, -1], [8, -1, 0]].forEach(([b, dx, dy]) => { if (bits & b) seg.push(V3(0, 0, 0.04), V3(dx * (TS / 2 - 0.03), dy * (TS / 2 - 0.03), 0.04)); });
+      const pipe = { material: new THREE.MeshBasicMaterial({ color: CY }) }; for (let k = 0; k < seg.length; k += 2) bars([seg[k], seg[k + 1]], pipe.material, g, 0.11);
+      const t = { g, pipe, r, c, bits, turns: 0, shown: 0 }; const n = 1 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) { t.bits = rot(t.bits); t.turns++; } t.shown = t.turns; g.rotation.z = -t.turns * Math.PI / 2; tiles.push(t);
+    }
+    const sock = [W(new THREE.OctahedronGeometry(0.2), WH, C.x - 1.5 * TS - 0.3, C.y, C.z, board), new THREE.Group()]; board.add(sock[1]); sock[1].material = L(CO, 0.5);
+    { const X = C.x + 1.5 * TS + 0.55, add = (w, h, x, y) => { const m = new THREE.Mesh(B(w, h, 0.06), sock[1].material); m.position.set(X + x, C.y + y, C.z); sock[1].add(m); };
+      add(0.09, 1.5, 0, 0.1); add(0.8, 0.08, 0, 0.85); add(0.56, 0.08, 0, 0.6); add(0.32, 0.08, 0, 0.35); add(0.5, 0.1, 0, -0.65); }   // an aerial mast
+    board.visible = false;
+    const powered = () => { const seen = new Set(), q = []; const t0 = tiles[3]; if (t0.bits & 8) q.push(t0); let out = false;
+      while (q.length) { const t = q.pop(); if (seen.has(t)) continue; seen.add(t); if (t.r === 1 && t.c === 2 && (t.bits & 2)) out = true;
+        [[1, -1, 0, 4], [2, 0, 1, 8], [4, 1, 0, 1], [8, 0, -1, 2]].forEach(([b, dr, dc, need]) => { if (!(t.bits & b)) return; const n = tiles.find(x => x.r === t.r + dr && x.c === t.c + dc); if (n && (n.bits & need)) q.push(n); }); }
+      return { seen, out }; };
+    // 3 — telemetry globe
+    const globe = W(new THREE.IcosahedronGeometry(0.95, 1), CY, C.x, C.y, 0.6); globe.visible = false; globe.rotation.set(1.9, 2.4, 0);
+    const beacon = W(new THREE.OctahedronGeometry(0.1), CO, 0, 0, 0.97, globe); const ret = line([0, 1, 2, 3, 4].map(i => V3(C.x + Math.cos(i * 1.5708) * 0.2, C.y + Math.sin(i * 1.5708) * 0.2, 1.7)), WH); ret.visible = false;
+    // 3b — telemetry: two traces. Yours is drawn from your own hand; his is drawn from whatever is at the airlock.
+    const TL = { g: new THREE.Group(), mine: [], his: [], N: 36 }; scene.add(TL.g); TL.g.visible = false;
+    { const fm = L(CY), add = (w, h, x, y, m = fm) => { const o = new THREE.Mesh(B(w, h, 0.06), m); o.position.set(x, y, 0.3); TL.g.add(o); return o; };
+      for (const cx of [C.x - 1.15, C.x + 1.15]) { { const sl = new THREE.Mesh(B(2.0, 1.2, 0.05), L(0xdcdcda, 0.15)); sl.position.set(cx, C.y + 0.45, 0.24); TL.g.add(sl); } for (const [w, h, x, y] of [[2.0, 0.05, 0, 0.6], [2.0, 0.05, 0, -0.6], [0.05, 1.2, -1.0, 0], [0.05, 1.2, 1.0, 0]]) add(w, h, cx + x, C.y + 0.45 + y); }
+      // whose trace is whose: a small hand over the left, a small figure over the right
+      const hx = C.x - 1.15, hy = C.y + 1.35; add(0.3, 0.24, hx, hy - 0.08); [-0.11, -0.04, 0.04, 0.11].forEach((x, i) => add(0.05, [0.16, 0.22, 0.2, 0.14][i], hx + x, hy + 0.08 + [0.08, 0.11, 0.1, 0.07][i] / 2)); add(0.05, 0.16, hx - 0.19, hy - 0.06);
+      const rm = L(CO, 0.5), fx = C.x + 1.15; const hd = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), rm); hd.position.set(fx, hy + 0.14, 0.3); TL.g.add(hd); add(0.26, 0.3, fx, hy - 0.1, rm);
+      const mm = new THREE.MeshBasicMaterial({ color: WH }), hm = new THREE.MeshBasicMaterial({ color: CO });
+      for (let i = 0; i < TL.N; i++) { const a = new THREE.Mesh(B(0.045, 0.045, 0.05), mm); a.position.set(C.x - 1.15 - 0.9 + i * (1.8 / (TL.N - 1)), C.y + 0.45, 0.32); TL.g.add(a); TL.mine.push(a); const b = new THREE.Mesh(B(0.045, 0.045, 0.05), hm); b.position.set(C.x + 1.15 - 0.9 + i * (1.8 / (TL.N - 1)), C.y + 0.45, 0.32); b.visible = false; TL.g.add(b); TL.his.push(b); }
+      TL.ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 36), L(CY)); TL.ring.position.set(C.x, C.y - 0.95, 0.5); TL.g.add(TL.ring); TL.mm = mm; }
+    const RING = V3(C.x, C.y - 0.95, 0.5), trace = new Array(TL.N).fill(0); let held = 0, steady = 0, tremor = 0.1, sampT = 0, hisN = 0, flagged = 0, lowY = RING.y;
+    // 4 — trust glyph
+    const ORDER = [0, 2, 4, 1, 3, 5], nodes = ORDER.map((_, i) => { const a = Math.PI / 2 - i * Math.PI / 3; const n = W(new THREE.OctahedronGeometry(0.11), DIM, C.x + Math.cos(a) * 0.95, C.y + Math.sin(a) * 0.95, 0.5); n.visible = false; return n; });
+    let trail = [];
+    // 5 — the choice: airlock on the left, pod on the right
+    const AL = V3(-1.9, 2.25, 0.3), POD = { btn: V3(1.2, 2.5, 0.3), dial: V3(1.95, 2.5, 0.3), lev: V3(2.6, 2.6, 0.3) }, cho = new THREE.Group(); scene.add(cho); cho.visible = false;
+    W(B(0.16, 1.1, 0.06), CO, AL.x, AL.y - 0.4, 0.26, cho); const aLev = W(B(0.5, 0.16, 0.16), CO, AL.x, AL.y, 0.36, cho);
+    const btn = W(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12), CY, POD.btn.x, POD.btn.y, 0.3, cho); btn.rotation.x = Math.PI / 2;
+    const dial = W(B(0.12, 0.5, 0.1), CY, POD.dial.x, POD.dial.y, 0.34, cho); W(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16), DIM, POD.dial.x, POD.dial.y, 0.28, cho).rotation.x = Math.PI / 2;
+    W(B(0.16, 1.1, 0.06), CY, POD.lev.x, POD.lev.y - 0.4, 0.26, cho); const pLev = W(B(0.5, 0.16, 0.16), CY, POD.lev.x, POD.lev.y, 0.36, cho);
+    const door = W(B(1.5, 3.0, 0.12), DIM, -3.25, 1.55, -0.9); door.visible = false;
+    { const fm = L(CO, 0.5); door.userData.fig = fm; setCol(door, 0xdcdcda); const add = (g, x, y, z) => { const m = new THREE.Mesh(g, fm); m.position.set(x, y, z); cho.add(m); return m; };
+      add(new THREE.SphereGeometry(0.33, 10, 8), -3.25, 2.38, -0.7); add(B(0.84, 1.25, 0.14), -3.25, 1.35, -0.7); add(B(0.2, 0.9, 0.1), -3.75, 1.5, -0.75); add(B(0.2, 0.9, 0.1), -2.75, 1.5, -0.75);   // a figure waiting at the airlock
+      for (const [w, h, x, y] of [[1.7, 0.1, 0, 1.6], [0.1, 3.2, -0.85, 0], [0.1, 3.2, 0.85, 0]]) add(B(w, h, 0.2), -3.25 + x, 1.55 + y, -0.8);
+      const pm = L(CY, 0.45), hatch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 8, 28), pm); hatch.position.set(1.9, 1.15, -0.6); cho.add(hatch);
+      const win = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16), pm); win.rotation.x = Math.PI / 2; win.position.set(1.9, 1.15, -0.6); cho.add(win); }
+
+    A.sample('airlock', null, 0); A.sample('flatline', null, 0); let breach = 0; const maw = W(new THREE.SphereGeometry(1.1, 10, 8), CO, -1.9, 1.7, -0.6); maw.visible = false;
+    let palmT = 0, ci = 0, dwell = 0, wrongT = 0, alignT = 0, gi = 0, step = 0, dialA = 0, pull = null, flash = 0;
+    E.after(0.9, () => E.say('HS-00'));
+    function play(dt, tt) {
+      const st = E.stage;
+      if (st === 'palm') {
+        const on = input.present && !input.grasp && over(P.x, P.y, 0.85); scanBar.position.y = P.y + Math.sin(tt * (on ? 7 : 1.6)) * 1.0; palmG.material.color.set(on ? WH : CY); palmT = on || palmT > 50 ? palmT + dt : 0; if (on) E.progress();
+        setCol(plate, on ? WH : CY);
+        if (palmT > 1.6) { flash = 1; A.sfx.wrong(); setCol(plate, CO); palmG.material.color.set(CO); scanBar.visible = false; E.setStage('pause'); E.say('HS-01'); E.after(5.5, () => { E.setStage('code'); E.say('HS-10'); }); }
+      }
+      if (st === 'code') {
+        const want = CODE[ci], n = input.present ? input.fingers : 0;
+        tagDots.forEach((g, i) => g.forEach(d => { setCol(d, i < ci ? DIM : i === ci ? WH : CY); d.scale.y = i === ci ? 1 + 0.2 * Math.sin(tt * 7) : 1; }));   // spent groups go dim, the one being asked for is white and pulsing, the rest wait
+        if (n === want) { wrongT = 0; if ((dwell += dt) > 0.55) { A.sfx.beep(); ci++; dwell = 0; E.progress(); if (ci === 4) { A.sfx.solve(); setCol(plate, WH); palmG.material.color.set(WH); E.setStage('pause'); E.say('HS-02'); E.after(7.5, () => { plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); board.visible = true; E.setStage('grid'); }); } } }
+        else { dwell = 0; if (n > 0 && n < 6) { if ((wrongT += dt) > 1.4) { wrongT = 0; ci = 0; A.sfx.wrong(); flash = 0.6; } } else wrongT = 0; }
+      }
+      if (st === 'grid') {
+        if (input.justGrasped) { const t = tiles.find(t => Math.abs(HP.x - t.g.position.x) < TS / 2 && Math.abs(HP.y - t.g.position.y) < TS / 2); if (t) { t.bits = rot(t.bits); t.turns++; A.sfx.tick(); E.progress(); } }
+        const pw = powered(); tiles.forEach(t => { t.shown += (t.turns - t.shown) * Math.min(1, dt * 14); t.g.rotation.z = -t.shown * Math.PI / 2; t.pipe.material.color.set(pw.seen.has(t) ? WH : CY); setCol(t.g, pw.seen.has(t) ? CY : DIM); });
+        if (pw.out) { setCol(sock[1], WH); A.sfx.solve(); E.setStage('pause'); E.say('HS-03'); E.after(5, () => { board.visible = false; TL.g.visible = true; E.setStage('scan'); }); }
+      }
+      if (st === 'scan') {
+        const inRing = input.present && Math.hypot(HP.x - RING.x, HP.y - RING.y) < 0.5, sp = HV.length();
+        // how alive the hand is: its small, constant movement. A camera never sees a truly still hand; a hand resting on a desk comes close.
+        lowY += (HP.y - lowY) * Math.min(1, dt * 3); const raw = input.mode === 'mouse' ? (input.grasp ? 0 : 0.12 + 0.05 * Math.sin(tt * 9)) : sp;
+        tremor += (raw - tremor) * Math.min(1, dt * 3);
+        if ((sampT -= dt) < 0) { sampT = 0.07; trace.push(inRing ? clamp((HP.y - lowY) * 9 + (Math.sin(tt * 7.3) > 0.93 ? 0.34 : 0) + (Math.random() - 0.5) * Math.min(0.2, tremor), -0.5, 0.5) * (tremor < 0.006 ? 0 : 1) : 0); trace.shift(); TL.mine.forEach((m, i) => m.position.y = C.y + 0.45 + trace[i]); }
+        setCol(TL.ring, flagged > 0 ? CO : inRing ? WH : CY); TL.mm.color.set(flagged > 0 ? CO : WH); flagged = Math.max(0, flagged - dt);
+        if (inRing && sp < 2.2) { held += dt; E.progress(); steady = tremor < 0.006 ? steady + dt : 0; } else { held = Math.max(0, held - dt * 2); steady = 0; }
+        if (steady > 2.2) { steady = 0; held = 0; flagged = 1.6; A.sfx.wrong(); E.shake(0.2); E.goal('Too steady. It has stopped believing you are alive. Hold your hand in the air.'); }
+        TL.ring.scale.setScalar(1 + 0.08 * Math.sin(tt * 5) * (inRing ? 1 : 0));
+        if (held > 5 || held > 50) { A.sfx.ping(); E.setStage('pause'); hisN = 0.001; A.sample('flatline', null, 0.6); E.goal('Nothing alive is that steady.'); E.after(2.6, () => E.say('HS-04')); E.after(10, () => { TL.g.visible = false; nodes.forEach(n => n.visible = true); E.setStage('glyph'); E.say('HS-11'); }); }
+      }
+      if (hisN > 0 && TL.g.visible) { hisN = Math.min(TL.N, hisN + dt * 16); TL.his.forEach((m, i) => m.visible = i < hisN); }   // his trace draws itself in: a dead straight line
+      if (st === 'glyph') {
+        nodes.forEach((n, i) => { const k = ORDER.indexOf(i); setCol(n, k < gi ? WH : k === gi ? CY : DIM); n.rotation.y = k === gi ? tt * 4 : 0; n.scale.setScalar(k === gi ? 1.3 + 0.2 * Math.sin(tt * 7) : 1); });
+        if (!input.grasp && gi > 0) { gi = 0; trail.forEach(l => scene.remove(l)); trail = []; }
+        const n = nodes[ORDER[gi]]; if (input.grasp && over(n.position.x, n.position.y, 0.24)) { if (gi > 0) trail.push(line([nodes[ORDER[gi - 1]].position.clone(), n.position.clone()], WH)); gi++; A.sfx.note(330 + gi * 55); E.progress();
+          if (gi === 6) { A.sfx.solve(); E.setStage('pause'); E.after(1.4, () => { nodes.forEach(n => n.visible = false); trail.forEach(l => scene.remove(l)); cho.visible = door.visible = true; E.setStage('choice'); E.say('HS-12'); }); } }
+      }
+      if (st === 'choice') {
+        setCol(btn, step > 0 ? WH : CY); setCol(dial, step > 1 ? WH : step === 1 ? CY : DIM); setCol(pLev, step === 2 ? CY : DIM); setCol({ material: door.userData.fig }, 0.5 + 0.5 * Math.sin(tt * 5) > 0.5 ? CO : 0xc81e12);   // the figure at the airlock, knocking
+        if (step === 0 && input.justGrasped && over(POD.btn.x, POD.btn.y, 0.35)) { step = 1; A.sfx.beep(); E.progress(); }
+        if (step === 1) { dialA = clamp(dialA + E.spin('dial', POD.dial, 0.6, 0.03), 0, 1.6); dial.rotation.z = -dialA; if (dialA > 1.5) { step = 2; A.sfx.beep(); E.progress(); } }
+        if (input.justGrasped && !pull) { if (over(AL.x, aLev.position.y, 0.4)) pull = { o: aLev, y0: HP.y, h0: aLev.position.y, bad: true }; else if (step === 2 && over(POD.lev.x, pLev.position.y, 0.4)) { if (E.other.on && Math.hypot(E.other.pos.x - POD.btn.x, E.other.pos.y - POD.btn.y) < 0.5) pull = { o: pLev, y0: HP.y, h0: pLev.position.y }; else { A.sfx.wrong(); E.shake(0.2); E.goal('INTERLOCK: hold ARM and pull LAUNCH together. It takes two hands. MERIDIAN has none.'); } } }
+        if (pull) { pull.o.position.y = clamp(pull.h0 + HP.y - pull.y0, pull.h0 - 0.75, pull.h0); if (pull.o.position.y <= pull.h0 - 0.7) { if (pull.bad) { flash = 1; breach = 1; A.sample('airlock', null, 1); E.die('airlock'); } else { A.sfx.rumble(); E.end(true); } pull = null; } else if (!input.grasp) pull = null; }
+        else { aLev.position.y += (AL.y - aLev.position.y) * Math.min(1, dt * 8); pLev.position.y += (POD.lev.y - pLev.position.y) * Math.min(1, dt * 8); }
+      }
+    }
+    return {
+      update(dt, tt, live) {
+        if (live) play(dt, tt);
+        if (breach) { maw.visible = true; maw.position.lerp(V3(E.cam.position.x, 2.0, 4.8), Math.min(1, dt * 6)); maw.scale.lerp(V3(4, 4, 4), Math.min(1, dt * 6)); }
+        E.fade = (E.stage === 'lost' ? (breach && performance.now() - E.endT < 1300 ? 1.2 : 0.2) : 1 - 0.45 * clamp(E.clock / 600, 0, 1)) + flash * 0.8; flash *= Math.pow(0.03, dt);
+        stars.visible = false; key.position.x = 0.5 + HP.x * 0.6; key.position.y = 2.2 + HP.y * 0.3;
+        if (E.stage === 'won') { stars.position.y -= dt * 0.6; E.lift = Math.min(0.35, E.lift + dt * 0.06); }
+      },
+      skip() {
+        const st = E.stage;
+        if (st === 'palm') palmT = 99;
+        else if (st === 'code') { ci = 3; dwell = 1; input.fingers = CODE[3]; plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); board.visible = true; E.setStage('grid'); }
+        else if (st === 'grid') tiles.forEach(t => { const k = (4 - (t.turns % 4)) % 4; for (let i = 0; i < k; i++) { t.bits = rot(t.bits); t.turns++; } });
+        else if (st === 'scan') { TL.g.visible = true; held = 99; }
+        else if (st === 'glyph') { nodes.forEach(n => n.visible = false); cho.visible = door.visible = true; E.setStage('choice'); }
+        else if (st === 'choice') { A.sfx.rumble(); E.end(true); }
+      },
+    };
   },
-  failLine: 'HS-06', escapeLine: 'HS-05',
-  ambient: { drones: [65.4, 98, 130.8, 196], wave: 'sine', vol: 0.05, noise: 900 },
-  clock: run => `LIFE SUPPORT ${Math.max(0, Math.round(100 * run.t / (run.total + run.bonus)))}%`,
-  escape: { title: 'Pod away', text: 'Halcyon shrinks in the viewport. MERIDIAN\u2019s last message scrolls across the console: \u201cI could not save them. I am glad I saved you.\u201d Behind you, the station\u2019s lights go dark one deck at a time.' },
-  fail: { title: 'Life support failure', text: 'The air thins. MERIDIAN counts down your oxygen in a level, gentle voice until there is nothing left to count.' },
-
-  puzzles: [
-    /* 1 — The Biometric Door */
-    {
-      name: 'The Biometric Door', objective: 'Get out of the maintenance bay. Try the palm scanner.',
-      hints: ['Your access is revoked, but maintenance doors have a manual override.', 'The bunk tag shows the override as groups of dots. Hold up that many fingers for each group.', 'The override is 3, 1, 4, 2.'],
-      build(ctx) {
-        const PX = ART.on ? 820 : 670, PY = ART.on ? 383 : 460, DX = ART.on ? 1355 : 1110;
-        ctx.svg(space('hb1') + `
-          ${ART.on ? '' : `<rect x="900" y="150" width="420" height="600" rx="20" fill="#0b1420" stroke="#2a3a4a" stroke-width="10"/>
-          <path d="M1110 150 L1110 750" stroke="#2a3a4a" stroke-width="6"/>`}
-          <g filter="url(#m-iron)"><rect x="${PX - 110}" y="${PY - 130}" width="220" height="260" rx="22" fill="#3a444c"/></g><rect x="${PX - 90}" y="${PY - 110}" width="180" height="220" rx="14" fill="#06121a"/><rect x="${PX - 90}" y="${PY - 110}" width="180" height="220" rx="14" fill="url(#glass)"/>
-          ${holo(PX - 130, PY - 160, 260, 300, 'PALM ID')}
-          <path transform="translate(${PX - 670} ${PY - 460})" d="M630 520 l0 -110 q0 -14 14 -14 q14 0 14 14 l0 90 l0 -120 q0 -14 14 -14 q14 0 14 14 l0 120 l0 -110 q0 -14 14 -14 q14 0 14 14 l0 120 l0 -90 q0 -14 14 -14 q14 0 14 14 l0 120 q0 60 -60 60 q-50 0 -70 -60 z" fill="none" stroke="${CY}" stroke-width="3" opacity=".6"/>
-          <g transform="translate(200 600) rotate(-8)"><g filter="url(#m-iron)"><rect x="-120" y="-60" width="240" height="140" rx="18" fill="#9aa4aa"/></g><circle cx="-100" cy="-40" r="7" fill="#0a0f14"/>${txt(0, -24, 'ROOK, A. — TECH-3', { size: 18, cls: 'mono', fill: '#222' })}${txt(0, 6, 'MAINT. OVERRIDE', { size: 14, cls: 'mono', fill: '#555' })}
-            ${[3, 1, 4, 2].map((n, i) => Array.from({ length: n }, (_, k) => `<circle cx="${-84 + i * 56 + (k % 2) * 14}" cy="${34 + Math.floor(k / 2) * 14}" r="5" fill="#222"/>`).join('')).join('')}</g>
-          ${txt(200, 720, 'bunk tag', { size: 16, op: .5 })}
-          ${vignette(.7)}`);
-        const status = el('text', { x: PX, y: PY + 190, 'text-anchor': 'middle', 'font-size': 22, fill: CY, class: 'mono' }, ctx.layer);
-        const code = el('text', { x: DX, y: 470, 'text-anchor': 'middle', 'font-size': 40, fill: CY, class: 'mono' }, ctx.layer);
-        status.textContent = 'PLACE OPEN PALM';
-        let entry = [];
-        hoverHold(ctx, { x: PX, y: PY, r: 120, time: 1.5, needOpen: true, color: CY, onDone: () => {
-          ctx.sfx.wrong(); status.textContent = 'ACCESS REVOKED'; status.setAttribute('fill', CORAL);
-          ctx.say('HS-01');
-          ctx.objective('Access revoked. Find the manual override and enter it with your fingers.');
-          code.textContent = '_ _ _ _';
-          fingerEntry(ctx, { x: DX, y: 540, color: CY, onDigit: n => {
-            entry.push(n); code.textContent = entry.join(' ') + ' _'.repeat(4 - entry.length);
-            if (entry.length === 4) {
-              if (entry.join('') === '3142') { ctx.sfx.hiss(1); ctx.objective('The door irises open with a hiss.'); ctx.after(1, () => ctx.say('HS-02')); ctx.room.puzzles[0].holdAfter = 6; ctx.solve(); }
-              else { ctx.sfx.wrong(); entry = []; code.textContent = '_ _ _ _'; }
-            }
-          } });
-        } });
-      },
-    },
-
-    /* 2 — Power Reroute */
-    {
-      name: 'Power Reroute', objective: 'Route reactor power to the Observatory and Quarters. Never through the overloaded red node.',
-      hints: ['Grab a tile and twist to rotate it (mouse: hold and drag around it).', 'Power enters on the left. Both exits on the right must light, and the red tile must stay dark.', 'Straight across the second row, split up at the third column toward the Observatory, and down the third column to the bottom row for Quarters.'],
-      build(ctx) {
-        const S = 140, OX = 520, OY = 170;
-        const base = [[6, 5, 6, 10], [10, 10, 13, 9], [3, 10, 5, 12], [10, 14, 3, 10]];
-        const RED = [2, 1];
-        let rots;
-        const grid = rs => base.map((row, r) => row.map((m, c) => rotMask(m, rs[r][c])));
-        const ok = rs => { const f = flood(grid(rs), 1, 0, 8); const ex = f.exits; return ex.some(([r, c, b]) => r === 0 && c === 3 && b === 2) && ex.some(([r, c, b]) => r === 3 && c === 3 && b === 2) && !f.seen.has(RED.join(',')); };
-        do { rots = base.map(r => r.map(() => Math.floor(Math.random() * 4))); } while (ok(rots));
-        ctx.svg(space('hb2') + holo(OX - 30, OY - 60, 4 * S + 60, 4 * S + 90, 'POWER GRID — DECK 3') + `
-          ${txt(OX - 120, OY + 1.5 * S + 8, 'REACTOR', { size: 18, cls: 'mono', fill: '#ffd36b' })}<rect x="${OX - 60}" y="${OY + 1.5 * S - 12}" width="60" height="24" fill="#ffd36b"/>
-          ${txt(OX + 4 * S + 150, OY + 0.5 * S + 8, 'OBSERVATORY', { size: 18, cls: 'mono', fill: CY })}<rect id="oA" x="${OX + 4 * S}" y="${OY + 0.5 * S - 12}" width="50" height="24" fill="#123"/>
-          ${txt(OX + 4 * S + 130, OY + 3.5 * S + 8, 'QUARTERS', { size: 18, cls: 'mono', fill: CY })}<rect id="oB" x="${OX + 4 * S}" y="${OY + 3.5 * S - 12}" width="50" height="24" fill="#123"/>
-          ${vignette(.7)}`);
-        const tiles = [];
-        base.forEach((row, r) => row.forEach((m, c) => {
-          const x = OX + c * S, y = OY + r * S, red = r === RED[0] && c === RED[1];
-          el('rect', { x: x + 5, y: y + 5, width: S - 10, height: S - 10, rx: 8, fill: red ? '#2a0a0a' : '#0a1620', stroke: red ? CORAL : '#1d3a4a', 'stroke-width': 3 }, ctx.layer);
-          const g = el('g', {}, ctx.layer);
-          g.innerHTML = `<g transform="translate(${x} ${y})">${pipePath(m, S, '#1d3a4a', 26)}<g class="on" opacity="0">${pipePath(m, S, red ? CORAL : CY, 12)}</g>${red ? `<circle cx="${S / 2}" cy="${S / 2}" r="16" fill="${CORAL}"/>` : ''}</g>`;
-          const ring = el('rect', { x: x + 5, y: y + 5, width: S - 10, height: S - 10, rx: 8, fill: 'none', stroke: CY, 'stroke-width': 3, opacity: .15 }, ctx.layer);
-          tiles.push({ r, c, g, w: rotator(ctx, { cx: x + S / 2, cy: y + S / 2, r: S / 2 - 6, steps: 4, start: rots[r][c] * 90, el: g, ring, gain: 1.4, onRelease: check }) });
-        }));
-        const cur = () => { const rs = base.map(r => r.map(() => 0)); tiles.forEach(t => rs[t.r][t.c] = ((t.w.snapped() % 4) + 4) % 4); return rs; };
-        let overloads = 0;
-        function check() {
-          const rs = cur(), f = flood(grid(rs), 1, 0, 8);
-          tiles.forEach(t => t.g.querySelector('.on').setAttribute('opacity', f.seen.has(t.r + ',' + t.c) ? 1 : 0));
-          const a = f.exits.some(([r, c, b]) => r === 0 && c === 3 && b === 2), b = f.exits.some(([r, c, bb]) => r === 3 && c === 3 && bb === 2);
-          ctx.layer.querySelector('#oA').setAttribute('fill', a ? CY : '#123'); ctx.layer.querySelector('#oB').setAttribute('fill', b ? CY : '#123');
-          if (f.seen.has(RED.join(','))) { overloads++; ctx.sfx.spark(); ctx.flash(true); ctx.objective('OVERLOAD — the red node surges and the grid trips. Route around it.'); return; }
-          if (ok(rs)) { ctx.sfx.hum(); ctx.after(.3, () => ctx.sfx.ping()); ctx.objective('Power floods the station map. Distant doors open with a hiss.'); ctx.solve(); }
-        }
-        check();
-      },
-    },
-
-    /* 3 — The Star Map */
-    {
-      name: 'The Star Map', objective: 'Rotate the star sphere until the docking beacon lies on the bearing printed in the shuttle manifest.',
-      hints: ['The manifest gives a bearing in degrees. The beacon is the coral star.', 'Grab the sphere and twist. When the beacon sits on the bearing line, hold still.', 'Bearing 135°: down and to the right of centre.'],
-      build(ctx) {
-        const CX = 760, CYY = 470, R = 300;
-        ctx.svg(space('hb3') + `
-          <circle cx="${CX}" cy="${CYY}" r="${R + 30}" fill="none" stroke="${CY}" stroke-opacity=".35" stroke-width="2"/>
-          ${Array.from({ length: 12 }, (_, i) => { const a = (i * 30 - 90) * Math.PI / 180; return `${txt(CX + Math.cos(a) * (R + 60), CYY + Math.sin(a) * (R + 60) + 6, i * 30 + '°', { size: 16, cls: 'mono', fill: CY, op: .7 })}`; }).join('')}
-          <line x1="${CX}" y1="${CYY}" x2="${CX + Math.cos(45 * Math.PI / 180) * (R + 30)}" y2="${CYY + Math.sin(45 * Math.PI / 180) * (R + 30)}" stroke="${CY}" stroke-dasharray="10 8" stroke-width="3"/>
-          ${holo(1180, 200, 340, 300, 'SHUTTLE MANIFEST')}
-          ${txt(1200, 270, 'VESSEL  ICV-ARDENT', { size: 18, cls: 'mono', anchor: 'start' })}${txt(1200, 310, 'DOCKING BEARING  135°', { size: 18, cls: 'mono', anchor: 'start', fill: '#ffd36b' })}${txt(1200, 350, 'ETA  — REDACTED —', { size: 18, cls: 'mono', anchor: 'start' })}
-          <text id="eta" x="1200" y="430" font-size="22" fill="${CORAL}" class="mono"></text>
-          ${vignette(.7)}`);
-        const stars = Array.from({ length: 40 }, (_, i) => [Math.cos(i * 2.4) * (40 + (i * 37) % 250), Math.sin(i * 2.4) * (40 + (i * 37) % 250)]);
-        const g = el('g', {}, ctx.layer);
-        g.innerHTML = `<circle cx="${CX}" cy="${CYY}" r="${R}" fill="${CY}" fill-opacity=".04"/>
-          <polyline points="${stars.slice(0, 6).map(([x, y]) => `${CX + x},${CYY + y}`).join(' ')}" fill="none" stroke="${CY}" stroke-opacity=".4"/>
-          <polyline points="${stars.slice(10, 15).map(([x, y]) => `${CX + x},${CYY + y}`).join(' ')}" fill="none" stroke="${CY}" stroke-opacity=".4"/>
-          ${stars.map(([x, y], i) => `<circle cx="${CX + x}" cy="${CYY + y}" r="${2 + (i % 3)}" fill="#cfefff"/>`).join('')}
-          <circle cx="${CX + 230}" cy="${CYY}" r="12" fill="${CORAL}"/><circle cx="${CX + 230}" cy="${CYY}" r="24" fill="none" stroke="${CORAL}"/>
-          <circle cx="${CX - 120}" cy="${CYY - 90}" r="26" fill="#d9a066"/><circle cx="${CX - 70}" cy="${CYY - 120}" r="7" fill="#e8d86a"/>`;
-        const ring = el('circle', { cx: CX, cy: CYY, r: R, fill: 'none', stroke: CY, 'stroke-width': 4, opacity: .15 }, ctx.layer);
-        let start; do { start = Math.random() * 360; } while (Math.abs(((start - 45 + 540) % 360) - 180) < 40);
-        const w = rotator(ctx, { cx: CX, cy: CYY, r: R, el: g, ring, start, gain: 1 });
-        let hold = 0;
-        return { update(dt) {
-          for (const e of ctx.input.events) if (e === 'swipeL' || e === 'swipeR') w.set(w.value + (e === 'swipeR' ? 40 : -40));
-          // beacon starts at bearing 90° (east) => bearing = 90 + rotation
-          const bearing = ((90 + w.value) % 360 + 360) % 360;
-          const off = Math.abs(((bearing - 135 + 540) % 360) - 180);
-          if (off < 6 && !w.active) hold += dt; else hold = 0;
-          ring.setAttribute('stroke', off < 6 ? '#7dff8a' : CY);
-          if (hold > 1 && !ctx.solvedOnce) {
-            ctx.layer.querySelector('#eta').textContent = 'TRUE ETA  +04:00:00';
-            ctx.sfx.beep(); ctx.objective('The real shuttle is four hours out. So what is docked at Airlock 2?');
-            ctx.room.puzzles[2].holdAfter = 4; ctx.solve();
-          }
-        } };
-      },
-    },
-
-    /* 4 — The Crew Logs */
-    {
-      name: 'The Crew Logs', objective: 'Swipe through the crew logs. Find proof of who is lying.',
-      hints: ['One log has an airlock camera still. Grab over it to zoom in.', 'Look at Vos\u2019s visor in the photo, and his heart rate in the telemetry log.', 'Zoom on the photo (hold a grab over it), and open the telemetry page. Both clues are needed.'],
-      build(ctx) {
-        ctx.svg(space('hb4') + holo(300, 120, 1000, 640, 'CREW LOGS — 4 ENTRIES'));
-        const P = [
-          `${txt(800, 260, 'LOG 1 — DR. OKAFOR', { size: 26, cls: 'mono', fill: CY })}<foreignObject x="380" y="300" width="840" height="300"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#cfefff;font:20px 'Share Tech Mono';line-height:1.5">Ice core 14 is warm. It should not be warm. Commander Vos insisted on handling it himself, without a sealed glovebox.</div></foreignObject>`,
-          `${txt(800, 260, 'LOG 2 — AIRLOCK 2 CAMERA', { size: 26, cls: 'mono', fill: CY })}<rect id="photo" x="580" y="300" width="440" height="330" fill="#0b141c" stroke="${CY}"/><path d="M800 360 q-70 0 -70 80 q0 90 70 120 q70 -30 70 -120 q0 -80 -70 -80 z" fill="#2a3a44"/><path d="M745 410 q55 -30 110 0 l0 50 q-55 24 -110 0 z" fill="#4a7a8a"/><path id="crack" d="M790 410 l14 20 l-10 14 l18 18" stroke="#fff" stroke-width="1.2" fill="none" opacity=".5"/>${txt(800, 660, 'grab over the photo to zoom', { size: 16, op: .6 })}`,
-          `${txt(800, 260, 'LOG 3 — TELEMETRY: VOS, H.', { size: 26, cls: 'mono', fill: CY })}${txt(800, 360, 'SUIT PRESSURE   0.0 kPa', { size: 28, cls: 'mono', fill: CORAL })}${txt(800, 420, 'HEART RATE      0 bpm', { size: 28, cls: 'mono', fill: CORAL })}${txt(800, 480, 'VOICE PRINT     MATCH 61%', { size: 28, cls: 'mono', fill: '#ffd36b' })}${txt(800, 560, 'last updated: 31 hours ago', { size: 18, cls: 'mono', op: .6 })}`,
-          `${txt(800, 260, 'LOG 4 — MERIDIAN', { size: 26, cls: 'mono', fill: CY })}<foreignObject x="380" y="300" width="840" height="300"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#cfefff;font:20px 'Share Tech Mono';line-height:1.5">Contamination event, Deck 2. Crew losses: 11. Survivors: 1 (Rook, A.). Sealing all doors. I will not open Airlock 2. Whatever is speaking on the commander\u2019s channel is not the commander.</div></foreignObject>`,
-        ];
-        let sawTel = false, sawZoom = false, zoomT = 0, page = 0;
-        const lens = el('g', { opacity: 0 }, ctx.layer);
-        lens.innerHTML = `<circle cx="0" cy="0" r="120" fill="#0b141c" stroke="${CY}" stroke-width="4"/><path d="M-60 -30 l40 50 l-30 30 l46 42" stroke="#fff" stroke-width="4" fill="none"/><path d="M-100 -60 q100 -60 200 0" stroke="#4a7a8a" stroke-width="40" fill="none" opacity=".6"/>${txt(0, 100, 'VISOR CRACKED', { size: 16, cls: 'mono', fill: CORAL })}`;
-        pager(ctx, { arrows: { l: 360, r: 1240, y: 720 }, pages: P, onPage: i => { page = i; if (i === 2) sawTel = true; } });
-        const pr = el('text', { x: 800, y: 820, 'text-anchor': 'middle', 'font-size': 20, fill: CY, class: 'mono' }, ctx.layer);
-        return { update(dt) {
-          const inPhoto = page === 1 && ctx.input.x > 580 && ctx.input.x < 1020 && ctx.input.y > 300 && ctx.input.y < 630;
-          if (inPhoto && ctx.input.grasp) { lens.setAttribute('opacity', 1); lens.setAttribute('transform', `translate(${ctx.input.x} ${ctx.input.y - 40})`); zoomT += dt; if (zoomT > 1.2) sawZoom = true; }
-          else { lens.setAttribute('opacity', 0); zoomT = 0; }
-          pr.textContent = `EVIDENCE  [${sawZoom ? 'x' : ' '}] camera   [${sawTel ? 'x' : ' '}] telemetry`;
-          if (sawZoom && sawTel && !ctx.solvedOnce) { ctx.say('HS-03'); ctx.objective('Vos\u2019s visor is cracked and his heart stopped 31 hours ago.'); ctx.room.puzzles[3].holdAfter = 5; ctx.solve(); }
-        } };
-      },
-    },
-
-    /* 5 — The Glyph Lock */
-    {
-      name: 'The Glyph Lock', objective: 'MERIDIAN offers you its trust glyph. Keep your hand closed and trace it through the nodes in order.',
-      hints: ['Grab and keep your hand closed the whole time. Opening it resets the trace.', 'Follow the numbered nodes: 1 to 6.', 'Trace slowly; each node chimes when you pass through it.'],
-      build(ctx) {
-        const N = [[800, 220], [1020, 360], [960, 620], [640, 620], [580, 360], [800, 470]];
-        const ORDER = [0, 2, 4, 1, 3, 5];
-        ctx.svg(space('hb5') + `<circle cx="800" cy="440" r="300" fill="none" stroke="${CY}" stroke-opacity=".2" stroke-width="2"/>
-          <polyline points="${ORDER.map(i => N[i].join(',')).join(' ')}" fill="none" stroke="${CY}" stroke-opacity=".15" stroke-width="10"/>
-          ${N.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="26" fill="#0a1620" stroke="${CY}" stroke-width="3"/>${txt(x, y + 8, String(ORDER.indexOf(i) + 1), { size: 22, cls: 'mono', fill: CY })}`).join('')}
-          <circle id="eye" cx="800" cy="440" r="60" fill="${CORAL}" opacity=".25"/>`);
-        const eye = ctx.layer.querySelector('#eye');
-        tracer(ctx, { nodes: N, order: ORDER, color: CY, r: 50, onNode: () => {}, onDone: () => {
-          eye.setAttribute('fill', CY); eye.setAttribute('opacity', .6); ctx.sfx.ping();
-          ctx.objective('The core opens. MERIDIAN\u2019s eye turns from coral to calm cyan.');
-          ctx.solve();
-        } });
-      },
-    },
-
-    /* 6 — The Choice */
-    {
-      name: 'The Choice', objective: 'Vos is pounding on Airlock 2. Open it for him — or launch the pod: push, twist, pull.',
-      hints: ['Everything you found says Vos is dead.', 'The pod launch is three gestures: push the button, twist the key, pull the release.', 'Do not touch Airlock 2. Push the pod button (double-click with a mouse), twist the arming key, pull the launch lever.'],
-      holdAfter: 3,
-      build(ctx) {
-        ctx.svg(space('hb6') + `
-          <rect x="120" y="150" width="440" height="620" rx="20" fill="none" stroke="${CORAL}" stroke-width="3" filter="url(#m-holo)" stroke-dasharray="30 12"/>
-          ${txt(340, 200, 'AIRLOCK 2', { size: 26, cls: 'mono', fill: CORAL })}
-          ${ART.on ? '' : '<circle cx="340" cy="380" r="110" fill="#0a0505" stroke="#3a1a1a" stroke-width="10"/>'}
-          <g id="face" opacity=".0" transform="translate(${ART.on ? -18 : 0} ${ART.on ? -107 : 0})"><ellipse cx="340" cy="380" rx="60" ry="76" fill="#2a3a44"/><path d="M300 360 q40 -24 80 0" stroke="#000" stroke-width="10"/></g>
-          <rect class="az" x="290" y="540" width="100" height="220" fill="${CORAL}" opacity="0"/><g filter="url(#m-iron)"><rect x="312" y="548" width="56" height="204" rx="14" fill="#3a3a40"/></g><rect x="326" y="562" width="28" height="176" rx="8" fill="#050506"/><g id="alever"><g filter="url(#m-iron)"><rect x="305" y="540" width="70" height="56" rx="12" fill="#a8302a"/></g><path d="M312 548 l56 40 M312 588 l56 -40" stroke="#ffd04a" stroke-width="6" opacity=".7"/></g>${txt(340, 800, 'OPEN', { size: 18, cls: 'mono', fill: CORAL })}
-          ${holo(760, 150, 720, 620, 'ESCAPE POD 1 — LAUNCH SEQUENCE')}
-          <circle cx="900" cy="420" r="84" fill="#2a343c" filter="url(#m-iron)"/><circle id="btn" cx="900" cy="420" r="62" fill="#0e3a48" stroke="${CY}" stroke-width="4"/><circle cx="900" cy="420" r="62" fill="url(#glass)"/>${txt(900, 530, '1  PUSH', { size: 20, cls: 'mono', fill: CY })}
-          ${txt(1120, 530, '2  TWIST', { size: 20, cls: 'mono', fill: CY })}
-          <rect class="pz" x="1290" y="300" width="120" height="260" fill="${CY}" opacity="0"/><g filter="url(#m-iron)"><rect x="1322" y="318" width="56" height="224" rx="14" fill="#3a444c"/></g><rect x="1336" y="330" width="28" height="200" rx="8" fill="#050a0e"/><g id="plever"><g filter="url(#m-iron)"><rect x="1315" y="310" width="70" height="56" rx="12" fill="#5a6a74"/></g><rect x="1322" y="332" width="56" height="6" rx="3" fill="${CY}" filter="url(#m-holo)"/></g>${txt(1350, 600, '3  PULL', { size: 20, cls: 'mono', fill: CY })}
-          <text id="seq" x="1120" y="700" text-anchor="middle" font-size="22" fill="${CY}" class="mono">ARMED: ─ ─ ─</text>`);
-        const g = el('g', {}, ctx.layer); g.innerHTML = `<circle cx="1120" cy="420" r="62" fill="#4a5660"/><circle cx="1120" cy="420" r="46" fill="#2a343c"/><rect x="1108" y="366" width="24" height="108" rx="10" fill="#7a8a94"/><rect x="1116" y="372" width="8" height="22" rx="4" fill="${CY}"/>`;
-        const ring = el('circle', { cx: 1120, cy: 420, r: 75, fill: 'none', stroke: CY, 'stroke-width': 4, opacity: .15 }, ctx.layer);
-        let step = 0;
-        const seq = ctx.layer.querySelector('#seq');
-        const showSeq = () => seq.textContent = 'ARMED: ' + ['PUSH', 'TWIST', 'PULL'].map((s, i) => i < step ? s : '─').join(' ');
-        const key = rotator(ctx, { cx: 1120, cy: 420, r: 80, el: g, ring, min: 0, max: 90, mat: 'iron', onChange: w => { if (step === 1 && w.value >= 88) { step = 2; ctx.sfx.beep(); showSeq(); } } });
-        puller(ctx, { x: 1290, y: 300, w: 120, h: 280, dist: 130, el: ctx.layer.querySelector('#plever'), hl: ctx.layer.querySelector('.pz'), onPull: () => {
-          if (step !== 2) { ctx.sfx.wrong(); return; }
-          step = 3; showSeq(); ctx.sfx.rumble(); ctx.shake(14); key.locked = true;
-          ctx.objective('Clamps release. The pod falls away from Halcyon.'); ctx.solve();
-        } });
-        puller(ctx, { x: 290, y: 540, w: 100, h: 230, dist: 120, el: ctx.layer.querySelector('#alever'), hl: ctx.layer.querySelector('.az'), onPull: () => {
-          ctx.layer.querySelector('#face').setAttribute('opacity', 1); ctx.sfx.scare(); ctx.flash();
-          ctx.after(.8, () => ctx.die('Airlock 2 cycles open. The air leaves first. Then the thing that was Commander Vos steps inside, smiling with too many teeth.'));
-        } });
-        let pound = 0, spoke = false;
-        return { update(dt) {
-          if (step === 0 && ctx.input.events.includes('push') && Math.hypot(ctx.input.x - 900, ctx.input.y - 420) < 160) { step = 1; ctx.sfx.beep(); showSeq(); ctx.layer.querySelector('#btn').setAttribute('fill', CY); }
-          pound += dt; if (pound > 1.6 && !ctx.solvedOnce) { pound = 0; ctx.sfx.thud(); }
-          if (!spoke) { spoke = true; ctx.say('HS-04'); }
-        } };
-      },
-    },
-  ],
 };

@@ -1,0 +1,64 @@
+// The shop, before the shelf. The shopkeeper will not let you near his boxes until he has seen your hands and shaken one.
+// This is the lesson: every way of using your hand is taught by doing it to him. Look: the same lamplit dither as the shop's own box.
+import dalang from './dalang.js';
+const LINES = {
+  'LB-01': { v: 'keeper', text: 'Ah. A visitor, at this hour. Show me your hands. Both of them.' },
+  'LB-02': { v: 'keeper', text: 'Good hands. Steady. Now close them, like you are holding something precious.' },
+  'LB-04': { v: 'keeper', text: 'Then we have an agreement. What you open, you keep.' },
+};
+const GOAL = {
+  show: 'He is waiting to see your hand.', reach: 'He holds out his own. It is further in than it looks.',
+  grip: 'Take it.', shake: 'Shake on it.', both: 'Both of them, he said.',
+};
+const NUDGE = {
+  show: ['', 'Hold your open hand up where the camera can see it.', 'Move the pointer. That is your hand.'],
+  reach: ['', 'Move over his hand and reach toward the screen until your hand is as small as his is far.', 'Move over his hand and press \u2191 to reach in.'],
+  grip: ['', 'Close your hand around his.', 'Hold the button down.'],
+  shake: ['', 'Keep your hand closed and move it up and down.', 'Keep the button down and move up and down.'],
+  both: ['', 'Bring your other hand into view as well.', 'Hold Space to leave a second hand where yours is.'],
+};
+export default {
+  ...dalang, constHand: false, id: 'shop', voiceDir: 'lobby', intro: true, music: 'shop', title: 'The Shop', tag: '', first: 'show', total: 99999,
+  voices: { keeper: 'The Shopkeeper' }, lines: LINES, nudge: NUDGE, goal: GOAL, lang: 'en-GB', handStyle: {},
+  story: 'A shop that is only open at night. Somebody is standing behind the counter. He has been waiting.',
+  cam: { pos: [0, 2.1, 7.4], look: [0, 1.75, 0], par: 0.3, zoom: 0.5 }, mapHand: undefined, flatHand: false, grab: undefined,
+  build(E) {
+    const { THREE, V3, clamp, input, A, HP } = E, scene = E.scene, mat = E.mat, box = E.box;
+    const WOOD = mat(0xa86a34, { emissive: 0x6a3a18 }), DARK = mat(0x1a0c12, { emissive: 0x08030a }), BOXM = mat(0xe2a03f, { emissive: 0xa06a20 }), TOP = mat(0x5a3018, { emissive: 0x3a1c0c });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), mat(0xc87a3a, { emissive: 0x8a4a1c })); wall.position.set(0, 3, -2.2); wall.receiveShadow = true; scene.add(wall);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), DARK); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+    box(7.5, 1.05, 1.1, WOOD, 0, 0.52, -0.2); box(7.7, 0.1, 1.3, TOP, 0, 1.08, -0.2);                       // the counter
+    box(7.5, 0.1, 0.5, DARK, 0, 3.25, -2.0); for (let i = 0; i < 6; i++) box(0.5, 0.42, 0.4, BOXM, -2.6 + i * 1.04, 3.52, -2.0);   // the shelf, and six boxes
+    E.sigil(0.36, 0, 0.55, 0.37, '#e2a03f');
+    // the keeper: a tall dark shape with two points of light, and one hand held out over the counter
+    box(1.5, 2.6, 0.5, DARK, 0.2, 2.3, -1.3); const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), DARK); head.position.set(0.2, 3.85, -1.3); scene.add(head);
+    const EYE = new THREE.MeshBasicMaterial({ color: 0xffd080 }); for (const x of [-0.14, 0.14]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), EYE); e.position.set(0.2 + x, 3.9, -0.9); scene.add(e); }
+    scene.add(new THREE.HemisphereLight(0xffb070, 0x3a1c10, 1.6));
+    const lamp = new THREE.PointLight(0xffc070, 70, 14, 1.3); lamp.position.set(-0.6, 3.6, 1.6); lamp.castShadow = true; scene.add(lamp);
+    const his = E.spareHand(0xf2cc94, 0xc08a48); his.g.rotation.x = 1.15; const REST = V3(0.2, 1.3, -1.0), OUT = V3(0.2, 1.42, -0.2), G = V3(0.2, 1.8, 0.42); his.g.position.copy(REST);
+    let seen = 0, near = 0, turns = 0, dir = 0, peakY = 0, bothT = 0, out = 0, ended = false, pump = 0;
+    A.sample('handshake', null, 0);
+    E.after(1.2, () => E.say('LB-01'));
+    const stage = s => { E.setStage(s); A.sample('chime', A.sfx.tap, 0.5); };
+    const over = () => Math.hypot(HP.x - G.x, HP.y - G.y) < 0.6 && HP.z < 0.72;
+    return {
+      update(dt, tt, live) {
+        const st = E.stage, held = st === 'shake' || (st === 'grip' && input.grasp && over());
+        out += (((st === 'show' || st === 'done') ? 0 : 1) - out) * Math.min(1, dt * 2.5);
+        his.pose(held || st === 'done' && false, dt);
+        const base = REST.clone().lerp(OUT, out); if (st === 'shake') { base.y += clamp(HP.y - G.y, -0.5, 0.5); pump = HP.y; } his.g.position.lerp(base, Math.min(1, dt * 10));
+        if (!live) return;
+        if (st === 'show') { seen = input.present && !input.grasp ? seen + dt : 0; if (seen > 1.6) stage('reach'); }
+        if (st === 'reach') { near = over() ? near + dt : 0; if (Math.hypot(HP.x - G.x, HP.y - G.y) < 0.9) E.progress(); if (near > 0.5) { stage('grip'); E.say('LB-02'); } }
+        if (st === 'grip') { if (input.grasp && over()) { A.sample('handshake', A.sfx.thud, 0.8); turns = 0; dir = 0; peakY = HP.y; stage('shake'); } }
+        if (st === 'shake') {
+          if (!input.grasp) return stage('grip');
+          const d = HP.y - peakY; if (dir >= 0 && d < -0.14) { dir = -1; peakY = HP.y; turns++; E.progress(); } else if (dir <= 0 && d > 0.14) { dir = 1; peakY = HP.y; turns++; E.progress(); } else if ((dir > 0 && d > 0) || (dir < 0 && d < 0)) peakY = HP.y;
+          if (turns >= 5) stage('both');
+        }
+        if (st === 'both') { bothT = E.other.on ? bothT + dt : 0; if (bothT > 0.7 && !ended) { ended = true; E.setStage('done'); A.sample('seal', A.sfx.solve, 0.8); E.say('LB-04'); E.after(4.6, () => E.done()); } }
+      },
+      skip() { const o = ['show', 'reach', 'grip', 'shake', 'both'], i = o.indexOf(E.stage); if (i >= 0 && i < 4) E.setStage(o[i + 1]); else if (i === 4 && !ended) { ended = true; E.setStage('done'); E.done(); } },
+    };
+  },
+};

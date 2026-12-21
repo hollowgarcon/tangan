@@ -1,286 +1,202 @@
-// Room 5 — The Ashgrove Séance. Victorian horror paced like Pengabdi Setan: the bell is the heartbeat.
-import { el, rotator, draggable, pager, stillness, hoverHold, striker } from '../widgets.js';
-import { backdrop, txt, vignette, ART } from './common.js';
-
-const AMB = '#ffb35c', VIO = '#4a2a4f', SOOT = '#0b0709';
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-const parlour = id => ART.on ? backdrop(id) : backdrop(id, '#1c1216', SOOT) + `
-  <g opacity=".35">${Array.from({ length: 16 }, (_, i) => `<path d="M${i * 100 + 50} 0 v600" stroke="${VIO}" stroke-width="30"/><circle cx="${i * 100 + 50}" cy="${(i % 3) * 180 + 90}" r="14" fill="none" stroke="#6a4a5a" stroke-width="3"/>`).join('')}</g>
-  <rect x="0" y="600" width="1600" height="300" fill="#140c0e"/>`;
-function board(ctx) {
-  // ouija-style board; returns letter positions
-  ctx.svg(`${ART.on ? '' : '<ellipse cx="800" cy="560" rx="700" ry="300" fill="#2a1a12"/>'}<g filter="url(#m-wood)"><rect x="200" y="300" width="1200" height="520" rx="60" fill="#8a6440"/></g><rect x="222" y="322" width="1156" height="476" rx="46" fill="none" stroke="#c8a050" stroke-width="2" opacity=".55"/><rect x="200" y="300" width="1200" height="520" rx="60" fill="url(#bvig)"/><defs><radialGradient id="bvig" cx="50%" cy="10%" r="95%"><stop offset="0" stop-color="#2a1208" stop-opacity=".05"/><stop offset=".55" stop-color="#140804" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity=".82"/></radialGradient></defs>
-    <g filter="url(#m-engrave)">${txt(380, 380, 'YES', { size: 44, fill: '#1e0e06', cls: 'title' })}${txt(1220, 380, 'NO', { size: 44, fill: '#1e0e06', cls: 'title' })}
-    ${txt(800, 790, 'Good Bye', { size: 34, fill: '#1e0e06', cls: 'title' })}
-    <circle cx="800" cy="360" r="34" fill="none" stroke="#1e0e06" stroke-width="3"/><path d="M782 352 q18 -22 36 0 q-18 18 -36 0" fill="#1e0e06"/></g>`);
-  const pos = {};
-  LETTERS.forEach((L, i) => {
-    const row = i < 13 ? 0 : 1, k = row ? i - 13 : i;
-    const a = (-150 + k * (120 / 12)) * Math.PI / 180, r = row ? 330 : 460;
-    const x = 800 + Math.cos(a) * r, y = 900 + Math.sin(a) * r;
-    pos[L] = [x, y];
-    ctx.svg(`<text x="${x}" y="${y + 13}" text-anchor="middle" font-size="${row ? 36 : 42}" fill="#1e0e06" class="title" filter="url(#m-engrave)">${L}</text>`);
-  });
-  pos.YES = [380, 368]; pos.NO = [1220, 368];
-  return pos;
-}
-function planchette(ctx) {
-  const g = el('g', {}, ctx.layer);
-  g.innerHTML = `<g filter="url(#m-ivory)"><path fill-rule="evenodd" d="M0 -70 Q60 -10 50 50 Q0 80 -50 50 Q-60 -10 0 -70 Z M22 0 a22 22 0 1 0 -44 0 a22 22 0 1 0 44 0 Z" fill="#d8c8a2"/></g><circle cx="0" cy="0" r="22" fill="none" stroke="#c8a050" stroke-width="2"/><circle cx="0" cy="0" r="20" fill="url(#glass)"/>`;
-  const p = { x: 800, y: 560, el: g, set(x, y) { p.x = x; p.y = y; g.setAttribute('transform', `translate(${x} ${y})`); } };
-  p.set(800, 560);
-  return p;
-}
-const candles = (n, lit) => Array.from({ length: n }, (_, i) => { const x = 560 + i * 80; return `<g filter="url(#m-ivory)"><path d="M${x - 10} 196 q5 -6 10 -2 q6 4 10 0 L${x + 10} 260 L${x - 10} 260 Z" fill="#e6dcc0"/></g><line x1="${x}" y1="196" x2="${x}" y2="186" stroke="#1a1008" stroke-width="2"/>${i < lit ? `<ellipse cx="${x}" cy="190" rx="7" ry="14" fill="${AMB}" filter="url(#m-glow)"><animate attributeName="ry" values="14;17;12;14" dur="${1 + i * .13}s" repeatCount="indefinite"/></ellipse>` : ''}`; }).join('');
-
+// Room — The Ashgrove Séance. Yorkshire, 1893. A table, a board, seven candles, and a bell you must not answer.
+// Look: scratchboard — black ground, bone-white hatching that thickens with the light. One accent: the red of the flames.
+const LINES = {
+  'AS-00': { v: 'varga', text: 'If the door will not open, she is not finished with you. Find out what she wants, and give it to her.' },
+  'AS-01': { v: 'varga', text: 'If you are reading this, she has taken the others. Do not answer the bell.' },
+  'AS-10': { v: 'varga', text: 'Margaret Ashgrove died in this house, a child, ringing for help that never came. Tonight I called her, and she took my circle. You are all that is left of it.' },
+  'AS-11': { v: 'varga', text: 'Put your hand on the planchette and let her lead. She will tell you what she wants.' },
+  'AS-12': { v: 'varga', text: 'The bell is how she takes them. Every ring left to finish puts out a light. Silence it.' },
+  'AS-13': { v: 'varga', text: 'Her name was scratched out of this house. Feel for the cold places on the table. She hid it there.' },
+  'AS-16': { v: 'varga', text: 'She hides from open eyes. Make a window with your fingers, and look at the table through it.' },
+  'AS-14': { v: 'varga', text: 'Now give it back to her. Spell it on the board, before the candles go.' },
+  'AS-15': { v: 'varga', text: 'Do not let go yet. Hold her to good-bye until she leaves.' },
+  'AS-04': { v: 'margaret', text: 'They stopped coming when I rang.' },
+  'AS-05': { v: 'margaret', text: 'Say my name.' },
+  'AS-06': { v: 'margaret', text: 'Em\u2026' },
+};
+const NUDGE = {
+  plan: ['', 'Rest your closed hand on the planchette and stay with it as it moves.', 'Hold the button on the planchette and keep the pointer on it as it moves.'],
+  bell: ['', 'When the bell shakes, close your hand over it before it stops.', 'When the bell shakes, press and hold on it.'],
+  search: ['', 'Where the heartbeat races, make a frame with both hands (thumbs and first fingers) and hold it over that spot.', 'Where the heartbeat races, hold F to frame that spot.'],
+  name: ['', 'The name in the mirror is written backwards. Carry the planchette to each letter in turn.'],
+  bye: ['', 'Hold the planchette on GOOD BYE. She will fight you. Do not let go.'],
+};
+const GOAL = {
+  plan: 'She wants to speak. Let her move your hand.', bell: 'A bell is ringing for help that never came.', search: 'She hid her name where the room goes cold. She hides from open eyes.',
+  name: 'Give her name back. The glass knows it.', bye: 'She will not want to leave.',
+};
+const NAME = 'MARGARET', FIRST = 'BELL';
 export default {
-  id: 'seance', title: 'The Ashgrove S\u00e9ance', genre: 'Victorian horror', total: 1500,
-  accent: AMB, bg: SOOT, iconMat: 'ivory',
-  theme: { light: '#b8875a', glow: '#ffb35c', head: "'IM Fell English SC', serif", body: "'IM Fell English', serif", mono: "'IM Fell DW Pica SC', serif" },
-  intro: 'Yorkshire, 1893. You came to Ashgrove House for Madame Varga\u2019s s\u00e9ance. The candles guttered, the medium screamed, and when the light returned you were alone. The parlour door is locked. Upstairs, a small brass bell is ringing.',
-  warning: 'Properly scary. Play with sound on, ideally in the dark.',
-  icon: `<g><rect x="-22" y="-150" width="44" height="130" fill="#e9dcc0"/><ellipse cx="0" cy="-170" rx="16" ry="30" fill="${AMB}"/><path d="M-60 -20 L60 -20 L50 0 L-50 0 Z" fill="#6a4a3a"/><path d="M40 -100 q30 -10 34 20 q-14 10 -34 0 z" fill="#c8a24a"/></g>`,
-  voices: { varga: { label: 'Madame Varga\u2019s diary', pitch: 1.1, rate: 0.85, lang: 'en-GB' }, margaret: { label: '\u2026', pitch: 0.3, rate: 0.6, lang: 'en-GB' } },
-  hintVoice: 'varga',
-  lines: {
-    'AS-00': { v: 'varga', text: 'If the door will not open, she is not finished with you. Find out what she wants, and give it to her.' },
-    'AS-01': { v: 'varga', text: 'If you are reading this, she has taken the others. Do not answer the bell.' },
-    'AS-02': { v: 'varga', text: 'The music box remembers what the family forgot.' },
-    'AS-03': { v: 'varga', text: 'When she comes down the stairs, be still. Be still as the dead.' },
-    'AS-04': { v: 'margaret', text: 'They stopped coming when I rang.' },
-    'AS-05': { v: 'margaret', text: 'Say my name.' },
-    'AS-06': { v: 'margaret', text: 'Em\u2026' },
+  handStyle: { th: 0.55, back: false, op: 0.8 }, id: 'seance', title: 'The Ashgrove S\u00e9ance', tag: 'Victorian horror', first: 'plan', total: 9999, look: 2, px: 2, flatHand: true,
+  pal: ['#0a0708', '#0a0708', '#0a0708', '#e8dcc0', '#e8dcc0'], acc: '#d0241c', hand: [0xfff4e0, 0x8a8478],
+  css: { night: '#0a0708', plum: '#1c1416', sogan: '#7a1612', gold: '#e8dcc0', cream: '#f4ecd8' },
+  fonts: ["'IM Fell English SC',serif", "'IM Fell English',serif"],
+  voices: { varga: 'Madame Varga\u2019s diary', margaret: '\u2026' }, lines: LINES, nudge: NUDGE, goal: GOAL,
+  story: 'Yorkshire, 1893. Madame Varga\u2019s s\u00e9ance went wrong and the circle is gone. You are alone at the table with seven candles. When the last one dies, so do you.',
+  cam: { pos: [0, 5.1, 8.3], look: [0, 1.75, 0], par: 0.18, zoom: 0.8 },
+  // the hand works over the table here: up the screen is away from you, depth is height above the cloth
+  mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.35, 2.5 - v * 3.3); },
+  win: { title: 'Margaret', tag: 'She has her name back. The door is open.', line: 'AS-06', lineDelay: 900, delay: 5.5 },
+  lose: { title: 'The last candle', tag: 'Nobody said her name. She kept you, to say it for her.', line: 'AS-05', lineDelay: 2400, scare: 1, delay: 3.4 },
+  build(E) {
+    E.sigil(0.3, 1.45, 3.45, -3.22, '#000000');            // scratched into the corner of the glass
+    const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box;
+    const BONE = mat(0xd8ccb0), WOODM = mat(0x4a3428), DARK = mat(0x1a1214), RED = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const TY = 1.0;
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.4, 0.18, 40), WOODM); table.position.set(0, TY - 0.09, 0.7); table.receiveShadow = true; scene.add(table);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), DARK); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), mat(0x2a2022)); back.position.set(0, 3, -3.4); back.receiveShadow = true; scene.add(back);
+    for (let i = -5; i <= 5; i++) box(0.05, 8, 0.03, mat(0x40343a), i * 1.3, 3, -3.37, false);          // wallpaper stripes
+    // the board, lettered on a canvas
+    const LP = {};                                                // letter -> [x, z] on the table
+    // drawn large, black on plain bone, and lit by itself: the engraving look hatches anything dimmer, and hatching eats letters
+    const BW = 5.2, BH = 2.6, BZ = 0.95, CW = 1664, CH = 832, X = u => (u / BW + 0.5) * CW, Y = v => (0.5 - v / BH) * CH;
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const c = cv.getContext('2d');
+    c.fillStyle = '#fffaf0'; c.fillRect(0, 0, CW, CH); c.strokeStyle = '#000'; c.lineWidth = 12; c.strokeRect(26, 26, CW - 52, CH - 52); c.lineWidth = 4; c.strokeRect(48, 48, CW - 96, CH - 96);
+    c.fillStyle = '#000'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((ch, i) => {
+      const row = i < 13 ? 0 : 1, k = i % 13, u = -2.16 + k * 0.36, v = (row ? -0.5 : 0.3) + 0.2 * Math.sin(Math.PI * k / 12);
+      LP[ch] = [u, BZ - v]; c.save(); c.translate(X(u), Y(v)); c.scale(1, 1.5); c.font = 'bold 124px Georgia, serif'; c.lineWidth = 8; c.strokeText(ch, 0, 0, 104); c.fillText(ch, 0, 0, 104); c.restore();   // stretched tall: the board is seen at a slant
+    });
+    c.font = 'bold 76px Georgia, serif'; c.lineWidth = 5; for (const [t, x, y] of [['YES', 0.13, 0.13], ['NO', 0.87, 0.13], ['GOOD BYE', 0.5, 0.9]]) { c.save(); c.translate(x * CW, y * CH); c.scale(1, 1.5); c.strokeText(t, 0, 0); c.fillText(t, 0, 0); c.restore(); }
+    c.lineWidth = 6; c.beginPath(); c.arc(CW / 2, CH * 0.108, 38, 0, 7); c.stroke(); c.beginPath(); c.arc(CW / 2, CH * 0.108, 14, 0, 7); c.fill();
+    const btex = new THREE.CanvasTexture(cv); btex.anisotropy = 8;
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: btex })); board.rotation.x = -Math.PI / 2; board.position.set(0, TY + 0.03, BZ); scene.add(board);
+    box(BW + 0.2, 0.04, BH + 0.2, DARK, 0, TY - 0.012, BZ, false);
+    // planchette
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.34); sh.splineThru([[0.24, 0.06], [0.2, -0.22], [0, -0.3], [-0.2, -0.22], [-0.24, 0.06], [0, 0.34]].map(p => new THREE.Vector2(p[0], p[1])));
+    { const h = new THREE.Path(); h.absarc(0, -0.04, 0.085, 0, 6.3, true); sh.holes.push(h); }
+    const plan = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), BONE); plan.rotation.x = -Math.PI / 2; plan.castShadow = true; plan.position.set(0, TY + 0.08, 1.75); scene.add(plan);
+    const ringM = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const mark = ch => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 6, 20), ringM); r.rotation.x = Math.PI / 2; r.position.set(LP[ch][0], TY + 0.035, LP[ch][1]); scene.add(r); return r; };
+    // seven candles: the only clock
+    const candles = Array.from({ length: 7 }, (_, i) => {
+      const a = Math.PI * (0.12 + 0.76 * i / 6), x = Math.cos(a) * 3.0, z = 0.7 - Math.sin(a) * 2.35, hgt = 0.5 + (i % 3) * 0.12;
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, hgt, 8), BONE); w.position.set(x, TY + hgt / 2, z); w.castShadow = true; scene.add(w);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 6), RED); f.position.set(x, TY + hgt + 0.13, z); scene.add(f);
+      return { f, lit: true };
+    });
+    const light = new THREE.PointLight(0xffe2b8, 30, 14, 1.3); light.position.set(0, 3.1, 0.4); light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.002; scene.add(light);
+    scene.add(new THREE.HemisphereLight(0x55505a, 0x0a0708, 0.25));
+    // the bell
+    const bell = new THREE.Group(); bell.position.set(2.55, TY, 1.7); scene.add(bell);
+    { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.24, 0.34, 14), mat(0xb8ac88)); b.position.y = 0.2; b.castShadow = true; bell.add(b);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), BONE); k.position.y = 0.42; bell.add(k); }
+    // the mirror, and who stands in it
+    box(3.8, 2.5, 0.08, mat(0x8a7a66), 0, 2.6, -3.3, false);
+    const mcv = document.createElement('canvas'); mcv.width = 512; mcv.height = 320; const mc = mcv.getContext('2d'), mtex = new THREE.CanvasTexture(mcv);
+    const drawMirror = (name, face) => { mc.fillStyle = '#100c0e'; mc.fillRect(0, 0, 512, 320); mc.strokeStyle = '#e8dcc0'; mc.lineWidth = 6; mc.strokeRect(6, 6, 500, 308);
+      if (face > 0) { mc.fillStyle = `rgba(232,220,192,${0.5 + face * 0.5})`; mc.beginPath(); mc.ellipse(256, 215 - face * 10, 34 + face * 26, 44 + face * 34, 0, 0, 7); mc.fill(); mc.fillStyle = '#0a0708'; for (const s of [-1, 1]) { mc.beginPath(); mc.ellipse(256 + s * (13 + face * 10), 207 - face * 10, 6 + face * 5, 4 + face * 4, 0, 0, 7); mc.fill(); } }
+      if (name) { mc.save(); mc.translate(512, 0); mc.scale(-1, 1); mc.fillStyle = '#e8dcc0'; mc.font = 'bold 92px Georgia, serif'; mc.textAlign = 'center'; mc.fillText(name, 256, 96, 470); mc.restore(); }
+      mtex.needsUpdate = true; };
+    drawMirror('', 0);
+    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.2), new THREE.MeshBasicMaterial({ map: mtex })); mirror.position.set(0, 2.6, -3.24); scene.add(mirror);
+
+    let shown = '', found = 0, cold = 0, beatT = 0, coldT = 0, byeT = 0, faceT = 0, jolt = 0; const SPOTS = [[-1.7, 1.9], [1.3, 0.3], [0.3, 1.35], [-1.6, 0.5], [1.7, 1.8], [-0.5, 0.2]]   /* kept away from the table's edge: the point between two hands cannot reach it */.sort(() => Math.random() - 0.5).slice(0, 3).map(q => ({ x: q[0], z: q[1], done: false })), GB = [0, BZ + 1.06];
+    A.sample('heartbeat', null, 0); A.sample('frost', null, 0); A.sample('reveal', null, 0);
+    // the window: four bone-white bars lying on the cloth between your two hands. What she scratched there only shows inside it.
+    const lens = new THREE.Group(); lens.visible = false; scene.add(lens); { const LM = new THREE.MeshBasicMaterial({ color: 0xe8dcc0 }); for (const [w, d, x, z] of [[1.0, 0.05, 0, -0.36], [1.0, 0.05, 0, 0.36], [0.05, 0.72, -0.5, 0], [0.05, 0.72, 0.5, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), LM); m.position.set(x, 0, z); lens.add(m); } }
+    SPOTS.forEach(q => { const g = new THREE.Group(); g.position.set(q.x, TY + 0.045, q.z); g.rotation.y = Math.random() * 3; const SM = new THREE.MeshBasicMaterial({ color: 0xe8dcc0 }); for (const r of [0.5, -0.5, 1.4]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.035), SM); m.rotation.y = r; g.add(m); } g.visible = false; scene.add(g); q.mark = g; });
+    // the mirror in the last minute: it shows the room in front of it, which is you, and something else
+    const camEl = document.getElementById('cam'); let camT = 0;
+    const drawWatcher = prog => { mc.filter = 'none'; mc.fillStyle = '#100c0e'; mc.fillRect(0, 0, 512, 320);
+      if (camEl && camEl.readyState >= 2 && camEl.videoWidth) { const vw = camEl.videoWidth, vh = camEl.videoHeight, sc = Math.max(512 / vw, 320 / vh), w = vw * sc, h = vh * sc; mc.save(); mc.translate(512, 0); mc.scale(-1, 1); mc.filter = 'grayscale(1) contrast(1.7) brightness(1.15)'; mc.drawImage(camEl, (512 - w) / 2, (320 - h) / 2, w, h); mc.restore(); mc.filter = 'none'; }
+      else { mc.fillStyle = '#8a8274'; mc.beginPath(); mc.ellipse(256, 150, 58, 72, 0, 0, 7); mc.fill(); mc.beginPath(); mc.ellipse(256, 330, 150, 120, 0, 0, 7); mc.fill(); }   // no camera: a sitter's outline
+      const fx = 430 - prog * 95, fy = 150 - prog * 22, r = 26 + prog * 44;                    // she starts in the corner of the room and ends at your shoulder
+      mc.fillStyle = `rgba(240,232,210,${0.55 + prog * 0.45})`; mc.beginPath(); mc.ellipse(fx, fy, r, r * 1.35, 0, 0, 7); mc.fill(); mc.fillStyle = '#000'; for (const sx of [-1, 1]) { mc.beginPath(); mc.ellipse(fx + sx * r * 0.4, fy - r * 0.2, r * 0.22, r * 0.16, 0, 0, 7); mc.fill(); } mc.beginPath(); mc.ellipse(fx, fy + r * 0.55, r * 0.26, r * (0.12 + prog * 0.4), 0, 0, 7); mc.fill();
+      mc.strokeStyle = '#e8dcc0'; mc.lineWidth = 6; mc.strokeRect(6, 6, 500, 308); mtex.needsUpdate = true; };
+    let ringSnd = null; ['scrape', 'chime', 'bell', 'muffle', 'snuff', 'mirror', 'scare', 'shriek'].forEach(n => A.sample(n, null, 0));
+    let lit = 7, nextDie = 75, li = 0, arrive = 0, held = false, rings = 0, ringT = 3.5, ringing = 0, caught = false, ni = 0, dwell = 0, wrong = 0, lastWrongCh = '', flare = 0;
+    const marks = [];
+    // her face: in the glass at first, and across the table at the end
+    const gcv = document.createElement('canvas'); gcv.width = 256; gcv.height = 320; { const g = gcv.getContext('2d'); g.fillStyle = '#e8dcc0'; g.beginPath(); g.ellipse(128, 160, 96, 140, 0, 0, 7); g.fill(); g.fillStyle = '#000'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(128 + sx * 40, 130, 24, 17, sx * 0.2, 0, 7); g.fill(); } g.beginPath(); g.ellipse(128, 238, 30, 46, 0, 0, 7); g.fill(); }
+    const ghost = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gcv), transparent: true, alphaTest: 0.5 })); ghost.visible = false; scene.add(ghost);
+    let rush = 0, peek = 0;
+    const snuff = (mistake) => { const cd = candles.filter(q => q.lit).pop(); if (!cd) return; cd.lit = false; cd.f.visible = false; lit--; A.sample('snuff', () => A.sfx.hiss(0.3)); drawMirror(shown, (7 - lit) / 7);
+      if (lit <= 0) { A.sample('shriek', null, 1); rush = 1; ghost.visible = true; ghost.position.set(0, 2.6, -3.0); return E.die(); }
+      if (lit === 4 || lit === 2 || (mistake && lit < 6)) { peek = lit === 2 ? 0.55 : 0.35; ghost.visible = true; ghost.position.set((Math.random() - 0.5) * 3, 2.3, -1.6); ghost.scale.setScalar(lit === 2 ? 1.3 : 0.9); E.scare(lit === 2 ? 0.7 : 0.45); } };
+    const over = (x, z, r) => Math.hypot(HP.x - x, HP.z - z) < r;
+    E.after(0.9, () => E.say('AS-10')); E.after(14, () => E.stage === 'plan' && E.say('AS-11'));
+
+    function play(dt, tt) {
+      const st = E.stage;
+      nextDie -= dt; if (nextDie < 0) { nextDie = 75; snuff(); }
+      if (st === 'plan') {
+        // it leads; you only have to stay with it
+        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.5)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }
+        if (!input.grasp) held = false;
+        const [tx, tz] = LP[FIRST[li]], dx = tx - plan.position.x, dz = tz - plan.position.z, d = Math.hypot(dx, dz), withIt = held && over(plan.position.x, plan.position.z, 0.75);
+        if (withIt) { E.progress(); if (d > 0.03) { const s = Math.min(d, dt * 0.85); plan.position.x += dx / d * s + Math.sin(tt * 23) * 0.002; plan.position.z += dz / d * s; arrive = 0; }
+          else if ((arrive += dt) > 0.45) { marks.push(mark(FIRST[li])); A.sample('chime', () => A.sfx.bell(0.12), 0.7); li++; arrive = 0; if (li === 4) { held = false; E.setStage('pause'); E.after(1.6, () => E.say('AS-01')); E.after(6.5, () => { marks.splice(0).forEach(m => scene.remove(m)); E.setStage('bell'); E.say('AS-12'); ringT = 7; }); } } }
+      }
+      if (st === 'bell') {
+        if (ringing > 0) {
+          ringing -= dt; bell.rotation.z = Math.sin(tt * 38) * 0.28; if (!ringSnd && Math.floor(ringing * 5) !== Math.floor((ringing + dt) * 5)) A.sfx.bell(0.3);
+          if (input.grasp && over(bell.position.x, bell.position.z, 0.6)) { ringing = 0; caught = true; rings++; ringSnd?.pause(); A.sample('muffle', A.sfx.thud); E.progress(); ringT = 1.6 + Math.random() * 2.2; if (rings === 5) { E.setStage('pause'); E.after(1.2, () => E.say('AS-04')); E.after(5.5, () => { E.setStage('search'); E.say('AS-13'); E.after(8.5, () => E.stage === 'search' && E.say('AS-16')); }); } }
+          else if (ringing <= 0) { snuff(true); ringT = 2.5 + Math.random() * 2; }
+        } else { bell.rotation.z *= Math.pow(0.001, dt); if ((ringT -= dt) < 0) { ringing = 1.35; caught = false; ringSnd = A.sample('bell', null, 0.9); } }
+      }
+      if (st === 'search') {
+        // dowsing: the nearer a cold place, the faster the heart and the dimmer the room
+        const sp = SPOTS.filter(q => !q.done).map(q => ({ q, d: Math.hypot(HP.x - q.x, HP.z - q.z) })).sort((a, b) => a.d - b.d)[0];
+        cold = clamp(1 - sp.d / 1.6, 0, 1);
+        if ((beatT -= dt) < 0) { A.sample('heartbeat', A.sfx.heartbeat, 0.25 + cold * 0.75, 0.9 + cold * 0.3); beatT = 1.3 - cold * 1.0; }
+        const framing = E.gesture === 'frame' && E.other.on; lens.visible = framing; if (framing) lens.position.set(E.gpos.x, TY + 0.06, E.gpos.z);
+        const fd = framing ? Math.hypot(E.gpos.x - sp.q.x, E.gpos.z - sp.q.z) : 9; SPOTS.forEach(q => { q.mark.visible = !q.done && framing && Math.hypot(E.gpos.x - q.x, E.gpos.z - q.z) < 0.85; });
+        const still = sp.d < 0.34 && HV.length() < 0.9;                            // without the window it can still be done by touch, but slowly
+        if (fd < 0.6 || still) { E.progress(); if ((coldT += dt * (fd < 0.6 ? 1 : 0.32)) > 1.0) { sp.q.mark.visible = false; A.sample('reveal', null, 0.7);
+          sp.q.done = true; coldT = 0; found++; A.sample('frost', A.sfx.whoosh); A.sample('chime', null, 0.5);
+          const r = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xe8dcc0 })); r.rotation.x = -Math.PI / 2; r.position.set(sp.q.x, TY + 0.04, sp.q.z); scene.add(r);
+          shown = NAME.slice(0, [3, 5, 8][found - 1]); drawMirror(shown, (7 - lit) / 7);
+          if (found === 3) { cold = 0; E.setStage('pause'); E.after(1.2, () => E.say('AS-05')); E.after(4.4, () => { E.setStage('name'); E.say('AS-14'); }); }
+        } } else coldT = 0;
+      } else cold = 0;
+      if (st !== 'search') lens.visible = false;
+      if (st === 'bye') {
+        if ((camT -= dt) < 0) { camT = 0.07; drawWatcher(clamp(byeT / 6, 0, 1)); }
+        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.6)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }
+        if (!input.grasp) held = false;
+        const fight = 0.25 + byeT * 0.09;                       // she drags it away harder the closer you are to done
+        if (held) { plan.position.x += (HP.x + Math.sin(tt * 3.1) * fight + Math.sin(tt * 7.7) * fight * 0.5 - plan.position.x) * Math.min(1, dt * 9); plan.position.z += (HP.z + Math.cos(tt * 2.3) * fight - plan.position.z) * Math.min(1, dt * 9); }
+        else { plan.position.x += Math.sin(tt * 1.7) * dt * 0.5; plan.position.z -= dt * 0.25; }
+        const on = held && Math.hypot(plan.position.x - GB[0], plan.position.z - GB[1]) < 0.45;
+        if (on) { byeT += dt; E.progress(); jolt = 0.5; } 
+        if ((faceT -= dt) < 0) { faceT = 0.4; drawMirror(shown, clamp(1 - byeT / 6, 0, 1) * (on ? 1 : 0.6) + 0.15); }
+        if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.end(true); }
+      }
+      if (st === 'name') {
+        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.5)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); E.progress(); }
+        if (!input.grasp) held = false;
+        if (held) { plan.position.x += (HP.x - plan.position.x) * Math.min(1, dt * 12); plan.position.z += (HP.z + 0.04 - plan.position.z) * Math.min(1, dt * 12);
+          const px = plan.position.x, pz = plan.position.z - 0.04; let best = null, bd = 0.15;
+          for (const ch in LP) { const d = Math.hypot(LP[ch][0] - px, LP[ch][1] - pz); if (d < bd) { bd = d; best = ch; } }
+          if (best === NAME[ni]) { wrong = 0; if ((dwell += dt) > 0.4) { marks.push(mark(best)); A.sample('chime', () => A.sfx.bell(0.14), 0.7, 1 + ni * 0.04); ni++; dwell = 0; E.progress(); if (ni === NAME.length) { flare = 1; held = false; E.setStage('bye'); E.say('AS-15'); } } }
+          else { dwell = 0; if (best && best !== lastWrongCh && HV.length() < 0.5) { if ((wrong += dt) > 0.8) { lastWrongCh = best; wrong = 0; snuff(true); } } else wrong = 0; }
+        }
+      }
+    }
+    return {
+      update(dt, tt, live) {
+        if (live) play(dt, tt);
+        const fl = 0.9 + 0.07 * Math.sin(tt * 9.7) + 0.05 * Math.sin(tt * 21.3);
+        light.intensity = (6 + lit * 4.2 + flare * 30) * fl * (1 - cold * 0.6);
+        if (jolt > 0.01) { jolt *= Math.pow(0.05, dt); E.cam.position.x += (Math.random() - 0.5) * 0.1 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.08 * jolt; } light.position.x = Math.sin(tt * 5.1) * 0.03; flare *= Math.pow(0.3, dt);
+        candles.forEach((q, i) => q.f.scale.y = 0.85 + 0.25 * Math.sin(tt * (9 + i) + i));
+        plan.position.y = TY + 0.06; plan.rotation.z += ((held ? Math.sin(tt * 2.1) * 0.12 : 0) - plan.rotation.z) * Math.min(1, dt * 4);
+        if (peek > 0) { peek -= dt; if (peek <= 0 && !rush) ghost.visible = false; }
+        if (rush) { ghost.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.5, E.cam.position.z - 2.2), Math.min(1, dt * 7)); ghost.scale.lerp(V3(0.62, 0.62, 0.62), Math.min(1, dt * 7)); ghost.lookAt(E.cam.position); }
+        if (E.stage === 'lost') E.fade = rush && performance.now() - E.endT < 1400 ? 1 : 0.1;
+      },
+      snuff, get spots() { return SPOTS.map(q => [q.x, q.z, q.done]); },
+      skip() {
+        const st = E.stage;
+        if (st === 'plan') { li = 4; E.setStage('bell'); ringT = 2; }
+        else if (st === 'bell') E.setStage('search');
+        else if (st === 'search') { shown = NAME; drawMirror(NAME, 0); cold = 0; E.setStage('name'); }
+        else if (st === 'name') { ni = NAME.length; E.setStage('bye'); }
+        else if (st === 'bye') byeT = 7;
+      },
+
+    };
   },
-  ambient: { drones: [55, 58.3, 110], wave: 'sine', vol: 0.06, noise: 220, pulse: () => {}, pulseEvery: 15000 },
-  clock: run => `CANDLES ${Math.max(0, Math.ceil(7 * run.t / (run.total + run.bonus)))} / 7`,
-  escape: { title: 'Grey dawn', text: 'The door creaks open onto grey dawn and wet heather. You do not look back. If you had, you would have seen an old woman in the upstairs window set down her bell, and smile.' },
-  fail: { title: 'The last candle', text: 'The final flame dies. In the total dark, a small brass bell rings once — right beside your ear.' },
-
-  puzzles: [
-    /* 1 — The Planchette */
-    {
-      name: 'The Planchette', objective: 'Rest your hand over the planchette. Hold it on YES to begin the s\u00e9ance again.',
-      hints: ['The planchette follows your hand. Keep it over the word YES.', 'Hold it there, steady, for two seconds.', 'Move to YES at the top left of the board and hold still.'],
-      build(ctx) {
-        ctx.svg(parlour('sp1') + candles(7, 7));
-        const pos = board(ctx);
-        const pl = planchette(ctx);
-        ctx.svg(vignette(.9));
-        let spirit = null, began = false;
-        hoverHold(ctx, { x: pos.YES[0], y: pos.YES[1], r: 70, time: 2, color: AMB, onDone: () => {
-          if (began) return; began = true; ctx.sfx.bell(0.1);
-          ctx.objective('The planchette pulls against your hand\u2026');
-          const word = ['B', 'E', 'L', 'L']; spirit = { i: 0, t: 0 };
-          spirit.word = word;
-        } });
-        ctx.after(2, () => ctx.say('AS-01'));
-        return { update(dt) {
-          if (!spirit) { pl.set(pl.x + (ctx.input.x - pl.x) * 0.12, pl.y + (ctx.input.y - pl.y) * 0.12); return; }
-          const [tx, ty] = pos[spirit.word[spirit.i]] || [800, 560];
-          pl.set(pl.x + (tx - pl.x) * 0.05, pl.y + (ty - pl.y) * 0.05);
-          spirit.t += dt;
-          if (spirit.t > 2.2) {
-            spirit.t = 0; ctx.sfx.tap(); spirit.i++;
-            ctx.objective('B E L L'.slice(0, spirit.i * 2));
-            if (spirit.i >= spirit.word.length && !ctx.solvedOnce) {
-              ctx.sfx.bell(0.15); ctx.objective('B-E-L-L. On the mantel, the music box begins to play by itself — and stops.');
-              ctx.room.puzzles[0].holdAfter = 4; ctx.solve();
-            }
-          }
-        } };
-      },
-    },
-
-    /* 2 — The Music Box */
-    {
-      name: 'The Music Box', objective: 'Crank the music box at a steady speed. Then play its melody on the painted piano keys.',
-      hints: ['Too fast and it shrieks; too slow and it sags. Find a steady, medium speed.', 'Watch the pins light up as it plays. Each pin colour matches a painted key.', 'Crank steadily until it plays through, then strike the keys in the order the pins lit.'],
-      build(ctx) {
-        const COLS = ['#c84a4a', '#4a8ac8', '#d8c84a', '#4ac87a', '#a04ac8'];
-        const NOTES = [330, 392, 440, 523, 587];
-        const MEL = [2, 0, 3, 1, 4];
-        ctx.svg(parlour('sp2') + `
-          <g filter="url(#m-wood)"><rect x="160" y="420" width="560" height="300" rx="10" fill="#5a2e18"/></g><path d="M180 440 h520 M180 700 h520" stroke="#c8a050" stroke-width="2" opacity=".5"/>
-          <g filter="url(#m-brass)"><rect x="220" y="470" width="320" height="120" rx="60" fill="#a88440"/></g>${Array.from({ length: 30 }, (_, k) => `<circle cx="${236 + (k * 37) % 290}" cy="${484 + (k * 23) % 92}" r="2.2" fill="#3a2a10"/>`).join('')}
-          ${MEL.map((m, i) => `<circle class="pin" cx="${260 + i * 60}" cy="530" r="16" fill="${COLS[m]}" opacity=".3"/>`).join('')}
-          ${txt(440, 770, 'music box', { size: 18, op: .5 })}
-          <g filter="url(#m-wood)"><rect x="860" y="452" width="620" height="276" rx="6" fill="#2a1410"/></g>
-          ${txt(1170, 770, 'parlour piano', { size: 18, op: .5 })}
-          <text id="spd" x="440" y="400" text-anchor="middle" font-size="22" fill="${AMB}" class="mono"></text>`);
-        const keys = COLS.map((c, i) => {
-          const x = 890 + i * 116;
-          ctx.svg(`<g filter="url(#m-ivory)"><rect x="${x}" y="480" width="100" height="220" rx="5" fill="#e6dcc4"/></g><circle cx="${x + 50}" cy="660" r="16" fill="${c}" opacity=".75" filter="url(#m-ivory)"/><rect x="${x}" y="480" width="100" height="220" rx="5" fill="url(#kdim)"/><defs><linearGradient id="kdim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0a04" stop-opacity=".55"/><stop offset="1" stop-color="#1a0a04" stop-opacity=".15"/></linearGradient></defs>`);
-          return { id: i, x, y: 480, w: 100, h: 220, hl: el('rect', { x, y: 480, width: 100, height: 220, rx: 6, fill: '#fff', opacity: 0 }, ctx.layer) };
-        });
-        const g = el('g', {}, ctx.layer);
-        g.innerHTML = `<circle cx="640" cy="574" r="14" fill="#a88440"/><rect x="636" y="566" width="80" height="16" rx="6" fill="#a88440"/><rect x="702" y="558" width="18" height="34" rx="8" fill="#3a1a0e"/>`;
-        const crank = rotator(ctx, { cx: 640, cy: 574, r: 130, el: g, gain: 1, mat: 'brass' });
-        ctx.svg(vignette(.9));
-        const pins = [...ctx.layer.querySelectorAll('.pin')], spd = ctx.layer.querySelector('#spd');
-        let good = 0, noteT = 0, played = 0, phase = 'crank', pos = 0, shriek = 0;
-        const st = striker(ctx, { keys, onStrike: id => {
-          if (phase !== 'piano') return;
-          ctx.sfx.note(NOTES[id]); keys[id].hl.setAttribute('opacity', .6); ctx.after(.15, () => keys[id].hl.setAttribute('opacity', 0));
-          if (id === MEL[pos]) { pos++; if (pos === MEL.length) { ctx.sfx.clank(); ctx.objective('A hidden drawer beneath the keys clicks open.'); ctx.solve(); } }
-          else { pos = 0; ctx.sfx.wrong(); }
-        } });
-        ctx.say('AS-02');
-        return { update(dt) {
-          if (phase !== 'crank') return;
-          const s = Math.abs(crank.speed);
-          spd.textContent = crank.active ? (s > 420 ? 'too fast' : s < 120 ? 'too slow' : 'steady\u2026') : '';
-          if (crank.active && s >= 120 && s <= 420) {
-            good += dt; noteT += dt;
-            if (noteT > 0.7) { noteT = 0; const m = MEL[played % MEL.length]; ctx.sfx.note(NOTES[m]); pins.forEach((p, i) => p.setAttribute('opacity', i === played % MEL.length ? 1 : .3)); played++; }
-          } else if (crank.active && s > 420) { shriek += dt; if (shriek > .4) { shriek = 0; ctx.sfx.wrong(); } }
-          if (played >= MEL.length * 2) { phase = 'piano'; pins.forEach(p => p.setAttribute('opacity', 1)); spd.textContent = ''; ctx.objective('The tune is complete. Now strike the piano keys in the order the pins lit.'); }
-          void st;
-        } };
-      },
-    },
-
-    /* 3 — The Gas Lamp */
-    {
-      name: 'The Gas Lamp', objective: 'The drawer held a note: \u201cShe is written where the light is wrong.\u201d Turn the gas lamp until the flame changes colour.',
-      hints: ['Turn the lamp\u2019s valve slowly and watch the flame and the wallpaper.', 'A blue-white flame reveals invisible ink. Too far open and the gas hisses — back off.', 'About half-open: the flame goes blue-white. Hold it there for two seconds.'],
-      build(ctx) {
-        const LX = ART.on ? 112 : 370, LY = ART.on ? 66 : 270, VX = ART.on ? 160 : 370, VY = ART.on ? 300 : 560;
-        ctx.svg(parlour('sp3') + `
-          <g id="ink" opacity="0">${txt(1100, 260, 'MAR', { size: 90, fill: '#9ad0ff', cls: 'title' })}${txt(1100, 340, '14 November \u00b7 she rang three times', { size: 30, fill: '#9ad0ff' })}${txt(1100, 400, 'pages under the rug, behind the clock, in the hearth', { size: 24, fill: '#9ad0ff' })}</g>
-          ${ART.on ? `<path d="M${LX} ${LY + 40} Q${LX + 20} ${LY + 150} ${VX} ${VY - 60}" stroke="#8a6a3a" stroke-width="6" fill="none"/>` : `<rect x="360" y="180" width="20" height="300" fill="#5a4a3a"/><path d="M320 200 L420 200 L400 300 L340 300 Z" fill="#e9dcc0" opacity=".25" stroke="#8a6a3a" stroke-width="4"/>`}
-          <ellipse id="flame" cx="${LX}" cy="${LY}" rx="14" ry="26" fill="${AMB}" style="mix-blend-mode:screen" filter="url(#m-glow)"/>
-          <circle id="glow" cx="${LX}" cy="${LY}" r="260" fill="${AMB}" opacity=".08" style="mix-blend-mode:screen"/>`);
-        const g = el('g', {}, ctx.layer); g.innerHTML = `<circle cx="${VX}" cy="${VY}" r="58" fill="none" stroke="#a88440" stroke-width="14"/>${[0, 120, 240].map(a => `<rect x="${VX - 6}" y="${VY - 56}" width="12" height="56" fill="#a88440" transform="rotate(${a} ${VX} ${VY})"/>`).join('')}<circle cx="${VX}" cy="${VY}" r="14" fill="#6a5020"/><circle cx="${VX}" cy="${VY - 58}" r="10" fill="#d8b860"/>`;
-        const ring = el('circle', { cx: VX, cy: VY, r: 75, fill: 'none', stroke: AMB, 'stroke-width': 4, opacity: .15 }, ctx.layer);
-        const valve = rotator(ctx, { cx: VX, cy: VY, r: 110, el: g, ring, min: 0, max: 280, mat: 'brass' });
-        ctx.svg(vignette(.9) + txt(VX, VY + 120, 'gas valve', { size: 18, op: .7 }));
-        const flame = ctx.layer.querySelector('#flame'), glow = ctx.layer.querySelector('#glow'), ink = ctx.layer.querySelector('#ink');
-        let hold = 0, hissT = 0, danger = 0;
-        return { update(dt) {
-          const v = valve.value, p = v / 280;
-          const blue = v >= 140 && v <= 195;
-          flame.setAttribute('ry', 18 + p * 40); flame.setAttribute('fill', blue ? '#cfe8ff' : v > 240 ? '#ff6a3a' : AMB);
-          glow.setAttribute('fill', blue ? '#9ad0ff' : AMB); glow.setAttribute('opacity', 0.05 + p * 0.15);
-          ink.setAttribute('opacity', blue ? Math.min(1, hold / 1.5) : 0);
-          if (blue) hold += dt; else hold = 0;
-          if (v > 240) { hissT += dt; danger += dt; if (hissT > .8) { hissT = 0; ctx.sfx.hiss(.8); ctx.objective('Gas is hissing from the lamp — turn it back!'); } } else danger = 0;
-          if (danger > 1.6) ctx.die('The gas flares into a sheet of white fire that fills the parlour.');
-          if (hold > 2 && !ctx.solvedOnce) { ctx.objective('Words bleed out of the wallpaper. MAR\u2026 and where three torn pages are hidden.'); ctx.room.puzzles[2].holdAfter = 5; ctx.solve(); }
-        } };
-      },
-    },
-
-    /* 4 — The Diary */
-    {
-      name: 'The Diary', objective: 'Edmund Ashgrove\u2019s diary is missing three pages. Find them around the room and slip them back in.',
-      hints: ['The wallpaper said: under the rug, behind the clock, in the hearth.', 'Grab each torn page and drop it on the open diary.', 'Bottom-left rug corner, the clock on the right, the hearth in the middle. Then swipe to the last page.'],
-      build(ctx) {
-        ctx.svg(parlour('sp4') + (ART.on ? '' : `
-          <path d="M80 760 L460 760 L420 880 L40 880 Z" fill="#5a1a1a"/>${txt(250, 840, 'rug', { size: 16, op: .5 })}
-          <rect x="1340" y="180" width="140" height="420" rx="20" fill="#3a2418"/><circle cx="1410" cy="270" r="50" fill="#e9dcc0"/>${txt(1410, 640, 'clock', { size: 16, op: .5 })}
-          <path d="M700 620 L900 620 L900 520 Q800 440 700 520 Z" fill="#1a0c08" stroke="#5a3a2a" stroke-width="10"/>${txt(800, 660, 'hearth', { size: 16, op: .5 })}`) + `
-          <g filter="url(#m-wood)"><rect x="508" y="128" width="584" height="384" rx="12" fill="#3a1410"/></g>
-          <g filter="url(#m-paper)"><path d="M524 146 Q660 132 796 150 L796 494 Q660 478 524 494 Z" fill="#cdbd96"/><path d="M804 150 Q940 132 1076 146 L1076 494 Q940 478 804 494 Z" fill="#cdbd96"/></g>
-          ${Array.from({ length: 12 }, (_, k) => `<path d="M548 ${190 + k * 24} q60 -4 110 0 t110 0" stroke="#3a2a1a" stroke-width="1.3" fill="none" opacity=".45"/>`).join('')}
-          <path d="M800 146 L800 496" stroke="#2a1a0a" stroke-width="5" opacity=".6"/>${[860, 960, 1040].map(x => `<path d="M${x} 150 l-8 40 l10 40 l-6 30" stroke="#5a3a20" stroke-width="2" fill="none" opacity=".6"/>`).join('')}`);
-        let found = 0, pg = null;
-        const torn = ART.on ? [[760, 820], [1164, 560], [776, 600]] : [[160, 820], [1410, 520], [800, 590]];
-        const counter = el('text', { x: 800, y: 540, 'text-anchor': 'middle', 'font-size': 22, fill: AMB, class: 'mono' }, ctx.layer);
-        counter.textContent = 'pages 0 / 3';
-        torn.forEach(([x, y]) => {
-          const g = el('g', {}, ctx.layer); g.innerHTML = `<g filter="url(#m-paper)"><path d="M-40 -50 L40 -50 L34 -10 L42 20 L30 50 L-40 50 Z" fill="#d8c8a0"/></g>${[-30, -18, -6, 6, 18, 30].map(y => `<path d="M-30 ${y} q16 -3 30 0 t26 0" stroke="#3a2a1a" stroke-width="1.4" fill="none" opacity=".55"/>`).join('')}<path d="M34 -10 L42 20 L30 50" stroke="#8a6a3a" stroke-width="2" fill="none"/>`;
-          draggable(ctx, { el: g, x, y, r: 60, targets: [{ x: 800, y: 320, r: 220 }], onDrop: w => {
-            w.locked = true; g.setAttribute('opacity', 0); found++; counter.textContent = `pages ${found} / 3`; ctx.sfx.whoosh();
-            if (found === 3) {
-              ctx.objective('The diary is whole. Swipe through it.');
-              pg = pager(ctx, { arrows: { l: 560, r: 1040, y: 470 }, pages: [
-                `<foreignObject x="540" y="160" width="520" height="300"><div xmlns="http://www.w3.org/1999/xhtml" style="font:italic 22px Spectral,serif;color:#2a1408;padding:10px">11 Nov. Mother rang all night again. Father says we must not indulge her.</div></foreignObject>`,
-                `<foreignObject x="540" y="160" width="520" height="300"><div xmlns="http://www.w3.org/1999/xhtml" style="font:italic 22px Spectral,serif;color:#2a1408;padding:10px">14 Nov. Three rings, then none. Nobody went up. God forgive us, nobody went up.</div></foreignObject>`,
-                `<foreignObject x="540" y="160" width="520" height="300"><div xmlns="http://www.w3.org/1999/xhtml" style="font:italic 22px Spectral,serif;color:#2a1408;padding:10px">2 Dec. Father burned her name out of the family Bible. He says the house will forget her. The house does not forget. MARGARET. I write it so someone will.</div></foreignObject>`,
-              ], onPage: i => { if (i === 2 && !ctx.solvedOnce) { ctx.sfx.bell(.08); ctx.room.puzzles[3].holdAfter = 6; ctx.solve(); } } });
-            }
-          } });
-        });
-        ctx.svg(vignette(.9));
-        void pg;
-      },
-    },
-
-    /* 5 — She Comes Down */
-    {
-      name: 'She Comes Down', objective: 'The bell is on the stairs. Do not move.',
-      hints: ['Every ring is one step closer.', 'Keep your hand open, in view, and perfectly still until the ringing stops.', 'About twelve seconds. Do not move even when you think she has gone.'],
-      build(ctx) {
-        ctx.svg(parlour('sp5') + `
-          ${ART.on ? `<rect width="1600" height="900" fill="#05020a" opacity=".72"/><radialGradient id="dw"><stop offset="0" stop-color="#ffb35c" stop-opacity=".18"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient><ellipse cx="800" cy="330" rx="520" ry="300" fill="url(#dw)"/>` : Array.from({ length: 9 }, (_, i) => `<rect x="${1000 + i * 50}" y="${180 + i * 50}" width="400" height="30" fill="#24161a"/>`).join('')}
-          <g id="shadow" opacity="0" filter="url(#m-shadow)"><ellipse cx="800" cy="380" rx="80" ry="100" fill="#000"/><path d="M700 470 Q800 420 900 470 L960 900 L640 900 Z" fill="#000"/><path d="M720 300 Q690 420 660 560 M880 300 Q910 420 940 560" stroke="#000" stroke-width="18" fill="none"/></g>
-          <g id="face" opacity="0"><ellipse cx="800" cy="450" rx="260" ry="330" fill="#b8b0a8" filter="url(#m-bone)"/><ellipse cx="710" cy="400" rx="50" ry="34" fill="#000"/><ellipse cx="890" cy="400" rx="50" ry="34" fill="#000"/><path d="M700 600 q100 60 200 0" stroke="#000" stroke-width="14" fill="none"/></g>
-          ${candles(7, 4)}`);
-        ctx.svg(vignette(.95));
-        const shadow = ctx.layer.querySelector('#shadow'), face = ctx.layer.querySelector('#face');
-        const still = stillness(ctx, { threshold: 110 });
-        let t = -2.5, rings = 0, done = false, scared = false;
-        ctx.say('AS-03');
-        return { update(dt) {
-          t += dt;
-          if (t > 0 && rings < 9 && t > rings * 1.35) { rings++; ctx.sfx.bell(0.04 + rings * 0.03); }
-          const p = Math.max(0, Math.min(1, t / 12));
-          shadow.setAttribute('opacity', p * 0.9); shadow.setAttribute('transform', `translate(${800 - 800 * (1 + p * .8)} ${-100 * p}) scale(${1 + p * .8})`);
-          if (t > 0 && t < 14.5) {
-            if (still.moving || (ctx.input.mode === 'hand' && !ctx.input.present)) {
-              face.setAttribute('opacity', 1); ctx.sfx.scare(); ctx.die('You moved. She is in front of you now, close enough to touch.');
-            }
-          }
-          if (t > 12.5 && !scared) { scared = true; ctx.say('AS-04'); }
-          if (t > 14.5 && !done) {
-            done = true; ctx.sfx.bell(0.6); ctx.flash(); ctx.shake(12);
-            ctx.after(.8, () => ctx.say('AS-06'));
-            ctx.objective('One last ring, right at your ear. Then a whisper: \u201cEm\u2026\u201d');
-            ctx.room.puzzles[4].holdAfter = 4; ctx.solve();
-          }
-        } };
-      },
-    },
-
-    /* 6 — Her True Name */
-    {
-      name: 'Her True Name', objective: 'The candles are dying. Spell her name on the board — hold the planchette on each letter.',
-      hints: ['Her name was written on the wallpaper, in the diary, and whispered.', 'Hold the planchette on each letter for about a second. Wrong letters snuff two candles.', 'M - A - R - G - A - R - E - T.'],
-      holdAfter: 3,
-      build(ctx) {
-        const NAME = 'MARGARET';
-        ctx.svg(parlour('sp6'));
-        const cg = el('g', {}, ctx.layer);
-        const pos = board(ctx);
-        const pl = planchette(ctx);
-        const spelled = el('text', { x: 800, y: 130, 'text-anchor': 'middle', 'font-size': 56, fill: AMB, class: 'title' }, ctx.layer);
-        ctx.svg(vignette(.92));
-        let lit = 7, die = 0, i = 0, wrong = 0, onL = null, onT = 0;
-        const draw = () => cg.innerHTML = candles(7, lit);
-        draw();
-        ctx.say('AS-05');
-        return { update(dt) {
-          pl.set(pl.x + (ctx.input.x - pl.x) * 0.14, pl.y + (ctx.input.y - pl.y) * 0.14);
-          die += dt;
-          if (die > 6) { die = 0; lit--; draw(); ctx.sfx.whoosh(); if (lit <= 0) ctx.die('The last candle goes out. In the dark, the bell rings once, right beside you.'); }
-          let cur = null;
-          for (const L of LETTERS) { const [x, y] = pos[L]; if (Math.hypot(pl.x - x, pl.y - y) < 27) { cur = L; break; } }
-          if (cur !== onL) { onL = cur; onT = 0; }
-          if (cur) onT += dt;
-          if (cur && onT > 1.2) {
-            onT = -1;
-            if (cur === NAME[i]) {
-              i++; spelled.textContent = NAME.slice(0, i); ctx.sfx.bell(0.06); lit = Math.min(7, lit + 1); die = 0; draw();
-              if (i === NAME.length && !ctx.solvedOnce) { ctx.sfx.bell(0.3); ctx.objective('The bell falls silent. Somewhere behind you, the parlour door creaks open.'); ctx.solve(); }
-            } else {
-              wrong++; lit = Math.max(0, lit - 2); draw(); ctx.sfx.whoosh(); ctx.shake(8);
-              if (wrong >= 3 || lit <= 0) ctx.die('Wrong. Every flame goes out at once, and cold fingers close over your hand on the planchette.');
-              else ctx.objective(`Not her name. Two candles die. (${wrong}/3)`);
-            }
-          }
-        } };
-      },
-    },
-  ],
 };

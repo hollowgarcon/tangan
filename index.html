@@ -1,41 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TANGAN — five rooms, two hands</title>
-<meta name="claude:search" content="TANGAN is a browser escape-room anthology controlled with your hands through the webcam, like a Kinect game. Players twist dials, pull levers, pinch items and hold still to escape five themed rooms: a dwarven vault, a sinking submarine, a Javanese shadow-puppet house, a sci-fi space station and a Victorian séance. Illustrated 2D scenes with a timer, hints and a shareable result card.">
-<meta name="description" content="Five escape rooms you solve with your bare hands. No controller — just your webcam.">
-<meta property="og:title" content="TANGAN — five rooms, two hands, no controller">
-<meta property="og:description" content="A webcam-controlled escape room anthology. Twist, pull, pinch and hold still to escape.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TANGAN</title>
+<meta name="description" content="Three puzzle boxes you open with your hands.">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="app">
-  <svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Game scene"></svg>
-  <canvas id="overlay" aria-hidden="true"></canvas>
-
-  <header id="hud" class="ui" hidden>
-    <div id="hud-room"></div>
-    <div id="hud-clock"><span id="clock-label"></span><b id="clock-time">25:00</b></div>
-    <div id="hud-right">
-      <span id="hud-deaths" title="Deaths"></span>
-      <button id="hint-btn" class="ui" title="Hint (hold your open palm on it, or click)">Hint<i id="hint-ring"></i></button>
-      <button id="quit-btn" class="ui" title="Back to the shop">✕</button>
-    </div>
-  </header>
-  <nav id="route" aria-label="Where you are"></nav>
-  <div id="objective" class="ui" hidden></div>
-  <section id="interlude" hidden></section>
-  <div id="subs" aria-live="polite"></div>
-
-  <video id="cam" playsinline muted></video>
-  <div id="noHand" hidden>✋ Show me your hands</div>
-  <div id="flash"></div>
-
-  <section id="modal" class="ui" hidden></section>
-</main>
-<script type="module" src="js/core.js"></script>
+<canvas id="gl"></canvas>
+<video id="cam" playsinline muted hidden></video>
+<div id="subs"></div>
+<div id="goal"></div>
+<div id="story"></div>
+<div id="nudge"></div>
+<div id="labels" aria-hidden="true"></div>
+<button id="hint" class="ui" hidden aria-label="Hint">?</button>
+<button id="exit" class="ui" hidden aria-label="Leave this box" title="Leave (Esc)">✕</button>
+<section id="card" class="ui"></section>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

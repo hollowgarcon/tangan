@@ -94,8 +94,8 @@ export function say(room, id, line, voice = {}) {
   stopVoice();
   const a = new Audio(`audio/${room}/${id}.mp3`);
   current = a;
-  a.onerror = () => { if (current === a) tts(line.text, voice); };
-  a.play().catch(() => { if (current === a) tts(line.text, voice); });
+  const fb = () => {};   // silent: subtitle only until its recording exists
+  a.onerror = fb; a.onplay = () => duck(true); a.onended = a.onpause = () => duck(false); a.play().catch(fb);
 }
 function tts(text, v) {
   if (!('speechSynthesis' in window)) return;
@@ -108,4 +108,57 @@ function tts(text, v) {
 export function stopVoice() {
   if (current) { current.pause(); current = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+/* music: a real track if audio/music/<name>.mp3 exists, else a sparse generative slendro pattern (never a drone) */
+let mus = null;
+export function music(name, vol = 0.45, bed = 'dalang') {
+  stopMusic();
+  const a = new Audio(`audio/music/${name}.mp3`); a.loop = true; a.volume = 0;
+  const m = mus = { a, timer: null };
+  const fade = () => { let v = 0; const iv = setInterval(() => { v = Math.min(vol, v + 0.02); a.volume = v; if (v >= vol || mus !== m) clearInterval(iv); }, 80); };
+  const fallback = () => {
+    if (mus !== m || m.timer || bed === 'none') return;
+    let i = 0;
+    if (bed === 'sub') m.timer = setInterval(() => { if (!ac) return; i++; if (i % 9 === 0) { tone(1320, 2.4, { vol: 0.05 }); tone(1320, 2.4, { vol: 0.018, delay: 0.5 }); } if (i % 5 === 0) noise(2.5, { vol: 0.07, freq: 90, type: 'lowpass', attack: 0.8 }); if (Math.random() < 0.12) tone(48 + Math.random() * 20, 2.5, { type: 'sawtooth', vol: 0.05, slide: 0.8, attack: 0.5 }); }, 900);
+    else if (bed === 'seance') { const N = [220, 261.6, 329.6, 311.1, 392, 440, 523.2]; m.timer = setInterval(() => { if (!ac) return; i++; if (i % 12 === 0) { tone(55, 6, { vol: 0.08, attack: 1.5 }); tone(82.4, 6, { vol: 0.04, attack: 2 }); } if (Math.random() < 0.3) { const f = N[Math.floor(Math.random() * N.length)] * 2; tone(f, 1.8, { vol: 0.03 }); tone(f * 2.76, 0.7, { vol: 0.008 }); } }, 800); }
+    else if (bed === 'vault') m.timer = setInterval(() => { if (!ac) return; i++; if (i % 8 === 0) { tone(55, 3.5, { vol: 0.14, attack: 0.3 }); tone(82.5, 3, { vol: 0.06 }); } if (i % 8 === 4) noise(0.5, { vol: 0.08, freq: 140, type: 'lowpass' }); if (Math.random() < 0.18) { const f = [660, 880, 990][Math.floor(Math.random() * 3)]; tone(f, 1.4, { vol: 0.025 }); tone(f * 2.7, 0.5, { vol: 0.008 }); } }, 700);
+    else if (bed === 'halcyon') { const N = [220, 277.2, 329.6, 415.3, 493.9]; m.timer = setInterval(() => { if (!ac) return; i++; if (i % 16 === 0) tone(55, 7, { vol: 0.07, attack: 2 }); tone(N[(i * 3) % 5] * (i % 8 < 4 ? 1 : 2), 0.5, { type: 'triangle', vol: 0.022 }); if (i % 7 === 0) tone(1760, 1.2, { vol: 0.012 }); }, 380); }
+    else { const S = [147, 169, 194, 223, 256, 294, 338, 388];
+    m.timer = setInterval(() => {
+      if (!ac) return; i++;
+      if (i % 16 === 0) { tone(73.5, 5, { vol: 0.16 }); tone(147.6, 4, { vol: 0.05 }); }
+      if (i % 4 === 0) tone(S[(i / 4 * 3) % 5], 2.2, { type: 'triangle', vol: 0.05 });
+      if (Math.random() < 0.55) { const f = S[3 + Math.floor(Math.random() * 5)]; tone(f * 2, 1.6, { vol: 0.035 }); tone(f * 4.02, 0.8, { vol: 0.012 }); }
+    }, 620); }
+  };
+  a.onerror = fallback;
+  a.play().then(fade).catch(fallback);
+}
+export function stopMusic() { if (!mus) return; const m = mus; mus = null; clearInterval(m.timer); m.a.pause(); }
+export function duck(on) { if (mus && !mus.timer) mus.a.volume = on ? 0.18 : 0.45; }
+
+/* recorded one-shots: audio/sfx/<name>.mp3 if present, otherwise the synth stand-in */
+const samples = {};
+// give a room its own recorded versions of the shared effects (each falls back to the synth if the file is missing)
+let ORIG = null;
+export function skin(map = {}) {
+  ORIG ??= { ...sfx };
+  for (const k in ORIG) sfx[k] = map[k] ? (...a) => sample(map[k], () => ORIG[k](...a), typeof a[0] === 'number' ? Math.min(1, 0.35 + a[0]) : 0.9) : ORIG[k];
+  Object.values(map).forEach(n => sample(n, null, 0));
+}
+export function sample(name, fallback, vol = 0.9, rate = 1) {
+  let e = samples[name];
+  if (!e) { e = samples[name] = { ok: null, a: new Audio(`audio/sfx/${name}.mp3`) }; e.a.oncanplaythrough = () => e.ok = true; e.a.onerror = () => e.ok = false; e.a.load(); }
+  if (e.ok) { const c = e.a.cloneNode(); c.volume = vol; c.preservesPitch = false; c.playbackRate = rate; c.play().catch(() => {}); return c; }
+  fallback?.(); return null;
+}
+
+/* a controllable hiss (radio static stand-in) */
+export function noiseLoop() {
+  if (!ac) return null;
+  const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.4; g.gain.value = 0.2;
+  s.connect(f); f.connect(g); g.connect(master); s.start();
+  return { set volume(v) { g.gain.value = v * 0.5; }, pause() { try { s.stop(); } catch {} } };
 }

@@ -15,6 +15,9 @@ export const input = {
   fingers: 0,             // extended fingers across both hands (mouse: number keys)
   twistDelta: 0,          // radians this frame while grasping (hand mode)
   twoHand: false,
+  gesture: null,          // a shape made with both hands: 'bird' (two open hands together), 'frame' (two L shapes apart), 'cup' (two curved hands side by side)
+  gmid: [0, 0],           // the point between the two hands, in screen pixels
+  other: null,            // a second hand: {x, y} in 0..1 of the screen (mouse: hold Space to leave one where yours is)
   vx: 0, vy: 0, speed: 0, // stage units / second
   depth: 1,               // hand size vs calibrated size (mouse: wheel)
   events: [],             // 'swipeL' 'swipeR' 'push'
@@ -34,11 +37,11 @@ function toStage(px, py) {
 }
 
 /* ---------------- mouse ---------------- */
-let mouseDown = false, keyFingers = 0, keyUntil = 0, wheelDepth = 1, dragStartX = 0, dragStartT = 0;
+let spaceHand = null, depthKey = 0, mouseDown = false, keyFingers = 0, keyUntil = 0, wheelDepth = 1, dragStartX = 0, dragStartT = 0;
 export function initMouse() {
   addEventListener('pointermove', e => { if (input.mode === 'mouse') { input.px = e.clientX; input.py = e.clientY; } });
   addEventListener('pointerdown', e => {
-    if (input.mode !== 'mouse' || e.target.closest('button,.ui')) return;
+    if (input.mode !== 'mouse' || e.target.closest('button') || (e.target.closest('.ui') && !e.target.closest('.lesson'))) return;
     mouseDown = true; dragStartX = e.clientX; dragStartT = performance.now();
   });
   addEventListener('pointerup', e => {
@@ -48,12 +51,24 @@ export function initMouse() {
     if (dt < 350 && Math.abs(dx) > innerWidth * 0.22) input.events.push(dx < 0 ? 'swipeL' : 'swipeR');
   });
   addEventListener('dblclick', e => { if (input.mode === 'mouse' && !e.target.closest('button,.ui')) input.events.push('push'); });
-  addEventListener('wheel', e => { if (input.mode === 'mouse') wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth - e.deltaY * 0.0012)); }, { passive: true });
+  // wheel, trackpad two-finger scroll and trackpad pinch all move the hand toward/away from the lamp.
+  // Each event is capped, so a mouse notch is a small step and a trackpad swipe adds up smoothly.
+  addEventListener('wheel', e => {
+    if (input.mode !== 'mouse') return;
+    e.preventDefault();
+    const d = Math.max(-0.035, Math.min(0.035, -e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + d));
+  }, { passive: false });
+  addEventListener('keyup', e => { if (e.code === 'Space') spaceHand = null; if ('bfc'.includes(e.key.toLowerCase())) gKey = null; if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') depthKey = Math.min(depthKey, 0); if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') depthKey = Math.max(depthKey, 0); });
   addEventListener('keydown', e => {
     if (e.key >= '0' && e.key <= '9') { keyFingers = +e.key; keyUntil = performance.now() + 1400; }
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { depthKey = 1; e.preventDefault(); }
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { depthKey = -1; e.preventDefault(); }
     if (e.key === 'ArrowLeft') input.events.push('swipeL');
     if (e.key === 'ArrowRight') input.events.push('swipeR');
     if (e.key === 'Enter') input.events.push('push');
+    if (input.mode === 'mouse' && 'bfc'.includes(e.key.toLowerCase()) && e.key.length === 1) gKey = { b: 'bird', f: 'frame', c: 'cup' }[e.key.toLowerCase()];
+    if (e.code === 'Space') { e.preventDefault(); if (!spaceHand && input.mode === 'mouse') spaceHand = { px: input.px, py: input.py, depth: wheelDepth, pinned: true }; }
   });
 }
 
@@ -80,18 +95,18 @@ const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function analyse(lm) {
   const size = d2(lm[0], lm[9]) || 0.001;
   const tips = [8, 12, 16, 20], pips = [6, 10, 14, 18];
-  let ext = 0;
-  tips.forEach((t, i) => { if (d2(lm[t], lm[0]) > d2(lm[pips[i]], lm[0]) * 1.12) ext++; });
-  if (d2(lm[4], lm[5]) > size * 0.75 && d2(lm[4], lm[17]) > d2(lm[3], lm[17]) * 1.05) ext++;
+  let ext = 0; const up = [false, false, false, false, false];        // thumb, index, middle, ring, little
+  tips.forEach((t, i) => { if (d2(lm[t], lm[0]) > d2(lm[pips[i]], lm[0]) * 1.12) { ext++; up[i + 1] = true; } });
+  if (d2(lm[4], lm[5]) > size * 0.75 && d2(lm[4], lm[17]) > d2(lm[3], lm[17]) * 1.05) { ext++; up[0] = true; }
   const curl = tips.reduce((s, t) => s + d2(lm[t], lm[0]), 0) / 4 / size;
   const pinchD = d2(lm[4], lm[8]) / size;
   const ang = Math.atan2(lm[17].y - lm[5].y, lm[17].x - lm[5].x);
-  return { lm, size, ext, curl, pinchD, ang, cx: lm[9].x, cy: lm[9].y };
+  return { lm, size, ext, up, curl, pinchD, ang, cx: lm[9].x, cy: lm[9].y };
 }
 
 const hist = []; // [{t,size,x}]
 let prevAng = null, prevTwoAng = null, swipeCD = 0, pushCD = 0, graspState = false;
-let sx = null, sy = null;
+let sx = null, sy = null, lastMain = null, ox = null, oy = null, gHold = 0, gKey = null;
 
 function handFrame(now) {
   if (!landmarker || !video || video.readyState < 2) return;
@@ -99,17 +114,28 @@ function handFrame(now) {
     lastVideoT = video.currentTime;
     const res = landmarker.detectForVideo(video, now);
     raw = (res.landmarks || []).map(analyse).sort((a, b) => b.size - a.size);
+    // keep the same hand as the main one from frame to frame: whichever is nearest to where the main hand just was
+    if (raw.length > 1 && lastMain) { const d = r => Math.hypot(r.cx - lastMain[0], r.cy - lastMain[1]); if (d(raw[1]) < d(raw[0])) raw.reverse(); }
+    lastMain = raw[0] ? [raw[0].cx, raw[0].cy] : null;
   }
   input.present = raw.length > 0;
-  input.hands = raw.map(h => h.lm.map(p => mapPt(1 - p.x, p.y)));
-  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; return; }
+  input.hands = raw.map(h => h.lm.map(p => mapFree(1 - p.x, p.y)));   // the hand's shape is never clamped to the screen, or its fingers stretch at the edges
+  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; return; }
+  if (raw[1]) { const [qx, qy] = mapPt(1 - raw[1].cx, raw[1].cy); ox = ox == null ? qx : ox + (qx - ox) * 0.35; oy = oy == null ? qy : oy + (qy - oy) * 0.35; input.other = { px: ox, py: oy, depth: raw[1].size / input.calibSize, grasp: raw[1].curl < 1.3 }; }
+  else { input.other = null; ox = oy = null; }
+  { let g = null;
+    if (raw[1]) { const a = raw[0], b = raw[1], gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) / ((a.size + b.size) / 2);   // distance between the hands, in hand-lengths
+      const ell = q => q.up[1] && !q.up[2] && !q.up[3], open = q => q.ext >= 4;
+      if (ell(a) && ell(b) && gap > 1.4) g = 'frame'; else if (open(a) && open(b) && gap < 2.4) g = 'bird'; else if (!open(a) && !open(b) && a.curl > 1.15 && b.curl > 1.15 && gap < 3.2) g = 'cup';
+      const [mx, my] = mapPt(1 - (a.cx + b.cx) / 2, (a.cy + b.cy) / 2); input.gmid = [mx, my]; }
+    if (g) { input.gesture = g; gHold = now + 280; } else if (now > gHold) input.gesture = null; }
   const h = raw[0];
   // grasp with hysteresis: fist (curled) or pinch
   const fist = graspState ? h.curl < 1.45 : h.curl < 1.2;
   const pinch = graspState ? h.pinchD < 0.5 : h.pinchD < 0.33;
   setGrasp(fist || pinch, now);
   input.open = h.ext >= 4 && h.curl > 1.6;
-  input.fingers = raw.reduce((s, r) => s + r.ext, 0);
+  input.fingers = h.ext;                                             // fingers are counted on the main hand only
   input.depth = h.size / input.calibSize;
   // cursor: middle knuckle, mirrored, with gain toward the frame centre
   const [tx, ty] = mapPt(1 - h.cx, h.cy);
@@ -142,6 +168,7 @@ function handFrame(now) {
   if (o && now > pushCD && input.open && h.size / o.size > 1.25) { input.events.push('push'); pushCD = now + 900; hist.length = 0; }
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function mapFree(nx, ny) { return [(nx - 0.14) / 0.72 * innerWidth, (ny - 0.08) / 0.7 * innerHeight]; }
 function mapPt(nx, ny) {
   const gx = (nx - 0.14) / 0.72, gy = (ny - 0.08) / 0.7;
   return [Math.min(1, Math.max(0, gx)) * innerWidth, Math.min(1, Math.max(0, gy)) * innerHeight];
@@ -162,8 +189,10 @@ export function inputFrame(now, dt) {
     setGrasp(mouseDown, now);
     input.present = true; input.open = !mouseDown; input.twoHand = false; input.twistDelta = 0;
     input.fingers = now < keyUntil ? keyFingers : 0;
+    if (depthKey) wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + depthKey * dt * 0.45));
     input.depth = wheelDepth;
-    input.hands = [];
+    input.hands = []; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
+    input.other = spaceHand || (gKey ? { px: input.px + (gKey === 'frame' ? 240 : 110), py: input.py + (gKey === 'frame' ? -120 : 0), depth: wheelDepth } : null);
   }
   const [x, y] = toStage(input.px, input.py);
   input.x = x; input.y = y;

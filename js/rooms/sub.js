@@ -1,308 +1,222 @@
-// Room 2 — Depth 300. A flooding 1962 submarine, and something outside the hull.
-import { el, rotator, draggable, puller, pager, stillness, tapper, fingerEntry } from '../widgets.js';
-import { backdrop, txt, vignette, ART } from './common.js';
-
-const RED = '#ff3b2f', AMB = '#ffb347', WATER = '#0e3440', STEEL = '#2b3236';
-const MORSE = { S: '...', O: '---', B: '-...', L: '.-..', W: '.--', E: '.', A: '.-', R: '.-.', T: '-', I: '..', H: '....', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....' };
-
-const hullBg = (id, lit = AMB) => ART.on ? backdrop(id) : backdrop(id, '#121619', '#050708') +
-  `<g stroke="#000" stroke-width="10" opacity=".55">${Array.from({ length: 7 }, (_, i) => `<path d="M${i * 260 - 40} 0 Q${i * 260 + 60} 450 ${i * 260 - 40} 900" fill="none"/>`).join('')}</g>
-   <g fill="#3a4246">${Array.from({ length: 40 }, (_, i) => `<circle cx="${(i % 8) * 220 + 60}" cy="${Math.floor(i / 8) * 200 + 40}" r="5"/>`).join('')}</g>
-   <circle cx="800" cy="40" r="26" fill="${lit}" opacity=".9"/><circle cx="800" cy="40" r="220" fill="${lit}" opacity=".07"/>`;
-const water = (h, id = 'wl') => `<rect id="${id}" x="0" y="${900 - h}" width="1600" height="${h}" fill="${WATER}" opacity=".75"/>`;
-
+// Room — Depth 300. October 1962, three hundred metres down. Your hand holds the only torch.
+// Look: green phosphor line-screen with scanlines, like watching through a sonar tube. One accent: emergency red.
+const LINES = {
+  'DS-01': { v: 'hale', text: 'Kestrel, Kestrel, this is Seahawk. Do you read? We have you at three hundred metres.' },
+  'DS-02': { v: 'hale', text: 'Get that hatch sealed. Every turn buys you time.' },
+  'DS-03': { v: 'hale', text: 'That tapping isn\u2019t us, Kestrel. We have nothing in the water near you.' },
+  'DS-04': { v: 'hale', text: 'Whatever you heard, don\u2019t move until the sonar\u2019s quiet.' },
+  'DS-05': { v: 'hale', text: 'Blow the tanks! Blow everything you\u2019ve got!' },
+  'DS-10': { v: 'hale', text: 'Kestrel, listen carefully. You\u2019re the only one answering. She\u2019s flooding aft, and she\u2019s sinking. I\u2019ll talk you up, one step at a time.' },
+  'DS-11': { v: 'hale', text: 'Good. Now you need power for the pumps. Three fuses blew out of that panel. Find them with your torch, and put them back.' },
+  'DS-12': { v: 'hale', text: 'I\u2019m losing you, Kestrel. Turn the radio dial. Slowly. Stop when my voice comes clear.' },
+  'DS-13': { v: 'hale', text: 'It\u2019s gone. I don\u2019t know what that was. Don\u2019t wait for it to come back.' },
+  'DS-14': { v: 'hale', text: 'Kestrel\u2026 something is knocking your ballast order on the hull. Count the knocks. Pull the levers in that order.' },
+  'DS-15': { v: 'hale', text: 'Tanks are primed! Open the main blow valve. Spin it, as fast as you can!' },
+  'DS-16': { v: 'hale', text: 'Kestrel, we have you on the surface. Welcome back.' },
+  'DS-06': { v: 'hale', text: 'Kestrel? Kestrel, respond\u2026' },
+};
+const NUDGE = {
+  hatch: ['', 'Grab the wheel on the hatch and wind it clockwise. A closed hand gives no light. A second hand could hold one.', 'Hold the button on the wheel and drag in clockwise circles.'],
+  fuses: ['', 'Sweep the torch around. Carry each fuse to the panel above the levers.'],
+  radio: ['', 'Grab the radio knob and turn it until the static dies, then hold it there.', 'Hold the button on the knob and drag in slow circles until the static dies.'],
+  hide: ['', 'Close your fist to kill the torch. Do not move.', 'Hold the button down and keep perfectly still.'],
+  blow: ['', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, close your hand.', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, hold the button down.'],
+  valve: ['', 'Grab the small wheel on the right and spin it clockwise.', 'Hold the button on the small wheel and drag in fast clockwise circles.'],
+};
+const GOAL = {
+  hatch: 'The sea is coming in through the hatch.', fuses: 'Three fuses blew out of the panel. Your open hand is the only light.', radio: 'The surface is fading into static.',
+  hide: 'Something is at the glass. It is looking for light.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
+};
 export default {
-  id: 'sub', title: 'Depth 300', genre: 'Survival horror', total: 1500,
-  accent: AMB, bg: '#07090a', iconMat: 'brass',
-  theme: { light: '#cfe2e6', glow: '#ffb347', head: "'Stardos Stencil', sans-serif", body: "'Special Elite', monospace", mono: "'Special Elite', monospace" },
-  intro: 'October 1962. You wake alone in the engine room of the submarine Kestrel, three hundred metres down and sinking. The crew is gone. Something is tapping on the hull — from the outside.',
-  warning: 'Properly scary: loud sudden scares. Wrong moves can kill you.',
-  icon: `<g><circle cx="0" cy="-110" r="80" fill="#1d2326" stroke="#8a7a5a" stroke-width="10"/><circle cx="0" cy="-110" r="64" fill="#e9dfc4"/>${Array.from({ length: 9 }, (_, i) => { const a = (-210 + i * 30) * Math.PI / 180; return `<line x1="${Math.cos(a) * 50}" y1="${-110 + Math.sin(a) * 50}" x2="${Math.cos(a) * 58}" y2="${-110 + Math.sin(a) * 58}" stroke="#222" stroke-width="3"/>`; }).join('')}<line x1="0" y1="-110" x2="38" y2="-140" stroke="${RED}" stroke-width="5"/><circle cx="0" cy="-110" r="6" fill="#222"/><rect x="-14" y="-32" width="28" height="32" fill="#8a7a5a"/></g>`,
-  voices: { hale: { label: 'Lt. Hale — surface radio', pitch: 0.9, rate: 1.0, lang: 'en-GB' } },
-  hintVoice: 'hale',
-  lines: {
-    'DS-00': { v: 'hale', text: 'Kestrel, if you can hear me: seal the leak, get your power back, level the boat, then blow your ballast. In that order.' },
-    'DS-01': { v: 'hale', text: 'Kestrel, Kestrel, this is Seahawk. Do you read? We have you at three hundred metres.' },
-    'DS-02': { v: 'hale', text: 'Get that hatch sealed. Every turn buys you time.' },
-    'DS-03': { v: 'hale', text: 'That tapping isn\u2019t us, Kestrel. We have nothing in the water near you.' },
-    'DS-04': { v: 'hale', text: 'Whatever you heard, don\u2019t move until the sonar\u2019s quiet.' },
-    'DS-05': { v: 'hale', text: 'Blow the tanks! Blow everything you\u2019ve got!' },
-    'DS-06': { v: 'hale', text: 'Kestrel? Kestrel, respond\u2026' },
+  handStyle: { th: 1.5, cuff: true, op: 1 }, id: 'sub', title: 'Depth 300', tag: 'survival horror', first: 'hatch', total: 9999, look: 1, px: 3,
+  pal: ['#020807', '#0c4634', '#12805a', '#3fd08a', '#d6ffe6'], acc: '#ff3a2a', hand: [0xc8ffe0, 0x2a8a60],
+  css: { night: '#020807', plum: '#06281f', sogan: '#0f6b4a', gold: '#3fd08a', cream: '#d6ffe6' },
+  fonts: ["'Stardos Stencil',sans-serif", "'Special Elite',monospace"],
+  voices: { hale: 'Lt. Hale \u2014 surface radio' }, lines: LINES, nudge: NUDGE, goal: GOAL,
+  story: 'October 1962. The submarine Kestrel is three hundred metres down, flooding, and sinking. You are the only one left aboard. A voice on the surface radio is trying to talk you up.',
+  cam: { pos: [0.5, 2.0, 7.4], look: [0, 1.75, 0], par: 0.35, zoom: 0.6 },
+  win: { title: 'Surfacing', tag: 'The Kestrel is rising.', line: 'DS-16', lineDelay: 2500, delay: 7 },
+  lose: { title: 'Flooded', tag: 'The sea reached the lamp before you reached the surface.', line: 'DS-06', delay: 4 },
+  deaths: {
+    seen: { title: 'It saw you', tag: 'You showed it a light, or you moved. It did not need a second look.', line: 'DS-06', lineDelay: 2200, scare: 1, delay: 3 },
+    crush: { title: 'Crush depth', tag: 'Wrong tanks, twice. The Kestrel folded like paper.', line: 'DS-06', lineDelay: 1800, scare: 0.9, delay: 3.2 },
   },
-  failLine: 'DS-06',
-  ambient: { drones: [41, 61.7, 82.2], wave: 'sine', vol: 0.12, noise: 260, pulse: () => {}, pulseEvery: 9000 },
-  clock: run => `DEPTH ${Math.round(300 + 100 * (1 - Math.max(0, run.t) / (run.total + run.bonus)))} m · CRUSH 400 m`,
-  escape: { title: 'Surface', text: 'Sunlight pours down the conning tower. Over the radio, Hale asks how many survivors. Before you can answer, three slow knocks come from below deck.' },
-  fail: { title: 'Crush depth', text: 'The gauge touches four hundred. The hull screams once — and then there is only black water and silence.' },
+  build(E) {
+    E.sigil(0.42, -3.1, 3.2, 0.13, '#ffffff', true);          // only the torch will find it
+    const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box;
+    // surfaces carry a faint glow of their own so the hull reads beyond the torch beam
+    const STEEL = mat(0x5a6a66, { emissive: 0x1c3a30 }), DARK = mat(0x2a3432, { emissive: 0x0c1c17 }), BRASS = mat(0x9a8a50, { emissive: 0x2c3a22 }), RED = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const disc = (r, h, m, x, y, z, seg = 24) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; scene.add(o); return o; };
+    // the bulkhead
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), STEEL); wall.position.set(0, 2.4, 0); wall.receiveShadow = true; scene.add(wall);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), DARK); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    for (let i = -3; i <= 3; i++) box(0.14, 5.2, 0.22, DARK, i * 1.55 + 0.4, 2.4, 0.1);
+    for (const y of [3.75, 4.0]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 12, 8), BRASS); p.rotation.z = Math.PI / 2; p.position.set(0, y, 0.3); p.castShadow = true; scene.add(p); }
+    for (let i = 0; i < 26; i++) disc(0.035, 0.04, DARK, -4 + i * 0.33, 0.35, 0.03, 6);
+    // hatch + wheel
+    const HC = V3(-1.45, 1.75, 0);
+    disc(1.08, 0.12, DARK, HC.x, HC.y, 0.06); disc(0.95, 0.1, STEEL, HC.x, HC.y, 0.14);
+    for (let i = 0; i < 12; i++) disc(0.05, 0.06, BRASS, HC.x + Math.cos(i / 12 * 6.283) * 0.84, HC.y + Math.sin(i / 12 * 6.283) * 0.84, 0.2, 6);
+    const wheel = new THREE.Group(); wheel.position.set(HC.x, HC.y, 0.42); scene.add(wheel);
+    { const t = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 8, 22), BRASS); t.castShadow = true; wheel.add(t);
+      for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.07), BRASS); s.rotation.z = i * Math.PI / 3; s.castShadow = true; wheel.add(s); }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 10), DARK); hub.rotation.x = Math.PI / 2; hub.position.z = -0.1; wheel.add(hub); }
+    const spray = Array.from({ length: 12 }, (_, i) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.03), new THREE.MeshBasicMaterial({ color: 0xbfffe0 })); s.userData = { a: i / 12 * 6.283, t: Math.random() }; scene.add(s); return s; });
+    // porthole and what swims past it
+    const PC = V3(1.55, 2.35, 0);
+    disc(0.62, 0.02, new THREE.MeshBasicMaterial({ color: 0x031410 }), PC.x, PC.y, 0.05);
+    const thing = new THREE.Group(); thing.position.set(PC.x - 1.6, PC.y, 0.07); scene.add(thing);
+    { const b = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x0a3a2a })); b.scale.set(1.5, 0.8, 1); thing.add(b);
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(0.1, 14), new THREE.MeshBasicMaterial({ color: 0xd6ffe6 })); eye.position.set(0.25, 0.08, 0.01); thing.add(eye); thing.userData.eye = eye; }
+    const clipL = box(1.2, 1.5, 0.05, STEEL, PC.x - 1.25, PC.y, 0.09, false), clipR = box(1.2, 1.5, 0.05, STEEL, PC.x + 1.25, PC.y, 0.09, false);
+    box(3.7, 0.5, 0.05, STEEL, PC.x, PC.y + 0.92, 0.09, false); box(3.7, 0.5, 0.05, STEEL, PC.x, PC.y - 0.92, 0.09, false);
+    { const r = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.08, 8, 26), BRASS); r.position.set(PC.x, PC.y, 0.16); r.castShadow = true; scene.add(r); }
+    // ballast levers, labelled in rivets
+    const levers = [0, 1, 2].map(i => {
+      const x = 0.75 + i * 0.6; box(0.16, 0.95, 0.08, DARK, x, 0.95, 0.06);
+      for (let k = 0; k <= i; k++) disc(0.04, 0.05, BRASS, x + (k - i / 2) * 0.12, 1.6, 0.05, 8);
+      const h = new THREE.Group(); h.position.set(x, 1.3, 0.1); scene.add(h);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), BRASS); arm.position.z = 0.2; arm.castShadow = true; h.add(arm);
+      const grip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), RED); grip.position.z = 0.42; grip.castShadow = true; h.add(grip);
+      return { h, x, down: false };
+    });
+    // fuse panel and three lost fuses (only the torch will find them)
+    box(1.0, 0.42, 0.1, DARK, 0.2, 2.6, 0.06);
+    const sockets = [-0.1, 0.2, 0.5].map(x => { disc(0.1, 0.04, new THREE.MeshBasicMaterial({ color: 0x020807 }), x, 2.6, 0.13, 12); return x; });
+    const fuses = [[-2.6, 0.5, 0.5], [2.5, 3.0, 0.45], [0.2, 0.45, 0.7]].map(([x, y, z]) => {
+      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.z = Math.random() * 3; g.visible = false;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.28, 10), mat(0xe8e0c0)); b.castShadow = true; g.add(b);
+      for (const yy of [-0.15, 0.15]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 10), mat(0xc8a850)); c.position.y = yy; g.add(c); }
+      g.userData = { placed: false }; scene.add(g); return g;
+    });
+    // the radio
+    const RC = V3(0.32, 1.9, 0); box(0.9, 0.5, 0.14, DARK, 0.05, 1.95, 0.08);
+    const knob = new THREE.Group(); knob.position.set(RC.x, RC.y, 0.2); scene.add(knob);
+    { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.12, 14), BRASS); k.rotation.x = Math.PI / 2; k.castShadow = true; knob.add(k); const t = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.04), DARK); t.position.set(0, 0.08, 0.07); knob.add(t); }
+    const tuneLamp = disc(0.06, 0.04, RED, -0.25, 2.05, 0.17, 10);
+    for (let i = 0; i < 4; i++) box(0.3, 0.02, 0.02, BRASS, -0.2, 1.82 + i * 0.05, 0.16, false);
+    // main blow valve
+    const VC = V3(2.6, 1.25, 0); disc(0.42, 0.08, DARK, VC.x, VC.y, 0.06);
+    const valve = new THREE.Group(); valve.position.set(VC.x, VC.y, 0.3); scene.add(valve);
+    { const t = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 18), RED); t.castShadow = true; valve.add(t); for (let i = 0; i < 2; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), BRASS); sp.rotation.z = i * Math.PI / 2; valve.add(sp); } }
+    // lights: the red lamp, and the torch in your hand
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), RED); lamp.position.set(0.1, 3.35, 0.3); scene.add(lamp);
+    const redL = new THREE.PointLight(0xff2a1a, 4, 3.2, 1.6); redL.position.set(0.1, 3.2, 0.9); scene.add(redL);
+    const hemi = new THREE.HemisphereLight(0x4a8a72, 0x0a1a14, 0.9); scene.add(hemi);
+    const torch = new THREE.SpotLight(0xd8fff0, 40, 14, 0.62, 0.75, 1.1); torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.camera.near = 0.1; torch.shadow.bias = -0.001; scene.add(torch, torch.target);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshLambertMaterial({ color: 0x1a6a54, emissive: 0x06281f, transparent: true, opacity: 0.82 })); water.rotation.x = -Math.PI / 2; scene.add(water);
 
-  puzzles: [
-    /* 1 — The Watertight Door */
-    {
-      name: 'The Watertight Door', objective: 'Seal the hatch. Grab the wheel and turn it clockwise — four full turns.',
-      hints: ['The wheel is heavy. Keep turning; the spray weakens with every turn.', 'Clockwise. Grab it, twist your wrist, release, re-grab, twist again.', 'Four full clockwise turns. With the mouse, hold and drag around the wheel in big circles.'],
-      build(ctx) {
-        const WX = ART.on ? 804 : 800, WY = ART.on ? 364 : 460, K = ART.on ? 0.82 : 1;
-        ctx.svg(hullBg('sb1') + `
-          ${ART.on ? '' : '<rect x="560" y="140" width="480" height="620" rx="200" fill="#1c2226" stroke="#3a4246" stroke-width="16"/>'}
-          <g id="spray" opacity=".8">${Array.from({ length: 14 }, (_, i) => `<line x1="${WX + (i - 7) * 18}" y1="${WY - 200 * K}" x2="${WX + (i - 7) * 60}" y2="${WY + 60}" stroke="#9fd4e0" stroke-width="4" stroke-dasharray="10 18"/>`).join('')}</g>
-          ${water(90)}
-          ${vignette(.85)}`);
-        let g;
-        if (ctx.bg) g = ctx.wheel(WX, WY, 74);
-        else { g = el('g', {}, ctx.layer);
-        g.innerHTML = `<g><g transform="translate(${WX} ${WY}) scale(${K}) translate(-800 -460)"><circle cx="800" cy="460" r="170" fill="none" stroke="#8a2a20" stroke-width="26"/>${[0, 60, 120].map(a => `<rect x="790" y="290" width="20" height="340" fill="#6a2a20" transform="rotate(${a} 800 460)"/>`).join('')}<circle cx="800" cy="460" r="40" fill="#4a2a20"/>${[0, 90, 180, 270].map(a => `<circle cx="800" cy="290" r="16" fill="#a33a2c" transform="rotate(${a} 800 460)"/>`).join('')}</g></g>`; }
-        const ring = el('circle', { cx: WX, cy: WY, r: ctx.bg ? 92 : 190 * K, fill: 'none', stroke: AMB, 'stroke-width': 6, opacity: .15 }, ctx.layer);
-        const prog = el('text', { x: 800, y: 820, 'text-anchor': 'middle', 'font-size': 26, fill: AMB, class: 'mono' }, ctx.layer);
-        const spray = ctx.layer.querySelector('#spray'), wl = ctx.layer.querySelector('#wl');
-        let lvl = 90, groan = 0;
-        const w = rotator(ctx, { cx: WX, cy: WY, r: 210 * K, r0: 0, el: g, ring, resist: 0.55, min: 0, mat: ctx.bg ? null : 'rust', onChange: (w, d) => { groan += Math.abs(d); if (groan > 70) { groan = 0; ctx.sfx.grind(); } } });
-        ctx.say('DS-01'); ctx.after(6, () => ctx.say('DS-02'));
-        let spr = 0;
-        return { update(dt) {
-          const p = Math.min(1, w.value / 1440);
-          prog.textContent = `${'■'.repeat(Math.floor(p * 4))}${'□'.repeat(4 - Math.floor(p * 4))}  ${Math.floor(w.value / 360)}/4 turns`;
-          spray.setAttribute('opacity', .8 * (1 - p));
-          lvl += dt * 6 * (1 - p); wl.setAttribute('y', 900 - lvl); wl.setAttribute('height', lvl);
-          spr += dt; if (spr > 1.2 && p < 1) { spr = 0; ctx.sfx.hiss(1.1 * (1 - p) + .1); }
-          if (p >= 1 && !ctx.solvedOnce) { ctx.sfx.clank(); ctx.objective('The hatch seals. The water stops rising. Amber emergency lights flicker on.'); ctx.solve(); }
-        } };
-      },
-    },
+    const WHITE = new THREE.MeshBasicMaterial({ color: 0xd6ffe6 });
+    const spins = {};                                        // circular drag (or wrist twist) around a centre
+    const spin = (key, C, R) => { const d = Math.hypot(HP.x - C.x, HP.y - C.y); if (!(input.grasp && d < R)) { spins[key] = null; return 0; } const a = Math.atan2(HP.y - C.y, HP.x - C.x); let dA = spins[key] == null ? 0 : -wrap(a - spins[key]); spins[key] = a; return d < 0.1 ? 0 : dA; };
+    let placed = 0, freq = 0.12, tuned = 0, stat = null, pass = 0, gone = false, vturn = 0;
+    const TUNE = 0.66;
+    let spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
+    const SEQ = [[1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2]][Math.random() * 4 | 0];                                   // lever indices: two, three, one
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const knock = () => A.sample('knock', A.sfx.thud);
+    ['knock', 'wheel', 'clank', 'thump', 'sonar', 'lever', 'blow'].forEach(n => A.sample(n, null, 0));                              // preload
+    // a mistake costs water, never the whole run: the sea is the only thing that can end it
+    const strike = () => { strikes++; jolt = 1; E.shake(0.8); A.sample('thump', () => { A.sfx.thud(); A.sfx.wrong(); }); level += 0.3; };
+    let lunge = 0, dart = 0, wrongLevers = 0, peeked = false, wasWatching = false, cyc = 0, eyeOpen = 0, lit = 0, pound = 0;
+    E.after(0.8, () => E.say('DS-01')); E.after(7.5, () => E.say('DS-10')); E.after(19, () => E.stage === 'hatch' && E.say('DS-02'));
+    ['fuse', 'static', 'eye', 'lunge'].forEach(n => A.sample(n, null, 0));
 
-    /* 2 — The Fuse Panel */
-    {
-      name: 'The Fuse Panel', objective: 'Restore power. Read the wiring page in the manual and seat the right fuse in each slot.',
-      hints: ['Swipe through the manual. Page 2 is the wiring diagram — one value is smudged.', 'Every fuse is used once and one slot stays empty. Work out the smudged value from the fuses that remain.', 'PUMP 30A, LIGHTS 5A, SONAR 10A, RADIO 15A, BLOWER 20A. GYRO stays empty.'],
-      build(ctx) {
-        const SLOTS = [['PUMP', 30], ['LIGHTS', 5], ['SONAR', 10], ['RADIO', 15], ['BLOWER', 20], ['GYRO', 0]];
-        const FUSES = [20, 5, 30, 15, 10];
-        const page = (title, body) => `<g filter="url(#m-paper)"><rect x="80" y="160" width="520" height="620" rx="3" fill="#dcc699" transform="rotate(-2 340 470)"/></g><path d="M90 700 Q200 660 330 720 T590 690 L600 780 L80 780 Z" fill="#5a4a2a" opacity=".22" transform="rotate(-2 340 470)"/><g transform="rotate(-2 340 470)"><text x="340" y="220" text-anchor="middle" font-size="28" fill="#2a2418" class="title">${title}</text>${body}</g>`;
-        ctx.svg(hullBg('sb2') + water(70) + `
-          <g filter="url(#m-iron)"><rect x="760" y="140" width="740" height="620" rx="10" fill="#4a5256"/></g><rect x="784" y="164" width="692" height="572" rx="6" fill="#151a1c"/>${Array.from({ length: 16 }, (_, k) => `<circle cx="${772 + (k % 8) * 102}" cy="${k < 8 ? 152 : 748}" r="5" fill="#7a8286" filter="url(#m-iron)"/>`).join('')}
-          ${txt(1130, 190, 'MAIN DISTRIBUTION — AFT', { size: 22, cls: 'mono', fill: AMB })}
-          <g id="sparks" opacity="0">${Array.from({ length: 30 }, () => `<line x1="${Math.random() * 1600}" y1="${840 + Math.random() * 50}" x2="${Math.random() * 1600}" y2="${840 + Math.random() * 50}" stroke="#bff" stroke-width="2"/>`).join('')}</g>
-          ${vignette(.8)}`);
-        pager(ctx, { arrows: { l: 130, r: 550, y: 830 }, pages: [
-          page('KESTREL — ELEC. MANUAL', `${txt(340, 300, 'Section 7', { size: 22, fill: '#2a2418', cls: 'mono' })}${txt(340, 360, 'Emergency distribution', { size: 20, fill: '#2a2418' })}${txt(340, 420, 'swipe for wiring diagram →', { size: 18, fill: '#5a4a38' })}${txt(340, 700, '— water damaged —', { size: 16, fill: '#7a6a58' })}`),
-          page('AFT PANEL — RATINGS', SLOTS.map(([n, a], i) => `<text x="140" y="${300 + i * 70}" font-size="24" fill="#2a2418" class="mono">${n}</text><text x="520" y="${300 + i * 70}" text-anchor="end" font-size="24" fill="#2a2418" class="mono">${n === 'RADIO' ? '' : a ? a + ' A' : 'DISCONNECTED'}</text>${n === 'RADIO' ? `<ellipse cx="470" cy="${292 + i * 70}" rx="70" ry="24" fill="#6a5a40" opacity=".8"/>` : ''}`).join('')),
-          page('NOTE (pencil)', `${txt(340, 320, 'Five fuses in the spares box.', { size: 20, fill: '#2a2418' })}${txt(340, 360, 'Every one of them goes in.', { size: 20, fill: '#2a2418' })}${txt(340, 420, 'DO NOT force a fuse while', { size: 20, fill: '#7a1a10' })}${txt(340, 450, 'standing in water.', { size: 20, fill: '#7a1a10' })}`),
-        ] });
-        const targets = SLOTS.map(([n, a], i) => {
-          const x = 860 + (i % 3) * 220, y = 300 + Math.floor(i / 3) * 200;
-          ctx.svg(`<g filter="url(#m-brass)"><rect x="${x - 56}" y="${y - 56}" width="112" height="112" rx="8" fill="#6a5a3a"/></g><rect x="${x - 40}" y="${y - 48}" width="80" height="96" rx="4" fill="#0a0c0c"/><rect x="${x - 30}" y="${y - 52}" width="60" height="12" fill="#8a8478" filter="url(#m-iron)"/><rect x="${x - 30}" y="${y + 40}" width="60" height="12" fill="#8a8478" filter="url(#m-iron)"/><g filter="url(#m-paper)"><rect x="${x - 48}" y="${y + 62}" width="96" height="28" fill="#c8bea0"/></g>${txt(x, y + 82, n, { size: 17, cls: 'mono', fill: '#2a2418' })}<circle cx="${x + 70}" cy="${y - 40}" r="13" fill="#3a3630" filter="url(#m-brass)"/><circle class="lamp" data-n="${n}" cx="${x + 70}" cy="${y - 40}" r="8" fill="#333"/><circle cx="${x + 67}" cy="${y - 43}" r="3" fill="#fff" opacity=".5"/>`);
-          return { x, y, r: 70, n, a, held: null };
-        });
-        let wrong = 0;
-        FUSES.forEach((a, i) => {
-          const g = el('g', {}, ctx.layer);
-          g.innerHTML = `<g filter="url(#m-ivory)"><rect x="-21" y="-38" width="42" height="76" rx="8" fill="#d8cfb8"/></g><g filter="url(#m-brass)"><rect x="-25" y="-46" width="50" height="16" rx="3" fill="#a88a4a"/><rect x="-25" y="30" width="50" height="16" rx="3" fill="#a88a4a"/></g><text x="0" y="8" text-anchor="middle" font-size="19" class="mono" fill="#3a2a18">${a}A</text>`;
-          draggable(ctx, { el: g, x: 830 + i * 150, y: 700, r: 55, targets, onPick: w => targets.forEach(t => { if (t.held === w) t.held = null; }), onDrop: (w, t) => {
-            if (t.held) return false;
-            if (t.a !== a) {
-              wrong++; ctx.sfx.spark(); ctx.shake(10); ctx.flash();
-              const sp = ctx.layer.querySelector('#sparks'); sp.setAttribute('opacity', 1); ctx.after(0.6, () => sp.setAttribute('opacity', 0));
-              if (wrong >= 2) ctx.die('The fuse arcs. Blue fire crawls across the water and up your legs.');
-              else ctx.objective('Sparks crawl across the water toward your boots. That was a warning.');
-              return false;
-            }
-            t.held = w; w.locked = true;
-            ctx.layer.querySelector(`.lamp[data-n="${t.n}"]`).setAttribute('fill', '#7dff8a');
-            if (targets.filter(t => t.held).length === 5) {
-              ctx.sfx.hum(); ctx.after(.4, () => ctx.sfx.ping());
-              ctx.objective('Gauges jump. Pumps thump on. The sonar paints its first green sweep — and shows a shape.');
-              ctx.say('DS-03'); ctx.room.puzzles[1].holdAfter = 5; ctx.solve();
-            }
-          } });
-        });
-      },
-    },
-
-    /* 3 — The Trim Valves */
-    {
-      name: 'The Trim Valves', objective: 'Level the boat. Set the three trim valves so every gauge reads its target.',
-      hints: ['Each valve moves two gauges. FWD reads valves A+B, MID reads B+C, AFT reads A+C.', 'Targets: FWD 5, MID 4, AFT 5. Add FWD and AFT, subtract MID, and halve it to get valve A.', 'A = 3, B = 2, C = 2. Each valve click is one step.'],
-      build(ctx) {
-        ctx.svg(hullBg('sb3') + water(60) + `
-          <g filter="url(#m-iron)"><rect x="150" y="130" width="1300" height="300" rx="10" fill="#3e464a"/></g><rect x="170" y="150" width="1260" height="260" rx="6" fill="#1a1f21" opacity=".55"/>
-          ${txt(800, 760, 'PLACARD:  TRIM TARGET —  FWD 5  ·  MID 4  ·  AFT 5', { size: 24, cls: 'mono', fill: AMB })}
-          ${txt(800, 800, 'FWD = A + B     MID = B + C     AFT = A + C', { size: 20, cls: 'mono', fill: '#9aa4a8' })}
-          ${vignette(.8)}`);
-        const TG = [5, 4, 5], names = ['FWD', 'MID', 'AFT'];
-        const needles = names.map((n, i) => {
-          const cx = 350 + i * 450, cy = 330;
-          ctx.svg(`<circle cx="${cx}" cy="${cy}" r="122" fill="#8a6a3a" filter="url(#m-brass)"/><g filter="url(#m-paper)"><circle cx="${cx}" cy="${cy}" r="106" fill="#dcd2b4"/></g>
-            ${Array.from({ length: 9 }, (_, k) => { const a = (-210 + k * 30) * Math.PI / 180; return `<text x="${cx + Math.cos(a) * 82}" y="${cy + Math.sin(a) * 82 + 7}" text-anchor="middle" font-size="18" fill="#222" class="mono">${k}</text>`; }).join('')}
-            <path d="M${cx} ${cy} L${cx + Math.cos((-210 + TG[i] * 30) * Math.PI / 180) * 100} ${cy + Math.sin((-210 + TG[i] * 30) * Math.PI / 180) * 100}" stroke="#2a9a3a" stroke-width="16" opacity=".35"/>
-            ${txt(cx, cy + 60, n, { size: 20, cls: 'mono', fill: '#222' })}`);
-          ctx.svg(`<circle cx="${cx}" cy="${cy}" r="106" fill="url(#glass)"/>`);
-          return el('line', { x1: cx, y1: cy, x2: cx, y2: cy - 90, stroke: RED, 'stroke-width': 5, style: 'transition:transform .4s' }, ctx.layer);
-        });
-        const valves = ['A', 'B', 'C'].map((n, i) => {
-          const cx = 400 + i * 400, cy = 590;
-          const g = el('g', {}, ctx.layer);
-          g.innerHTML = `<circle cx="${cx}" cy="${cy}" r="90" fill="none" stroke="#2c5468" stroke-width="20"/>${[0, 72, 144, 216, 288].map(a => `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 88}" stroke="#2c5468" stroke-width="13" transform="rotate(${a} ${cx} ${cy})"/>`).join('')}<circle cx="${cx}" cy="${cy}" r="24" fill="#3a3a36"/><circle cx="${cx}" cy="${cy - 90}" r="13" fill="#b89040"/>`;
-          ctx.svg(`${txt(cx, cy + 130, 'VALVE ' + n, { size: 20, cls: 'mono' })}`);
-          const ring = el('circle', { cx, cy, r: 105, fill: 'none', stroke: AMB, 'stroke-width': 5, opacity: .15 }, ctx.layer);
-          return rotator(ctx, { cx, cy, r: 115, steps: 8, el: g, ring, min: 0, max: 7 * 45, start: 0, gain: 1.1, onRelease: check, mat: 'iron' });
-        });
-        const vals = () => valves.map(v => Math.max(0, Math.min(7, v.snapped())));
-        function show() {
-          const [a, b, c] = vals(), g = [a + b, b + c, a + c];
-          needles.forEach((n, i) => { const cx = 350 + i * 450; n.setAttribute('transform', `rotate(${-120 + Math.min(8, g[i]) * 30} ${cx} 330)`); });
-          return g;
+    function play(dt, tt) {
+      const st = E.stage;
+      level += dt * (sealed ? 0.0042 : 0.0075); if (level > 2.7) return E.die('drown');
+      if (st === 'hatch') {
+        let dA = spin('hatch', HC, 1.15); if (input.grasp && Math.hypot(HP.x - HC.x, HP.y - HC.y) < 1.15) dA += Math.abs(input.twistDelta) * 0.6;
+        if (dA > 0) { turn += dA * 57.3; E.progress(); if (turn - lastGrind > 80) { lastGrind = turn; A.sample('wheel', A.sfx.grind, 0.8, 0.9 + Math.random() * 0.2); } }
+        wheel.rotation.z = -turn / 57.3;
+        if (turn >= 1440) { sealed = true; A.sample('clank', A.sfx.clank); E.setStage('wait'); E.after(1.6, () => E.say('DS-11')); E.after(7, () => { fuses.forEach(f => f.visible = true); E.setStage('fuses'); }); }
+      }
+      if (st === 'fuses' && !peeked && torchOn > 0.6 && Math.hypot(HP.x - PC.x, HP.y - PC.y) < 0.55) { peeked = true; thing.position.x = PC.x - 0.2; thing.userData.eye.scale.setScalar(1.8); E.scare(0.4); E.after(0.4, () => { dart = 0.55; }); }
+      if (st === 'fuses') {
+        const free = fuses.filter(f => !f.userData.placed); E.carry(free, dt, { minY: 0.3, grabY: 0, reach: 0.5 });
+        free.forEach(f => { f.userData.drop = g => { if (Math.hypot(g.position.x - 0.2, g.position.y - 2.6) < 0.75) { g.userData.placed = true; g.position.set(sockets[placed], 2.6, 0.2); g.rotation.set(0, 0, 0); placed++; A.sample('fuse', A.sfx.clank); hemi.intensity += 0.3; E.progress(); if (placed === 3) { E.setStage('wait'); E.after(1.4, () => E.say('DS-12')); E.after(6.5, () => { E.setStage('radio'); stat = A.sample('static', null, 0.5); if (stat) stat.loop = true; else stat = A.noiseLoop(); }); } } }; });
+      }
+      if (st === 'radio') {
+        let dA = spin('radio', RC, 0.55); if (input.grasp && Math.hypot(HP.x - RC.x, HP.y - RC.y) < 0.55) dA += input.twistDelta * 0.6;
+        if (dA) { freq = clamp(freq + dA * 0.05, 0, 1); E.progress(); }
+        knob.rotation.z = -freq * 5; const off = Math.abs(freq - TUNE); if (stat) stat.volume = clamp(off * 3, 0.03, 0.6);
+        tuneLamp.material = off < 0.04 ? WHITE : RED; tuned = off < 0.04 ? tuned + dt : 0;
+        if (tuned > 1.2) { stat?.pause(); A.sample('clank', A.sfx.tap, 0.3, 1.6); E.setStage('wait'); E.after(0.6, () => { dart = 1; thing.position.x = PC.x - 1.6; E.scare(0.5); }); E.after(1.4, () => { knock(); E.after(0.45, knock); E.after(0.9, knock); }); E.after(2.8, () => E.say('DS-03')); E.after(8.5, () => { E.setStage('hide'); E.say('DS-04'); E.after(2.5, () => E.stage === 'hide' && E.tell(1)); }); }
+      }
+      if (st === 'hide') {
+        passT += dt; thing.position.x = PC.x - 1.5 + clamp(passT / 5, 0, 1) * 1.5 + Math.sin(tt * 0.7) * 0.12;
+        spd += (HV.length() - spd) * Math.min(1, dt * 4);        // smoothed, so a trembling hand or trackpad is forgiven
+        const dark = input.grasp && !E.other.on, still = spd < 1.6, ok = input.present && dark && still;
+        torchOn += ((dark ? 0 : 1) - torchOn) * Math.min(1, dt * 10);
+        if (ok) { safe += dt; bad = 0; E.progress(); }
+        else if (passT > 7) {                                  // it takes its time arriving; then it starts to notice
+          bad += dt; safe = Math.max(0, safe - dt * 2);
+          if (bad > 1.6) { bad = 0; thing.userData.eye.material = RED; E.tell(1); if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } else { warned = true; E.scare(0.45); thing.scale.multiplyScalar(1.35); } E.after(1.2, () => thing.userData.eye.material = WHITE); }
         }
-        function check() {
-          const g = show();
-          ctx.sfx.grind();
-          if (g.every((v, i) => v === TG[i])) {
-            ctx.sfx.rumble(); ctx.addTime(120);
-            ctx.objective('A long metal groan. The deck levels and the descent slows. (+2:00)'); ctx.solve();
-          }
+        thing.userData.eye.scale.setScalar(1 + (ok ? 0 : 0.5) + 0.15 * Math.sin(tt * 6));
+        if (safe > (pass ? 7 : 4.5)) {
+          gone = true; torchOn = 1;
+          if (pass === 0) { pass = 1; E.setStage('wait'); E.after(5, () => { gone = false; passT = 0; safe = 0; bad = 0; thing.scale.setScalar(1.7); thing.position.x = PC.x - 1.7; E.setStage('hide'); knock(); }); }
+          else { A.sample('sonar', A.sfx.ping); E.setStage('wait'); E.after(1.2, () => E.say('DS-13')); E.after(6, () => { gone = false; warned = false; cyc = 10.9; eyeOpen = 0; thing.scale.setScalar(1.7); thing.position.x = PC.x - 0.15; E.setStage('blow'); E.say('DS-14'); }); }
         }
-        show();
-        return { update() { show(); } };
-      },
-    },
-
-    /* 4 — The Morse Reply */
-    {
-      name: 'The Morse Reply', objective: 'The radio is dead, but the tapping is Morse. Tap S-O-S on the hull: a quick grab is a dot, a longer grab is a dash.',
-      hints: ['S is three dots, O is three dashes. A dot is a quick close-and-open of your hand; a dash is a held one.', 'After the reply comes, decode the three digits with the card and log them by holding up that many fingers.', 'The reply is the ballast blow order: 2, then 3, then 1.'],
-      build(ctx) {
-        ctx.svg(hullBg('sb4', RED) + `
-          <g filter="url(#m-paper)"><rect x="120" y="150" width="520" height="620" rx="3" fill="#dcc699"/></g>
-          ${txt(380, 200, 'MORSE CARD', { size: 26, cls: 'mono', fill: '#2a2418' })}
-          ${Object.entries(MORSE).map(([k, v], i) => `<text x="${170 + Math.floor(i / 8) * 240}" y="${250 + (i % 8) * 60}" font-size="24" class="mono" fill="#2a2418">${k}  ${v.replace(/\./g, '•').replace(/-/g, '—')}</text>`).join('')}
-          <g filter="url(#m-iron)"><rect x="748" y="138" width="744" height="284" rx="10" fill="#3e464a"/></g><rect x="770" y="160" width="700" height="240" rx="6" fill="#061008"/><rect x="770" y="160" width="700" height="240" rx="6" fill="url(#glass)"/>
-          ${txt(1120, 200, 'YOUR TAPS', { size: 20, cls: 'mono', fill: '#9aa4a8' })}
-          <g filter="url(#m-iron)"><rect x="748" y="438" width="744" height="344" rx="10" fill="#3e464a"/></g><rect x="770" y="460" width="700" height="300" rx="6" fill="#061008"/><rect x="770" y="460" width="700" height="300" rx="6" fill="url(#glass)"/>
-          ${txt(1120, 500, 'REPLY THROUGH THE HULL', { size: 20, cls: 'mono', fill: '#9aa4a8' })}
-          ${vignette(.85)}`);
-        const mine = el('text', { x: 1120, y: 300, 'text-anchor': 'middle', 'font-size': 52, fill: AMB, class: 'mono' }, ctx.layer);
-        const reply = el('text', { x: 1120, y: 600, 'text-anchor': 'middle', 'font-size': 40, fill: '#7dff8a', class: 'mono' }, ctx.layer);
-        const reply2 = el('text', { x: 1120, y: 680, 'text-anchor': 'middle', 'font-size': 26, fill: RED, class: 'mono' }, ctx.layer);
-        const want = '...---...';
-        let seq = '', phase = 'tap', lastTap = 0, logged = [];
-        const show = s => s.replace(/\./g, '•').replace(/-/g, '—');
-        const tp = tapper(ctx, { onTap: s => {
-          if (phase !== 'tap') return;
-          seq += s; lastTap = performance.now(); mine.textContent = show(seq);
-          if (!want.startsWith(seq)) { ctx.sfx.wrong(); ctx.after(.6, () => { seq = ''; mine.textContent = ''; }); }
-          else if (seq === want) { phase = 'listen'; tp.locked = true; playReply(); }
-        } });
-        function playReply() {
-          const msg = ['2', '3', '1']; let t = 1.5;
-          msg.forEach((d, i) => {
-            const code = MORSE[d];
-            [...code].forEach(ch => { ctx.after(t, () => { ctx.sfx.tap(); reply.textContent += ch === '.' ? '•' : '—'; }); t += ch === '.' ? 0.3 : 0.6; });
-            ctx.after(t, () => { reply.textContent += i < 2 ? '   ' : ''; }); t += 0.7;
-          });
-          ctx.after(t + 1, () => {
-            ctx.objective('Decode the three digits. Log each one by holding up that many fingers.');
-            phase = 'log';
-            fingerEntry(ctx, { x: 1120, y: 395, color: AMB, onDigit: n => {
-              logged.push(n); ctx.sfx.beep();
-              mine.textContent = 'LOG: ' + logged.join(' - ');
-              if (logged.length === 3) {
-                if (logged.join('') === '231') {
-                  ctx.state.order = [2, 3, 1];
-                  ctx.after(1.2, () => {
-                    reply2.textContent = 'W E   A R E   S T I L L   H E R E';
-                    ctx.sfx.tap(); ctx.after(.3, ctx.sfx.tap); ctx.after(.6, ctx.sfx.tap); ctx.flash(true);
-                    ctx.objective('The last message came from inside the boat. From the bow.');
-                  });
-                  ctx.room.puzzles[3].holdAfter = 5; ctx.solve();
-                } else { ctx.sfx.wrong(); logged = []; mine.textContent = 'LOG: — wrong, try again'; }
-              }
-            } });
-          });
+      } else torchOn += ((E.other.on ? 1 : input.grasp || !input.present ? 0 : 1) - torchOn) * Math.min(1, dt * 9);
+      if (st === 'blow') {
+        cyc += dt; if (cyc > 11.5) cyc = 0;
+        if (knockT !== -1 && cyc < 0.1) { knockT = -1; SEQ.map(i => i + 1).forEach((n, g) => { for (let k = 0; k < n; k++) E.after(g * 2.0 + k * 0.5, () => { if (E.stage === 'blow') { knock(); jolt = 0.2; lamp.scale.setScalar(1.8); } }); }); }
+        if (cyc > 1) knockT = 0;
+        const watching = cyc > 7.2 && cyc < 10.8;                      // the knocking stops; then the eye opens
+        if (watching && !wasWatching) A.sample('eye', null, 0.9); wasWatching = watching;
+        eyeOpen += ((watching ? 1 : 0) - eyeOpen) * Math.min(1, dt * (watching ? 2.2 : 6));
+        thing.position.x = PC.x - 0.15 + Math.sin(tt * 0.6) * 0.05; thing.userData.eye.scale.set(1.7, 0.12 + eyeOpen * 1.6, 1);
+        if (eyeOpen > 0.85 && torchOn > 0.5) { lit += dt; if (lit > 0.7) { lit = 0; thing.userData.eye.material = RED; if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } warned = true; cyc = 10.8; E.scare(0.5); E.goal('It saw your light. Close your hand when its eye opens.'); E.after(1.2, () => thing.userData.eye.material = WHITE); } } else lit = Math.max(0, lit - dt);
+        if (input.justGrasped && !pull) { const l = levers.find(l => !l.down && Math.hypot(HP.x - l.x, HP.y - l.h.position.y) < 0.4); if (l) { pull = { l, y0: HP.y, h0: l.h.position.y }; A.sample('clank', A.sfx.tap, 0.25, 1.7); E.progress(); } }
+        if (pull) {
+          pull.l.h.position.y = clamp(pull.h0 + (HP.y - pull.y0), 0.62, 1.3);
+          if (pull.l.h.position.y <= 0.64) {
+            const i = levers.indexOf(pull.l); pull.l.down = true; pull = null; order.push(i);
+            if (SEQ[order.length - 1] !== i) { order = []; levers.forEach(l => l.down = false); if (++wrongLevers >= 2) return E.die('crush'); strike(); E.goal('Wrong order. One more mistake and she implodes.'); }
+            else { A.sample('lever', () => { A.sfx.hiss(0.8); A.sfx.clank(); }); if (order.length === 3) { E.setStage('valve'); E.say('DS-05'); E.after(3.2, () => E.stage === 'valve' && E.say('DS-15')); } }
+          } else if (!input.grasp) pull = null;
         }
-        return { update() { if (phase === 'tap' && seq && performance.now() - lastTap > 3500) { seq = ''; mine.textContent = ''; } } };
+      }
+      if (st === 'valve') {
+        const dA = spin('valve', VC, 0.7) + (input.grasp && Math.hypot(HP.x - VC.x, HP.y - VC.y) < 0.7 ? Math.abs(input.twistDelta) * 0.6 : 0);
+        if (dA > 0) { vturn += dA * 57.3; E.progress(); if (vturn - lastGrind > 90) { lastGrind = vturn; A.sample('wheel', A.sfx.grind, 0.6, 1.3); } }
+        valve.rotation.z = -vturn / 57.3;
+        pound -= dt; if (pound < 0) { pound = 1.1 + Math.random() * 0.9; A.sample('thump', A.sfx.thud, 0.9); E.shake(0.5); thing.userData.eye.material = RED; thing.userData.eye.scale.setScalar(2.2); thing.scale.setScalar(1.7 + vturn / 720); }
+        if (vturn >= 720) { A.sample('blow', A.sfx.rumble); gone = true; E.end(true); }
+      }
+      if (st === 'blow') {
+        levers.forEach(l => { if (!l.down && (!pull || pull.l !== l)) l.h.position.y += (1.3 - l.h.position.y) * Math.min(1, dt * 8); });
+      }
+    }
+    return {
+      update(dt, tt, live) {
+        if (live) play(dt, tt);
+        if (gone) thing.position.x += dt * 0.7;
+        if (E.stage === 'won') { level = Math.max(0, level - dt * 0.5); E.lift = Math.min(0.45, E.lift + dt * 0.05); }
+        if (dart > 0) { dart -= dt * 2.2; thing.position.x = PC.x - 1.6 + (1 - dart) * 3.2; if (dart <= 0) thing.position.x = PC.x - 1.7; }
+        if (lunge) { thing.userData.eye.material = RED; thing.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.2, E.cam.position.z - 3.2), Math.min(1, dt * 9)); thing.scale.lerp(V3(3.2, 3.2, 3.2), Math.min(1, dt * 9)); torchOn = 1; }
+        if (E.stage === 'lost') { if (!lunge) level += dt * 0.9; E.fade = lunge ? Math.max(0.05, E.fade - dt * 0.5) : 0.25; }
+        water.position.y = level + Math.sin(tt * 1.3) * 0.015;
+        const leak = sealed ? 0 : 1 - turn / 1080;
+        spray.forEach(s => { const u = s.userData; u.t = (u.t + dt * 1.6) % 1; s.visible = leak > 0.03 && u.a / 6.283 < leak + 0.15; s.position.set(HC.x + Math.cos(u.a) * (0.95 + u.t * 0.5), HC.y + Math.sin(u.a) * 0.95 - u.t * u.t * 1.6, 0.25 + u.t * 1.6); s.rotation.z = u.a; });
+        const LP = E.other.on ? E.other.pos : HP; torch.position.set(LP.x * 0.9, LP.y, LP.z + 2.3); torch.target.position.set(LP.x * 1.05, LP.y, 0); torch.intensity = 55 * torchOn * (0.93 + 0.07 * Math.sin(tt * 37));
+        redL.intensity = 1 + 3 * Math.max(0, Math.sin(tt * 2.4)); lamp.scale.multiplyScalar(Math.pow(0.02, dt)).clampScalar(1, 2);
+        if (jolt > 0.01) { jolt *= Math.pow(0.02, dt); E.cam.position.x += (Math.random() - 0.5) * 0.12 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.12 * jolt; }
       },
-    },
+      get seq() { return SEQ; }, get eye() { return eyeOpen; },
+      skip() {
+        const st = E.stage;
+        if (st === 'hatch') turn = 1440;
+        else if (st === 'fuses') { fuses.forEach(f => f.userData.placed = true); placed = 3; E.setStage('radio'); }
+        else if (st === 'radio') { freq = TUNE; tuned = 2; }
+        else if (st === 'wait') E.setStage('hide');
+        else if (st === 'hide') { pass = 1; safe = 9; }
+        else if (st === 'blow') { order = SEQ.slice(); E.setStage('valve'); }
+        else if (st === 'valve') vturn = 720;
+      },
 
-    /* 5 — The Pass */
-    {
-      name: 'The Pass', objective: 'Something is coming past the porthole. Do not move.',
-      hints: ['The sonar ping gets faster as it comes closer.', 'Keep your open hand completely still, in view of the camera, until the sonar goes quiet.', 'Freeze for the whole pass — about twelve seconds. Even small movements count.'],
-      build(ctx) {
-        ctx.svg(hullBg('sb5', RED) + water(40) + `
-          <defs><clipPath id="port"><circle cx="${ART.on ? 801 : 800}" cy="${ART.on ? 422 : 400}" r="${ART.on ? 215 : 200}"/></clipPath></defs>
-          ${ART.on ? '' : '<circle cx="800" cy="400" r="200" fill="#020405" stroke="#5a5a4a" stroke-width="30"/>'}
-          <g clip-path="url(#port)"><g id="shape" opacity="0"><path d="M-160 0 Q-60 -90 80 -40 Q160 -10 200 40 Q60 60 -40 50 Q-120 40 -160 0 Z" fill="#0b1416"/><circle cx="110" cy="-6" r="8" fill="#c9f2ff" opacity=".5"/></g></g>
-          <g id="slap" opacity="0"><path d="M760 330 l10 -70 l14 0 l-2 70 l16 -80 l14 2 l-6 80 l18 -66 l14 4 l-12 76 l20 -40 l12 8 l-30 80 q-20 40 -60 30 q-40 -10 -30 -50 z" fill="#c9d6d0" opacity=".85"/></g>
-          <g filter="url(#m-iron)"><rect x="1168" y="548" width="324" height="244" rx="10" fill="#3e464a"/></g><rect x="1180" y="560" width="300" height="220" rx="6" fill="#041008"/><circle cx="1330" cy="670" r="100" fill="none" stroke="#7dff8a" stroke-opacity=".18"/><circle cx="1330" cy="670" r="60" fill="none" stroke="#7dff8a" stroke-opacity=".18"/><rect x="1180" y="560" width="300" height="220" rx="6" fill="url(#glass)"/>
-          <circle id="blip" cx="1330" cy="670" r="8" fill="#7dff8a" filter="url(#m-glow)"/>
-          ${txt(1330, 810, 'SONAR', { size: 18, cls: 'mono', fill: '#7dff8a' })}
-          ${vignette(.9)}`);
-        const shape = ctx.layer.querySelector('#shape'), blip = ctx.layer.querySelector('#blip');
-        const still = stillness(ctx, { threshold: 120 });
-        let t = -3, ping = 0, done = false;
-        ctx.say('DS-04');
-        return { update(dt) {
-          t += dt; ping += dt;
-          const near = Math.max(0, 1 - Math.abs(t - 6) / 6);
-          if (ping > 1.6 - near * 1.2) { ping = 0; ctx.sfx.ping(); }
-          blip.setAttribute('cx', 1330 + Math.cos(t) * (90 - near * 80)); blip.setAttribute('cy', 670 + Math.sin(t) * (60 - near * 55));
-          if (t > 0 && t < 12) { shape.setAttribute('opacity', 1); shape.setAttribute('transform', `translate(${450 + t * 60} ${400 + Math.sin(t * 2) * 30})`); }
-          else shape.setAttribute('opacity', 0);
-          if (t > 0 && t < 12) {
-            if (still.moving || (ctx.input.mode === 'hand' && !ctx.input.present)) ctx.die('It hears you. The porthole cracks, then bursts, and the sea comes in all at once.');
-            if (Math.random() < dt * 0.8) ctx.sfx.heartbeat();
-          }
-          if (t >= 12.6 && !done) {
-            done = true; ctx.sfx.scare(); ctx.flash(); ctx.shake(16);
-            ctx.layer.querySelector('#slap').setAttribute('opacity', 1);
-            ctx.objective('A hand slaps the glass from the outside as it goes. Then nothing.');
-            ctx.room.puzzles[4].holdAfter = 4; ctx.solve();
-          }
-        } };
-      },
-    },
-
-    /* 6 — The Emergency Blow */
-    {
-      name: 'The Emergency Blow', objective: 'Pull the three ballast levers in the captain\u2019s order, then wrench the main blow valve open.',
-      hints: ['The order came through the hull in Morse.', 'Lever order 2, 3, 1. Then grab the big valve and turn it — two hands work fastest.', 'Pull lever 2, lever 3, lever 1, then turn the main valve clockwise two full turns.'],
-      holdAfter: 3,
-      build(ctx) {
-        const order = ctx.state.order || [2, 3, 1];
-        const LX = ART.on ? [579, 667, 760] : [270, 490, 710], LY = ART.on ? 330 : 220, VX = ART.on ? 1142 : 1180, VY = ART.on ? 486 : 560, VK = ART.on ? 1.25 : 1;
-        ctx.svg(backdrop('sb6', '#050606', '#000') + `
-          <circle id="torch" cx="800" cy="450" r="520" fill="url(#tg)"/>
-          <defs><radialGradient id="tg"><stop offset="0" stop-color="#3a3a30" stop-opacity=".9"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
-          ${[1, 2, 3].map((n, i) => `${ART.on ? '' : `<rect x="${LX[i] - 20}" y="${LY + 30}" width="40" height="300" rx="14" fill="#111"/>`}<rect class="lz" x="${LX[i] - 45}" y="${LY - 20}" width="90" height="380" fill="${AMB}" opacity="0"/><g class="lv"><g filter="url(#m-rust)"><rect x="${LX[i] - 6}" y="${LY + 20}" width="12" height="70" fill="#4a4440"/><rect x="${LX[i] - 26}" y="${LY - 6}" width="52" height="34" rx="16" fill="#7a1a12"/></g></g>${txt(LX[i], ART.on ? 700 : 620, String(n), { size: 26, cls: 'mono', fill: AMB })}`).join('')}
-          ${txt(VX, ART.on ? 740 : 820, 'MAIN BLOW', { size: 22, cls: 'mono', fill: AMB })}
-          <g id="hatchS" opacity="0">${txt(800, 120, '', {})}<rect x="0" y="0" width="1600" height="900" fill="#000" opacity=".4"/></g>`);
-        const lzs = [...ctx.layer.querySelectorAll('.lz')], lvs = [...ctx.layer.querySelectorAll('.lv')];
-        let pulled = [], fails = 0, valveOn = false;
-        lzs.forEach((z, i) => puller(ctx, { x: LX[i] - 45, y: LY - 20, w: 90, h: 400, dist: 150, el: lvs[i], hl: z, onPull: () => {
-          if (valveOn) return;
-          pulled.push(i + 1); ctx.sfx.hiss(0.6);
-          if (pulled[pulled.length - 1] !== order[pulled.length - 1]) {
-            fails++; pulled = []; ctx.sfx.wrong(); ctx.shake(12);
-            if (fails >= 2) ctx.die('The air vents uselessly into the sea. The Kestrel sinks past four hundred metres.');
-            else ctx.objective('Air vents uselessly — wrong order! The tanks reset. One more chance.');
-          } else if (pulled.length === 3) { valveOn = true; valve.locked = false; ctx.say('DS-05'); ctx.objective('Tanks primed. Turn the main blow valve — two full turns, fast!'); }
-        } }));
-        let g;
-        if (ctx.bg) g = ctx.wheel(VX, VY, 212);
-        else { g = el('g', {}, ctx.layer);
-        g.innerHTML = `<g transform="translate(${VX} ${VY}) scale(${VK}) translate(-1180 -560)"><circle cx="1180" cy="560" r="150" fill="none" stroke="#7a1a14" stroke-width="30"/>${[0, 45, 90, 135].map(a => `<rect x="1170" y="410" width="20" height="300" fill="#5a1410" transform="rotate(${a} 1180 560)"/>`).join('')}<circle cx="1180" cy="560" r="36" fill="#3a1410"/></g>`; ctx.mat(g, 'rust'); }
-        const ring = el('circle', { cx: VX, cy: VY, r: ctx.bg ? 222 : 165 * VK, fill: 'none', stroke: AMB, 'stroke-width': 6, opacity: .15 }, ctx.layer);
-        const valve = rotator(ctx, { cx: VX, cy: VY, r: 190 * VK, el: g, ring, resist: 0.8, min: 0 });
-        valve.locked = true;
-        const torch = ctx.layer.querySelector('#torch');
-        return { update() {
-          torch.setAttribute('cx', ctx.input.x); torch.setAttribute('cy', ctx.input.y);
-          if (valveOn && valve.value >= 720 && !ctx.solvedOnce) {
-            ctx.sfx.rumble(); ctx.shake(14);
-            ctx.objective('Air roars through the tanks. The needle swings back. You are rising —');
-            ctx.after(2, () => { ctx.sfx.scare(); ctx.flash(true); ctx.objective('— and behind you, the bow hatch swings open.'); });
-            ctx.solve();
-          }
-        } };
-      },
-    },
-  ],
+    };
+  },
 };

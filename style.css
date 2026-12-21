@@ -1,81 +1,74 @@
-:root{--fh:'Cinzel',serif;--fb:'Spectral',serif;--fm:'Share Tech Mono',monospace;--bg:#0c0a09;--ink:#f3ece2;--accent:#f2b84b;--dim:rgba(243,236,226,.62);--panel:rgba(10,8,7,.82)}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 var(--fb);overflow:hidden}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{position:fixed;inset:0;background:var(--bg);transition:background .8s}
-#stage{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;color:var(--accent)}
-#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-.mono{font-family:var(--fm)}
-#stage{font-family:var(--fb)}
-.rune{font-family:'Noto Sans Runic',serif}
-.jav{font-family:'Noto Sans Javanese',serif}
-.title{font-family:var(--fh)}
+/* One palette everywhere: night indigo, sogan brown, lamp gold, kelir cream. */
+:root{--night:#0b0916;--plum:#3a2146;--sogan:#7a3b1e;--gold:#e2a03f;--cream:#fff0c8;--fh:'Amarante',serif;--fb:'Cormorant Garamond',serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--night);color:var(--cream);overflow:hidden;font:500 20px/1.35 var(--fb);cursor:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.ui{cursor:default}
+#subs{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);max-width:min(760px,86vw);text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 0 12px var(--night),0 2px 0 var(--night)}
+#subs.on{opacity:1}
+#subs b{display:block;font:400 14px var(--fh);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+#subs em{display:block;font-size:17px;opacity:.75}
+#nudge{position:fixed;left:50%;top:5vh;transform:translateX(-50%);font:400 18px var(--fh);letter-spacing:.06em;color:var(--gold);opacity:0;transition:opacity .8s;pointer-events:none;text-shadow:0 0 10px var(--night),0 0 4px var(--night)}
+#nudge.on{opacity:.95}
+#hint{position:fixed;right:22px;bottom:22px;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:var(--night);color:var(--gold);font:400 20px var(--fh);opacity:.55}
+#hint:hover{opacity:1}
+#card{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,rgba(42,23,48,.55),rgba(11,9,22,.94) 70%);text-align:center;padding:24px;transition:opacity .8s}
+#card.off{opacity:0;pointer-events:none}
+#card h1{font:400 clamp(64px,11vw,132px)/.9 var(--fh);letter-spacing:.08em;margin:0;color:var(--gold);text-shadow:6px 6px 0 var(--sogan)}
+#card .tag{margin:0 0 18px;font-style:italic;opacity:.85}
+#card .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+button{font:400 18px var(--fh);letter-spacing:.05em;color:var(--night);background:var(--gold);border:0;padding:13px 26px;box-shadow:5px 5px 0 var(--sogan);cursor:pointer}
+button:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--sogan)}
+button:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--sogan)}
+button.ghost{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
+.fine{font-size:16px;opacity:.6;margin:14px 0 0;max-width:46ch}
 
-#hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;z-index:6;background:linear-gradient(#000a,#0000);pointer-events:none}
-#hud *{pointer-events:auto}
-#hud-room{font-family:var(--fh);font-size:15px;letter-spacing:.04em;opacity:.8;flex:1}
-#hud-clock{display:flex;flex-direction:column;align-items:center;line-height:1.05}
-#clock-label{font-size:12px;opacity:.7}
-#clock-time{font-family:var(--fm);font-size:34px;color:var(--accent)}
-#hud-clock.low #clock-time{color:#ff5a4a;animation:pulse 1s infinite}
-@keyframes pulse{50%{opacity:.45}}
-#hud-right{flex:1;display:flex;justify-content:flex-end;align-items:center;gap:10px}
-#hud-deaths{font-size:14px;opacity:.8}
-button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer;position:relative;overflow:hidden}
-button:hover,button:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
-button.primary{background:var(--accent);color:#120d08;font-weight:600}
-button::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:calc(var(--p,0) * 100%);background:var(--accent)}
-button.primary::after{background:#120d08}
-#hint-ring{display:none}
-#objective{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;background:var(--panel);padding:6px 16px;border-radius:20px;font-size:15px;color:var(--dim);max-width:90vw;text-align:center}
-#subs{position:absolute;left:50%;bottom:28px;transform:translate(-50%,10px);z-index:7;max-width:min(880px,92vw);text-align:center;background:var(--panel);padding:10px 20px;border-radius:12px;font-size:19px;opacity:0;transition:.35s;pointer-events:none}
-#subs.on{opacity:1;transform:translate(-50%,0)}
-#subs b{display:block;font-size:12px;color:var(--accent);font-family:var(--fh);letter-spacing:.06em}
-#subs em{display:block;font-size:16px;color:var(--dim)}
-#cam{position:absolute;right:14px;bottom:14px;width:168px;height:126px;object-fit:cover;transform:scaleX(-1);border-radius:10px;border:1px solid #fff3;z-index:6;opacity:.75;display:none}
-body.hand #cam{display:block}
-#noHand{position:absolute;right:14px;bottom:150px;z-index:7;background:var(--panel);padding:6px 12px;border-radius:8px;font-size:14px}
-#flash{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;background:#fff}
-#flash.go{animation:flash .9s ease-out}
-@keyframes flash{0%{opacity:.95}100%{opacity:0}}
-#flash.red{background:#5a0000}
-#modal{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:16px;overflow:auto}
-#modal[hidden]{display:none}
-.card{background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:18px;padding:28px;max-width:640px;width:100%;text-align:center;box-shadow:0 30px 80px #000a}
-.card h1{font-family:var(--fh);font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 6px;color:var(--accent)}
-.card h2{font-family:var(--fh);font-size:28px;margin:0 0 8px;color:var(--accent)}
-.card p{color:var(--dim);margin:8px 0}
-.card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-.card .stat{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-family:var(--fm);font-size:20px;margin:12px 0}
-.card .stat b{color:var(--accent)}
-.card canvas{width:100%;border-radius:10px;margin-top:12px}
-.card small{display:block;color:var(--dim);font-size:13px;margin-top:12px}
-.hot{cursor:pointer}
+#card{background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--plum) 55%,transparent),color-mix(in srgb,var(--night) 94%,transparent) 70%)}
+button small{display:block;font:500 13px var(--fb);letter-spacing:.08em;opacity:.7;margin-top:2px}
+#card .row+.row{margin-top:6px}
 
-#route{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;font:13px var(--fh);color:var(--dim);max-width:92vw;pointer-events:none}
-#route span{opacity:.45}#route span.done{opacity:.75}#route span.cur{opacity:1;color:var(--accent)}#route i{opacity:.35;font-style:normal}
-#objective{top:96px}
-#interlude{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.9));opacity:0;transition:opacity .5s;padding:24px}
-#interlude.on{opacity:1}
-#interlude .il{max-width:680px;text-align:center}
-#interlude small{font:13px var(--fh);color:var(--accent);letter-spacing:.06em}
-#interlude h2{font:700 clamp(34px,6vw,58px)/1.05 var(--fh);margin:8px 0 18px;color:var(--ink)}
-#interlude p{font-size:21px;line-height:1.5;color:var(--ink);margin:0 0 14px}
-#interlude p.goal{color:var(--accent);font-size:18px}
-#interlude em{display:block;margin-top:18px;font-size:14px;color:var(--dim)}
+/* one line of purpose, always there; the how-to only appears if you stall or ask */
+#goal{position:fixed;left:50%;top:3.2vh;transform:translateX(-50%);font:400 19px var(--fh);letter-spacing:.05em;color:var(--gold);opacity:0;transition:opacity .8s;pointer-events:none;text-align:center;max-width:90vw;text-shadow:0 0 10px var(--night),0 0 4px var(--night)}
+#goal.on{opacity:.95}
+#nudge{top:calc(3.2vh + 30px);font:500 16px var(--fb);letter-spacing:.02em;color:var(--cream)}
+#nudge.on{opacity:.8}
+#story{position:fixed;left:50%;top:22vh;transform:translateX(-50%);width:min(560px,84vw);text-align:center;font:500 21px/1.4 var(--fb);color:var(--cream);opacity:0;transition:opacity 1.4s;pointer-events:none;text-shadow:0 0 14px var(--night),0 0 6px var(--night),0 2px 0 var(--night)}
+#story.on{opacity:1}
+#story b{display:block;font:400 34px var(--fh);letter-spacing:.08em;color:var(--gold);margin-bottom:8px}
 
-/* per-theme chrome */
-body[data-room=sub] #clock-time{letter-spacing:.04em}
-body[data-room=halcyon] .card,body[data-room=halcyon] #objective,body[data-room=halcyon] #subs{border-radius:4px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:rgba(4,12,20,.82);box-shadow:0 0 24px color-mix(in srgb,var(--accent) 25%,transparent)}
-body[data-room=sub] .card,body[data-room=sub] #objective,body[data-room=sub] #subs{border-radius:3px;background:rgba(14,10,8,.88)}
-body[data-room=seance] .card,body[data-room=seance] #subs{background:rgba(12,6,8,.86);border-color:rgba(255,179,92,.25)}
-body[data-room=dalang] .card{border-radius:24px}
-body[data-room=vault] .card{border-radius:6px;border-width:2px}
-#subs{font-family:var(--fb)}
-#interlude p{font-family:var(--fb)}
+/* rooms whose picture is busy (text mode) put a plate behind the interface text */
+#goal,#subs,#story,#nudge{background:var(--uibg,transparent);padding:4px 14px;border-radius:2px}
 
-/* Halcyon: every cyan/coral line is emitted light */
-body[data-room=halcyon] #stage text[fill="#4ff0ff"],body[data-room=halcyon] #stage text[fill="#ff6b5e"]{filter:drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px rgba(79,240,255,.45));fill-opacity:.95}
-body[data-room=halcyon] #stage [stroke="#4ff0ff"]{filter:drop-shadow(0 0 5px rgba(79,240,255,.8))}
-body[data-room=halcyon] #stage [stroke="#ff6b5e"]{filter:drop-shadow(0 0 5px rgba(255,107,94,.8))}
+/* the shelf, the lesson, and the screens you see when you die */
+.shelf button{min-width:150px}
+.shelf button.done{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),5px 5px 0 var(--sogan)}
+#card h1.small{font-size:clamp(40px,6vw,72px)}
+.tut{text-align:left;font:500 22px/1.2 var(--fb);min-width:min(460px,84vw)}
+.tut p{margin:10px 0;opacity:.35;transition:opacity .4s}
+.tut p.now{opacity:1;color:var(--cream)}
+.tut p.ok{opacity:.8;color:var(--gold)}
+#card.death{background:radial-gradient(ellipse at 50% 45%,rgba(60,6,6,.72),rgba(4,1,2,.97) 68%);animation:deathIn 1.2s ease-out}
+#card.death h1{color:#d0241c;text-shadow:5px 5px 0 #000;animation:deathShake .5s steps(2) 2}
+#card.death .tag{font-style:normal;max-width:36ch}
+@keyframes deathIn{from{opacity:0;filter:brightness(3)}to{opacity:1;filter:none}}
+@keyframes deathShake{0%{transform:translate(-5px,2px)}50%{transform:translate(4px,-3px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#card.death,#card.death h1{animation:none}}
+.lesson{display:flex;flex-direction:column;align-items:center;gap:18px;padding:8vh 8vw;user-select:none}
+.shelf button.locked{background:transparent;color:var(--sogan);box-shadow:inset 0 0 0 2px var(--sogan);cursor:default;opacity:.75}
+.shelf button.sixth{background:var(--cream);animation:sixth 2.4s ease-in-out infinite}
+.shelf button.sixth.done{background:transparent;animation:none}
+@keyframes sixth{50%{transform:translateY(-4px);box-shadow:5px 9px 0 var(--sogan)}}
+#exit{padding:0;box-shadow:none;line-height:36px;text-align:center;position:fixed;left:22px;top:18px;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:var(--night);color:var(--gold);font:400 18px system-ui,sans-serif;opacity:.55;z-index:6;cursor:pointer}
+#exit:hover{opacity:1}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3}
+.wlabel{position:absolute;left:0;top:0;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);background:var(--night);padding:4px 7px;border:1px solid var(--sogan);white-space:nowrap;transition:opacity .4s;opacity:0}
+.wlabel.hot{color:#ff6b5e;border-color:#ff6b5e}
+.wlabel.now{color:var(--cream);border-color:var(--gold)}
+#card.death .tag,#card.death .fine{color:#f3e7dd}
+#card.death button.ghost{color:#f3e7dd;border-color:#f3e7dd;box-shadow:inset 0 0 0 2px #f3e7dd}
+#card.death button:not(.ghost){background:#f3e7dd;color:#160404}
+.shelf.nocam button{opacity:.35;filter:grayscale(1);cursor:not-allowed}
+button.big{font-size:22px;padding:16px 30px}
+button.shake{animation:camShake .45s}
+@keyframes camShake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
