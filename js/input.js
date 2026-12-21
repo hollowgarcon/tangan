@@ -95,6 +95,8 @@ export async function initHands(videoEl, onStatus = () => {}) {
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const BN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+const TPL = [[0, -1], [-0.34, -0.78], [-0.6, -0.52], [-0.78, -0.3], [-0.92, -0.1], [-0.28, 0], [-0.33, 0.4], [-0.35, 0.65], [-0.36, 0.86], [0, 0.04], [0, 0.48], [0, 0.76], [0, 0.98], [0.25, -0.02], [0.29, 0.4], [0.31, 0.64], [0.32, 0.83], [0.47, -0.14], [0.54, 0.16], [0.58, 0.36], [0.6, 0.52]];   // the one hand everybody gets
+const span = {};
 const chir = {};   // which side of each hand is the palm, learned from the way its fingers bend
 // The hand in three dimensions, as you would see your own: your right stays right, up stays up, and whatever points at the camera points into the screen.
 // Points are measured from the middle knuckle, in hand-lengths (wrist to middle knuckle = 1).
@@ -105,13 +107,20 @@ function shapeOf(lm, w, key) {
   const p = src.map(q => [-(q.x - o.x) / L, -(q.y - o.y) / L, (q.z - o.z) / L]);
   // how big the hand is in the picture, whichever way it is turned: picture length over true length, summed over every bone
   let si = 0, sw = 0; for (const [i, j] of BN) { si += Math.hypot((lm[i].x - lm[j].x) * asp, lm[i].y - lm[j].y); sw += Math.hypot(src[i].x - src[j].x, src[i].y - src[j].y); }
-  const rsize = sw > 1e-6 ? si / sw * L : d2(lm[0], lm[9]);
+  const ref = span[key] = Math.max(L, (span[key] || 0) * 0.9995);   // the hand's true length is the longest it has been seen; tipped at the camera it only looks shorter
+  const rsize = sw > 1e-6 && w ? si / sw * ref : sw > 1e-6 ? si / sw * L : d2(lm[0], lm[9]);
   // fingers only bend toward the palm, so the bend says which face is which
   const sub = (i, j) => [p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
   const u = sub(5, 0), v = sub(17, 0), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], nl = Math.hypot(...n) || 1;
   let e = 0; for (let f = 1; f < 5; f++) { const a = sub(4 * f + 2, 4 * f + 1), al = Math.hypot(...a) || 1, bb = sub(4 * f + 4, 4 * f + 2), k = dot(bb, a) / al / al; const pr = [bb[0] - a[0] * k, bb[1] - a[1] * k, bb[2] - a[2] * k]; if (Math.hypot(...pr) > 0.1) e += dot(pr, n) / nl; }   // a nearly straight finger says nothing
   const c = chir[key] = Math.max(-4, Math.min(4, (chir[key] || 0) * 0.985 + e * 0.25 - Math.sign(n[2]) * 0.03));   // until the fingers bend, assume the palm is toward the camera
-  let curl3 = 0; for (const t of [8, 12, 16, 20]) curl3 += Math.hypot(p[t][0] - p[0][0], p[t][1] - p[0][1], p[t][2] - p[0][2]) / 4;
+  // Every bone has a fixed length. The camera only decides which way each one points, so the hand can bend and turn but never stretch or swell.
+  const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const Fd = nrm(sub(9, 0)), a0 = sub(17, 5), ad = dot(a0, Fd), Ad = nrm([a0[0] - Fd[0] * ad, a0[1] - Fd[1] * ad, a0[2] - Fd[2] * ad]);
+  const r = []; for (const i of [0, 1, 5, 9, 13, 17]) { const x = TPL[i][0], y = TPL[i][1] + 1; r[i] = [Ad[0] * x + Fd[0] * y, Ad[1] * x + Fd[1] * y, Ad[2] * x + Fd[2] * y]; }   // the palm is one stiff piece
+  for (let f = 0; f < 5; f++) for (let q = 1; q < 4; q++) { const i = f * 4 + q, j = i + 1, d = nrm(sub(j, i)), l = Math.hypot(TPL[j][0] - TPL[i][0], TPL[j][1] - TPL[i][1]); r[j] = [r[i][0] + d[0] * l, r[i][1] + d[1] * l, r[i][2] + d[2] * l]; }
+  const o9 = r[9].slice(); for (let i = 0; i < 21; i++) { r[i][0] -= o9[0]; r[i][1] -= o9[1]; r[i][2] -= o9[2]; p[i] = r[i]; }
+  let curl3 = 0; for (const t of [8, 12, 16, 20]) curl3 += Math.hypot(p[t][0] - p[0][0], p[t][1] - p[0][1], p[t][2] - p[0][2]) / 4 / 1.04;
   return { p, sigma: c > 0 ? -1 : 1, rsize, curl3, key };
 }
 function analyse(lm, w, key) {
