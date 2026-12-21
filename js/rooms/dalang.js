@@ -1,6 +1,10 @@
 // Room — Omah Dalang. A wayang stage in a box: one lamp, one screen, your hand between them.
 // Look: ordered dither on a lamp-lit batik ramp (after Return of the Obra Dinn's post-process dithering).
 const LINES = {
+  'OD-20': { v: 'semar', text: 'Lakone wis rampung, Le. Nanging sing nonton durung mulih.', sub: 'The story is finished, child. But the audience has not gone home.' },
+  'OD-21': { v: 'semar', text: 'Lungguha karo wong-wong kuwi. Tirua tangane. Aja nganti dheweke weruh kowe.', sub: 'Sit among them. Copy their hands. Do not let him see you.' },
+  'OD-22': { v: 'semar', text: 'Dheweke luwe, Le. Wenehana wewayanganmu.', sub: 'He is hungry, child. Give him your shadow.' },
+  'OD-23': { v: 'semar', text: 'Wis. Mulih, Le. Aja noleh.', sub: 'It is done. Go home, child. Do not look back.' },
   'OD-00': { v: 'semar', text: 'Lakone kudu rampung sadurunge subuh, Le.', sub: 'The story must be finished before dawn, child.' },
   'OD-01': { v: 'semar', text: 'Lha, ana tamu. Mrene, Le, mrene. Lakone durung rampung.', sub: 'Ah, a guest. Come here, child. The story isn\u2019t finished.' },
   'OD-02': { v: 'bagong', text: 'Waduh! Gendhinge ilang! Aku lali nadane!', sub: 'Oh no! The song is gone! I forgot the notes!' },
@@ -26,8 +30,11 @@ const NUDGE = {
   ogre: ['', 'Put your hand\u2019s shadow over the ogre. Pull your hand back toward the lamp to make it bigger.', 'Move over the ogre and press \u2193 until your shadow swallows it.'],
   bird: ['', 'Hold both open hands together, thumbs touching, like a bird. Fly its shadow over each note.', 'Hold B to make the bird, and fly its shadow over each note.'],
   close: ['', 'Carry the kayon back to the centre and let go.'],
+  seats: ['', 'Count the fingers the people beside you are holding up, and hold up the same. Keep them up while he is looking.', 'Count their fingers and press that number key while he looks.'],
+  feed: ['', 'Reach your open hand toward the cloth until its shadow falls there, and hold it. When he comes for it, close your hand and pull it back.', 'Hold the up arrow to reach in. Then press to pull away.'],
 };
 const GOAL = {
+  seats: 'Sit with them. Do as they do. Do not be seen.', feed: 'Give him your shadow.',
   lamp: 'The lamp is dying. A flame likes to be held in two hands.', open: 'Open the play: move the kayon aside.', match: 'Four clowns have lost their shadows. A shadow grows as it nears the lamp.',
   ogre: 'The ogre fears only a shadow bigger than his own.', bird: 'The notes have flown. Only a bird can catch them.', close: 'End the story: plant the kayon.',
 };
@@ -35,18 +42,19 @@ const GOAL = {
 
 export default {
   grab: 'grab_dalang',
-  constHand: true, id: 'dalang', title: 'Omah Dalang', tag: 'shadow play', lang: 'id-ID', first: 'lamp', total: 600, look: 0, px: 2,
+  constHand: true, id: 'dalang', title: 'Omah Dalang', tag: 'shadow play', lang: 'id-ID', first: 'lamp', total: 1000, look: 0, px: 2,
   pal: ['#0b0916', '#3a2146', '#7a3b1e', '#e2a03f', '#fff0c8'],
   css: { night: '#0b0916', plum: '#3a2146', sogan: '#7a3b1e', gold: '#e2a03f', cream: '#fff0c8' },
   fonts: ["'Amarante',serif", "'Cormorant Garamond',serif"],
   voices: { semar: 'Semar', bagong: 'Bagong', petruk: 'Petruk', gareng: 'Gareng', sastro: 'Ki Sastro' }, lines: LINES, nudge: NUDGE, goal: GOAL,
   story: 'Surakarta. The dalang Ki Sastro vanished halfway through an all-night shadow play. His four clown puppets say the story must be finished before dawn, or he stays gone.',
   cam: { pos: [2.3, 2.9, 6.9], look: [0.1, 1.72, 0.5], par: 0.3, zoom: 1.1 },
-  win: { title: 'Tancep kayon', tag: 'The story is told.', line: 'OD-06', lineDelay: 2200, delay: 6.5 },
+  deaths: { noticed: { title: 'The seats', tag: 'They were never watching the play. They were waiting to see who would move.', quiet: true, delay: 5 } },
+  win: { title: 'Subuh', tag: 'You went home at first light. Nothing walked beside you.', line: 'OD-06', lineDelay: 2200, delay: 6.5 },
   lose: { title: 'Subuh', tag: 'Dawn came first. The puppets are only leather again, and Ki Sastro is still gone.', line: 'OD-07', quiet: true, delay: 5 },
   build(E) {
     E.sigil(0.24, -2.4, 0.95, 0.03, '#2a0f08');              // inked into the corner of the screen
-const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, tmp = V3(), GOLD = new THREE.Color(0xe2a03f);
+const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, tmp = V3(), GOLD = new THREE.Color(0xe2a03f), PRE = new Set(scene.children);
 /* ---------- the stage ---------- */
 const L = V3(0, 2.0, 2.1);                    // the flame. Screen is the plane z = 0.
 // the set carries its own faint warmth (emissive) so no fill light ever washes out the shadows on the screen
@@ -155,7 +163,7 @@ const ringGong = () => { A.sample('gong', A.sfx.gong); gong.userData.swing = 1; 
 const grabbable = () => E.stage === 'open' || E.stage === 'close' ? [kayon] : E.stage === 'match' ? PUPS.filter(p => !p.userData.locked) : [];
 
 function play(dt) {
-  const stage = E.stage, clock = E.clock; wrongCD -= dt;
+  const stage = E.stage, clock = E.clock; wrongCD -= dt; if (SE.on) return seatsPlay(dt, stage);
 
   const hot = E.carry(grabbable(), dt, { minY: 0.66 }), held = E.held;
   for (const p of [kayon, ...PUPS]) {
@@ -223,7 +231,7 @@ function lock(p, T) {
 function release(p) {
   const u = p.userData, stage = E.stage;
   if (stage === 'open' && p.position.x > 1.4) { u.rest.copy(PARK); A.sample('plant', A.sfx.thud); ringGong(); E.setStage('match'); PUPS.forEach(q => q.visible = true); for (const k in stains) stains[k].material.opacity = 0.45; E.after(1.4, () => E.say('OD-12')); }
-  else if (stage === 'close' && Math.abs(p.position.x) < 0.6) { u.rest.copy(REST.kayon); A.sample('plant', A.sfx.thud); E.end(true); }
+  else if (stage === 'close' && Math.abs(p.position.x) < 0.6) { u.rest.copy(REST.kayon); A.sample('plant', A.sfx.thud); E.setStage('pause'); E.say('OD-20'); E.after(6.5, goSeats); }
 }
 
 
@@ -231,9 +239,46 @@ kayon.userData.drop = release;
 ['saron', 'gong', 'plant', 'flame', 'grab_dalang'].forEach(n => A.sample(n, null, 0));
 E.after(0.9, () => E.say('OD-10')); E.after(8.5, () => E.stage === 'lamp' && E.say('OD-11')); ['ogre', 'ogre_hit', 'wings'].forEach(n => A.sample(n, null, 0));
 const night = new THREE.Color(0x04030a), rose = new THREE.Color(0xa86a5a);
+// ───────────────────────── THE SEATS ─────────────────────────
+// The other side of the cloth, where the guests sit. The play is over and nobody has left. The ogre's shadow is still on the cloth, and it has stopped facing the story.
+// Nothing here jumps at you. You sit among them, you do what they do, and you try not to be the one thing in the room that moves wrong.
+const SE = { on: false, g: new THREE.Group(), round: 0, phase: 0, t: 3, n: 0, ok: 0, strikes: 0, ox: -2.2, look: 0, given: 0, left: false, eaten: 0, sx: 0, sy: 2 };
+SE.g.visible = false; scene.add(SE.g);
+const sPut = (m, x, y, z, par = SE.g) => { m.position.set(x, y, z); par.add(m); return m; }, INKM = new THREE.MeshBasicMaterial({ color: 0x0b0916 }), PALE = new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), SIT = new THREE.MeshLambertMaterial({ color: 0x3a2146 });
+SE.cloth = sPut(new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })), 0.1, 2.3, -1.6); sPut(new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.2, 0.2), SIT), 0.1, 4.1, -1.6); sPut(new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.4, 0.3), SIT), 0.1, 0.45, -1.55);
+SE.lamp = new THREE.PointLight(0xffb060, 9, 12, 1.4); SE.lamp.position.set(0.1, 2.4, 0.4); SE.g.add(SE.lamp, new THREE.HemisphereLight(0x3a2146, 0x000000, 0.25));
+// his shadow on the cloth: long, thin, the jaw too low. All black; one pale point where an eye would be.
+SE.og = E.creature({ blood: null, hair: false }); SE.og.g.traverse(o => { if (o.isMesh) o.material = INKM; if (o.isLight) o.intensity = 0; }); SE.og.g.scale.set(1.7, 1.3, 0.02); sPut(SE.og.g, -2.2, 2.75, -1.55); SE.eye = sPut(new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), PALE), 0, 0.14, 0.02 * 50, SE.og.head); SE.eye.position.set(0.17, 0.12, 30);
+// the guests. You see the backs of their heads, until one of them turns round.
+SE.folk = [-3.3, -2.2, -1.1, 1.2, 2.3, 3.4].map((x, i) => { const g = sPut(new THREE.Group(), x + 0.1, 0, 2.2 + (i % 2) * 0.35); const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.3, 0.5), SIT); body.position.y = 0.65; const head = new THREE.Group(); head.position.y = 1.62; const sk = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), SIT); head.add(sk);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.045, 8), PALE); e.position.set(sx * 0.11, 0.03, -0.3); e.rotation.y = Math.PI; head.add(e); }   // eyes on the side that faces the cloth: you only see them if the head comes round
+  const arm = new THREE.Group(); arm.position.set(0.42, 1.15, 0); const fore = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.75, 0.13), SIT); fore.position.y = 0.37; const palm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), SIT); palm.position.y = 0.85; const fing = [0, 1, 2, 3, 4].map(k => { const f = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.06), SIT); f.position.set(-0.1 + k * 0.05, 1.08, 0); arm.add(f); return f; }); arm.add(fore, palm); g.add(body, head, arm); return { g, head, arm, fing, turn: 0, want: 0 }; });
+SE.mine = sPut(new THREE.Group(), 0, 0, -1.5); { const p = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), INKM); p.scale.set(1, 1.15, 1); SE.mine.add(p); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.5), INKM); f.position.set(-0.24 + k * 0.12, 0.5 - Math.abs(k - 2) * 0.06, 0); f.rotation.z = -(k - 2) * 0.14; SE.mine.add(f); } SE.mine.visible = false; }
+const setHands = n => { SE.n = n; SE.folk.forEach(f => f.fing.forEach((b, k) => b.visible = k < n)); A.sample('grab_dalang', null, 0.4); };
+function goSeats() { if (SE.on) return; SE.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== SE.g) c.visible = false; }); SE.g.visible = true; E.setStage('seats'); E.say('OD-21'); SE.t = 6; SE.phase = 0; setHands(0); }
+function seatsPlay(dt, stage) {
+  if (stage === 'seats') { SE.t -= dt;
+    if (SE.phase === 0 && SE.t < 0) { if (SE.round >= 4) { E.setStage('feed'); E.say('OD-22'); setHands(0); return; } let n; do { n = 1 + Math.floor(Math.random() * 5); } while (n === SE.n); setHands(n); SE.phase = 1; SE.t = 3.4; }   // they change their hands; you have a few breaths to change yours
+    else if (SE.phase === 1 && SE.t < 0) { SE.phase = 2; SE.t = 3.0; SE.ok = 0; A.sample('ogre', null, 0.5); }                                                                                              // he turns
+    else if (SE.phase === 2) { const good = input.present && !input.grasp && input.fingers === SE.n; if (good) { SE.ok += dt; E.progress(); }
+      if (SE.t < 0) { SE.phase = 0; SE.t = 2.2; if (SE.ok > 1.1) { SE.round++; A.sample('saron', null, 0.6); } else { const f = SE.folk[[2, 3, 1, 4, 0, 5][SE.strikes]]; f.want = 1; SE.strikes++; A.sample('gong', null, 0.5); E.shake(0.15); if (SE.strikes >= 3) { SE.folk.forEach(q => q.want = 1); E.after(2.6, () => E.die('noticed')); SE.phase = 9; } } } }
+    return; }
+  if (stage === 'feed') { const reach = input.present && !input.grasp && HP.z < 0.75;
+    if (!SE.left) { if (reach) { SE.sx = HP.x * 0.95; SE.sy = clamp(HP.y, 1.2, 3.4); SE.given += dt; E.progress(); if (SE.given > 3 && !SE.told) { SE.told = true; E.goal('He has seen it. Close your hand and take it away. Leave the shadow.'); A.sample('ogre', null, 0.8); } } else if (SE.given > 3 && input.present && (input.grasp || HP.z > 1.0)) { SE.left = true; A.sample('wings', null, 0.6); } else if (SE.given < 3) SE.given = Math.max(0, SE.given - dt); }
+    else { SE.eaten += dt; if (SE.eaten > 2.2 && !SE.said) { SE.said = true; A.sample('gong', A.sfx.thud, 0.9); E.say('OD-23'); } if (SE.eaten > 6) E.end(true); } }
+}
+function seatsDraw(dt, tt) {
+  const st = E.stage, looking = SE.phase === 2 || st === 'feed';
+  SE.lamp.intensity = 9 * (0.88 + 0.08 * Math.sin(tt * 11.3) + 0.05 * Math.sin(tt * 23.7)); SE.cloth.material.color.setRGB(1, 0.88 + 0.03 * Math.sin(tt * 11.3), 0.64);
+  const tx = st === 'feed' ? (SE.given > 0.4 || SE.left ? SE.sx - 0.75 : SE.ox) : Math.sin(tt * 0.23) * 2.4; SE.ox += (tx - SE.ox) * Math.min(1, dt * (looking ? 1.2 : 0.5)); SE.og.g.position.x = SE.ox; SE.og.g.position.y = 2.75 + Math.sin(tt * 1.1) * 0.04;
+  SE.look += ((looking ? 1 : 0) - SE.look) * Math.min(1, dt * 2.5); SE.eye.visible = SE.look > 0.5; SE.og.pose(st === 'feed' && SE.left ? Math.min(1, SE.eaten * 2) : SE.look * 0.25, st === 'feed' ? Math.min(1, SE.given / 3) : 0, dt, tt); SE.og.head.rotation.y = 0;
+  SE.folk.forEach((f, i) => { f.turn += (f.want - f.turn) * Math.min(1, dt * 0.9); f.head.rotation.y = f.turn * Math.PI * (i < 3 ? 1 : -1); f.arm.rotation.z = Math.sin(tt * 0.7 + i) * 0.02; f.arm.visible = st === 'seats' && SE.n > 0; f.g.position.y = Math.sin(tt * 0.5 + i * 1.3) * 0.01; });
+  SE.mine.visible = st === 'feed' && (SE.given > 0.2 || SE.left) && SE.eaten < 1.6; if (SE.mine.visible) { if (SE.left) { SE.mine.position.x += (SE.ox + 0.2 - SE.mine.position.x) * Math.min(1, dt * 1.6); SE.mine.scale.setScalar(Math.max(0.001, 1 - SE.eaten / 1.6)); } else { SE.mine.position.set(SE.sx, SE.sy, -1.5); SE.mine.scale.setScalar(1); } }
+}
 return {
   update(dt, tt, live) {
     if (live) play(dt);
+    if (SE.on) seatsDraw(dt, tt);
     // the flame breathes, and because it moves, every shadow on the screen is alive
     const fl = 0.86 + 0.09 * Math.sin(tt * 11.3) + 0.06 * Math.sin(tt * 23.7 + 1.3), gut = flameLvl < 0.5 ? 0.5 + 0.5 * Math.sin(tt * 31) * Math.sin(tt * 7.1) : 1, lvl = flameLvl * fl * gut;
     spot.intensity = 21 * lvl; glow.intensity = 5 * lvl;
@@ -242,15 +287,17 @@ return {
     bars.forEach(b => b.position.y += (0.62 - b.position.y) * Math.min(1, dt * 10));
     if (gong.userData.swing > 0.01) { gong.userData.swing *= Math.pow(0.35, dt); gong.rotation.z = Math.sin(tt * 7) * 0.12 * gong.userData.swing; }
     // dawn is the only clock: the sky behind the box slowly pales
-    const dawn = Math.pow(clamp(E.clock / 600, 0, 1), 2.2) + (E.stage === 'won' ? clamp((performance.now() - E.endT) / 6000, 0, 1) * 0.6 : 0);
+    const dawn = Math.pow(clamp(E.clock / 1000, 0, 1), 2.2) + (E.stage === 'won' ? clamp((performance.now() - E.endT) / 6000, 0, 1) * 0.6 : 0);
     scene.background.copy(night).lerp(rose, clamp(dawn, 0, 1)); sky.intensity = 0.35 + dawn * 1.6;
     if (E.stage !== 'won' && E.stage !== 'lost') E.lift = clamp(dawn, 0, 1) * 0.2;   // dawn is in the picture itself: the night thins out of it
     E.lift = E.stage === 'lost' ? 0.5 : 0;
     if (E.stage === 'won' && !this.rung) { this.rung = true; ringGong(); }
   },
     get og() { return { ...og, vis: ogre.visible }; }, get notes() { return notes.map(n => [n.g.position.x, n.g.position.y, n.got]); }, get flame() { return shelter; },
+  canJump: t => ['seats', 'feed'].includes(t), jump() { goSeats(); }, get seats() { return SE; },
   skip() {
     const stage = E.stage;
+    if (stage === 'pause' && !SE.on) return goSeats(); if (stage === 'seats') { SE.round = 4; SE.phase = 0; SE.t = 0; return; } if (stage === 'feed') { SE.given = 3.1; SE.left = true; return; }
     if (stage === 'lamp') shelter = 2;
     else if (stage === 'open') { kayon.position.x = 2; release(kayon); }
     else if (stage === 'match') PUPS.filter(p => !p.userData.locked).forEach(p => lock(p, TARGETS[p.userData.id]));

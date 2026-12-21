@@ -264,6 +264,29 @@ export const E = {
         hair.forEach(h => { h.position.x = h.userData.x + Math.sin(tt * 1.7 + h.userData.ph) * 0.012; h.rotation.z = Math.sin(tt * 1.3 + h.userData.ph) * 0.05; });
         arms.forEach(({ a, fore, sx }) => { a.rotation.x = -reach * 1.75; a.rotation.z = sx * (0.12 + reach * 0.25); fore.rotation.x = -reach * 0.5 + Math.sin(tt * 9 + sx) * 0.04 * reach; }); } };
   },
+  // What lives at three hundred metres. Nothing about it is a person: a long blind head that is mostly mouth, needle teeth that do not fit inside it, clusters of dead white eyes,
+  // a lure on a stalk that is the only light it gives off, and arms that are not arms. Same handles as creature(): pose(open, reach, dt, tt).
+  seaThing(o = {}) {
+    const g = new THREE.Group(), SK = new THREE.MeshLambertMaterial({ color: o.skin ?? 0x6a9a88 }), BK = new THREE.MeshBasicMaterial({ color: 0x000000 }), TH = new THREE.MeshLambertMaterial({ color: 0xe8fff0 }), EY = new THREE.MeshBasicMaterial({ color: 0xd6ffe6 }), LU = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const head = new THREE.Group(); g.add(head);
+    const shape = (geo, top) => { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const f = Math.max(0, z); x *= 1 + f * 0.9; z *= 1.9; y *= top ? 0.55 + f * 0.5 : 0.4 + f * 0.7; y += Math.sin(z * 9 + x * 5) * 0.018 + Math.sin(x * 17) * 0.012; P.setXYZ(i, x, y, z); } geo.computeVertexNormals(); return geo; };   // a wedge that widens toward the mouth, ridged like something grown, not built
+    const upper = new THREE.Mesh(shape(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2), true), SK); head.add(upper);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.02, -0.55); head.add(jaw); const lower = new THREE.Mesh(shape(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), false), SK); lower.position.z = 0.55; jaw.add(lower);
+    const gullet = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), BK); gullet.scale.set(1.5, 0.5, 1.6); gullet.position.set(0, -0.02, 0.2); head.add(gullet);
+    const fang = (par, an, up, k) => { const r = 0.74, t = new THREE.Mesh(new THREE.ConeGeometry(0.016 + k * 0.006, 0.2 + k * 0.22, 5), TH); t.position.set(Math.sin(an) * r, up ? -0.02 : 0.02, Math.cos(an) * r * 1.05 - (par === jaw ? -0.55 : 0)); t.rotation.x = up ? Math.PI : 0; t.rotation.z = Math.sin(an * 7) * 0.25; t.position.y += (up ? -1 : 1) * (0.1 + k * 0.11); par.add(t); };
+    for (let i = 0; i < 19; i++) { const an = -1.15 + i / 18 * 2.3; fang(head, an, true, (i * 7 % 5) / 4); fang(jaw, an + 0.06, false, (i * 5 % 4) / 3); }
+    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.02 + (k % 3) * 0.012, 6, 5), EY); e.position.set(sx * (0.3 + k * 0.06), 0.2 - k * 0.012 + (k % 2) * 0.05, 0.2 - k * 0.14); head.add(e); }   // too many eyes, and none of them looking
+    const stalk = []; let par = head, prev = null; for (let k = 0; k < 6; k++) { const sgm = new THREE.Group(); sgm.position.set(0, k ? 0.22 : 0.24, k ? 0 : 0.1); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.22, 4), SK); c.position.y = 0.11; sgm.add(c); par.add(sgm); par = sgm; stalk.push(sgm); }
+    const lure = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), LU); lure.position.y = 0.25; par.add(lure); const lureL = new THREE.PointLight(o.light ?? 0x9affd0, 0, 5, 1.5); lure.add(lureL);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.62, 3.2, 12), SK); body.rotation.x = -Math.PI / 2; body.position.set(0, -0.05, -2.2); body.scale.set(1.2, 1, 0.8); g.add(body);
+    const tent = []; for (let i = 0; i < 6; i++) { const root = new THREE.Group(), sx = i < 3 ? -1 : 1, row = i % 3; root.position.set(sx * (0.5 + row * 0.08), -0.25 - row * 0.1, -0.6 - row * 0.35); g.add(root); let p2 = root; const segs = []; for (let k = 0; k < 7; k++) { const sgm = new THREE.Group(); sgm.position.z = k ? 0.32 : 0; const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03 - k * 0.0035, 0.036 - k * 0.0035, 0.32, 5), SK); c.rotation.x = Math.PI / 2; c.position.z = 0.16; sgm.add(c); p2.add(sgm); p2 = sgm; segs.push(sgm); } tent.push({ root, segs, sx, row, ph: i * 1.9 }); }
+    let open = 0, reach = 0;
+    return { g, head, jaw, glow: lureL, lure,
+      pose(wantOpen, wantReach, dt, tt) { open += (wantOpen - open) * Math.min(1, dt * 12); reach += (wantReach - reach) * Math.min(1, dt * 5);
+        jaw.rotation.x = 0.12 + open * 1.0; upper.rotation.x = -open * 0.35; head.rotation.z = Math.sin(tt * 0.9) * 0.08 + open * 0.1 * Math.sin(tt * 37); head.rotation.y = Math.sin(tt * 0.6) * 0.12 * (1 - open);
+        stalk.forEach((sgm, k) => { sgm.rotation.x = 0.42 + Math.sin(tt * 1.4 + k * 0.7) * 0.1; sgm.rotation.z = Math.sin(tt * 1.1 + k) * 0.08; }); lure.scale.setScalar(1 + 0.25 * Math.sin(tt * 5.3));
+        tent.forEach(t => { t.root.rotation.y = t.sx * (0.9 - reach * 0.75); t.root.rotation.x = -0.1 - t.row * 0.12 + reach * 0.2; t.segs.forEach((sgm, k) => { sgm.rotation.y = Math.sin(tt * 1.7 + t.ph + k * 0.8) * (0.22 - reach * 0.1) - t.sx * reach * 0.1; sgm.rotation.x = Math.cos(tt * 1.3 + t.ph + k * 0.6) * 0.16; }); }); } };
+  },
   goal(text) { $('goal').textContent = text; $('goal').classList.add('on'); },
   tell(tier = 1) { hintTier = tier; nudge(tier); idle = 0; },
   after(sec, fn) { const r = room; timers.push(setTimeout(() => { if (room === r && R) fn(); }, sec * 1000)); },
