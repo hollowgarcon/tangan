@@ -5,7 +5,7 @@ import { shroudOf } from './dalang.js';
 import { initPerson, person } from '../face.js';
 const LINES = {
   'HM-01': { v: 'keeper', text: 'Ah. No, this one has no puppets in it. Look closer. That is your room.' },
-  'HM-02': { v: 'keeper', text: 'I did not tell you what the boxes were for. They were not keeping you out. Three of them are in there with you now.' },
+  'HM-02': { v: 'keeper', text: 'I did not tell you what was in the boxes. It has been walking about since you opened them. Three of them are in there with you now.' },
   'HM-03': { v: 'keeper', text: 'Your hands. Make a box of them, and close it round each one.' },
   'HM-04': { v: 'keeper', text: 'That is three. So who is that laughing?' },
   'HM-05': { v: 'keeper', text: 'My grandmother knew her. When she laughs loudly, she is far away. When you can hardly hear her, she is behind you.' },

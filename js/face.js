@@ -19,6 +19,7 @@ export const face = {
   yaw: 0,                // turned to your right (+) or left (-)
   away: false,           // looking over your shoulder, or out of the picture
   over: false,           // a hand laid over your own eyes
+  blocked: false,        // a hand held up between your face and the camera: your eyes cannot be read, so nothing is concluded from them
   box: null,             // {x, y, d}: point between your eyes and the distance between their outer corners, in the mirrored picture (0..1)
   fright: 0,             // open mouth, raised brows, wide eyes
   ms: 0,                 // how long one reading takes
@@ -52,26 +53,26 @@ export function faceFrame(video, now, hands) {
   const t0 = performance.now(); let res; try { res = lm.detectForVideo(video, now); } catch { return; }
   face.ms += ((performance.now() - t0) - face.ms) * 0.1; face.every = face.ms > 45 ? 6 : face.ms > 24 ? 4 : face.ms > 13 ? 3 : 2;
   const L = res.faceLandmarks?.[0], asp = (video.videoWidth || 4) / (video.videoHeight || 3);
+  { const bx = L ? { x: 1 - (L[33].x + L[263].x) / 2, y: (L[33].y + L[263].y) / 2, d: Math.hypot((L[33].x - L[263].x) * asp, L[33].y - L[263].y) || 0.1 } : face.box; face.over = !!bx && !!hands && hands.some(h => near(h.lm, bx, asp)); face.blocked = !face.over && !!bx && !!hands && hands.some(h => h.lm.some(q => Math.abs(1 - q.x - bx.x) * asp < bx.d * 0.8 && Math.abs(q.y - bx.y) < bx.d * 0.45)); }
+  if (face.blocked) { face.away = false; face.shut = false; face.shutT = 0; if (!L) return; }
   face.present = !!L; face.seen += ((L ? 1 : 0) - face.seen) * Math.min(1, dt / 3);
-  if (!L) { lostT += dt; face.away = lostT > 0.25 && face.seen > 0.3; if (lostT > 0.8) { face.shut = false; face.shutT = 0; } face.over = false;
-    if (face.box && hands) face.over = hands.some(h => near(h.lm, face.box, asp)); return; }
+  if (!L) { lostT += dt; face.away = lostT > 0.25 && face.seen > 0.3; if (lostT > 0.8) { face.shut = false; face.shutT = 0; } return; }
   lostT = 0;
   const p = i => [1 - L[i].x, L[i].y], a = p(33), b = p(263), nose = p(1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot((a[0] - b[0]) * asp, a[1] - b[1]) || 0.1;
   face.box = { x: mx, y: my, d };
   // turned: the nose slides away from the middle of the eyes. Held for a moment, so that a glance is not a turn
-  const yaw = (nose[0] - mx) * asp / d; face.yaw += (yaw - face.yaw) * 0.5; yawHold = Math.abs(face.yaw) > 0.42 ? yawHold + dt : 0; face.away = yawHold > 0.15;
+  const yaw = (nose[0] - mx) * asp / d; face.yaw += (yaw - face.yaw) * 0.5; yawHold = Math.abs(face.yaw) > 0.42 ? yawHold + dt : 0; face.away = !face.blocked && yawHold > 0.15;
   // eyes
   const B = {}; for (const c of res.faceBlendshapes?.[0]?.categories || []) B[c.categoryName] = c.score;
   const s = ((B.eyeBlinkLeft || 0) + (B.eyeBlinkRight || 0)) / 2; face.score = s;
-  if (!face.away) { base += (s - base) * (s < base ? 0.12 : s < base + 0.12 ? 0.015 : 0); base = Math.min(0.4, base);
+  if (!face.away && !face.blocked) { base += (s - base) * (s < base ? 0.12 : s < base + 0.12 ? 0.015 : 0); base = Math.min(0.4, base);
     const was = face.shut; face.shut = was ? s > cut() * 0.78 : s > cut(); if (face.shut) face.shutT = was ? face.shutT + dt : dt / 2; else { if (was) face.blinks++; face.shutT = 0; } }
   face.fright = (B.jawOpen || 0) + ((B.eyeWideLeft || 0) + (B.eyeWideRight || 0)) * 0.8 + (B.browInnerUp || 0) * 0.6 + (B.mouthStretchLeft || 0) * 0.5;
-  face.over = !!hands && hands.some(h => near(h.lm, face.box, asp));
   // lean: measured against where you usually sit, which drifts slowly with you
   const q = { x: mx * asp, y: my, d }; c0 ??= { ...q }; for (const k in c0) c0[k] += (q[k] - c0[k]) * Math.min(1, dt / 22);
   const c = v => Math.max(-1, Math.min(1, v)), w = { x: c((q.x - c0.x) / d / 1.5), y: c(-(q.y - c0.y) / d / 1.2), z: c((q.d / c0.d - 1) * 3) };
   smooth ??= { ...w }; for (const k in w) { const e = w[k] - smooth[k]; smooth[k] += e * Math.min(1, 0.18 + Math.abs(e) * 1.4); } Object.assign(face.lean, smooth);
 }
 // a hand over your own eyes: at your face's distance (so no bigger than a hand beside a face is) and lying across the eye line
-function near(P, F, asp) { const size = Math.hypot((P[0].x - P[9].x) * asp, P[0].y - P[9].y); if (size > F.d * 1.7) return false; let k = 0; for (const i of [5, 6, 7, 9, 10, 11, 13, 14, 17, 18]) if (Math.abs(1 - P[i].x - F.x) * asp < F.d * 1.1 && Math.abs(P[i].y - F.y) < F.d * 0.6) k++; return k >= 3; }
+function near(P, F, asp) { const size = Math.hypot((P[0].x - P[9].x) * asp, P[0].y - P[9].y); if (size > F.d * 1.3) return false; let k = 0; for (const i of [5, 6, 7, 9, 10, 11, 13, 14, 17, 18]) if (Math.abs(1 - P[i].x - F.x) * asp < F.d * 1.1 && Math.abs(P[i].y - F.y) < F.d * 0.6) k++; return k >= 3; }
 export function recentre() { c0 = null; smooth = null; }

@@ -99,7 +99,7 @@ export async function initHands(videoEl, onStatus = () => {}) {
   const vision = await import(`${MP}/vision_bundle.mjs`);
   const files = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
   const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: /[?&]cpu/.test(location.search) ? 'CPU' : d }, runningMode: 'VIDEO', numHands: 2,
-    minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
+    minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
   try { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
   catch { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
   input.mode = 'hand';

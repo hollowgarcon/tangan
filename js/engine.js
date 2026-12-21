@@ -230,7 +230,7 @@ const EYES = document.createElement('div'); EYES.id = 'eyes'; EYES.innerHTML = [
 function drawEyes(open, a) { EYES.style.opacity = a; if (a < 0.01) return; const h = 30 * open, lid = `M4 38 Q60 ${38 - h * 1.5} 116 38 Q60 ${38 + h * 1.1} 4 38Z`; EYES.querySelectorAll('.lid').forEach(e => e.setAttribute('d', lid)); EYES.querySelectorAll('.iris').forEach(e => { e.setAttribute('r', 13 * Math.min(1, open * 1.3)); e.setAttribute('cy', 36); });
   EYES.querySelectorAll('.lash').forEach(e => e.setAttribute('d', open < 0.35 ? [22, 41, 60, 79, 98].map(x => `M${x} ${44 + 4 * Math.sin((x - 4) / 112 * Math.PI)} l${(x - 60) * 0.12} 11`).join('') : '')); }
 function demo(dt) {
-  const f = !paused && R && !trav && (R.demo?.[E.stage] || room.demo?.[E.stage]), on = f && !dem.done && dem.wait <= 0; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
+  const f = !paused && R && !trav && (R.demo?.[E.stage] || room.demo?.[E.stage]), on = f && !dem.done && dem.wait <= 0 && !E.eyes.hidden; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
   dem.a += ((on ? 1 : 0) - dem.a) * Math.min(1, dt * (on ? 3 : 7)); if (dem.a < 0.02 || !f) { G1.g.removeFromParent(); G2.g.removeFromParent(); drawEyes(1, 0); if (!f) dem.a = 0; return; }
   dem.t += dt; const per = f.dur || 3.4, t = (dem.t % per) / per, d = f(t, E) || {}, end = Math.min(1, Math.min(t, 1 - t) * 8);   // each showing fades in and out by itself
   GM.emissive.set(d.c || room.ghost || room.css?.cream || '#ffffff'); GM.opacity = (d.o ?? 0.62) * dem.a * end;
@@ -243,7 +243,7 @@ function demo(dt) {
 let blinksSeen = 0, flickT = 5, flickOn = 0;
 function eyes(dt) {
   const Y = E.eyes; Y.ok = face.state === 'ready' && face.seen > 0.45; Y.shut = face.shut; Y.hidden = input.covered || face.shut || face.over || (Y.ok ? face.away : !input.present); Y.t = Y.hidden ? Y.t + dt : 0; Y.open = Y.hidden ? 0 : Y.open + dt;
-  Y.blink = face.blinks !== blinksSeen; blinksSeen = face.blinks;
+  Y.blink = face.blinks !== blinksSeen && !face.blocked; blinksSeen = face.blinks;
   // some things move only while you blink. If your blinks cannot be seen, the light in the room does the blinking instead
   if (E.blinky && !Y.ok && input.mode === 'hand' || E.blinky && input.mode !== 'hand' && !QS.has('noflick')) { flickT -= dt; if (flickT < 0) { flickT = 3.2 + Math.random() * 2.6; flickOn = 0.13; Y.blink = true; } } flickOn = Math.max(0, flickOn - dt);
 }
@@ -433,7 +433,7 @@ function resultCard() {
   list.forEach((r, i) => { const y = 288 + i * 40, st = sv.stats?.[r.id], t = sv.solved[r.id], hid = r.secret && !t; x.fillStyle = t ? '#f4ead0' : '#5a4a36'; x.font = '30px Georgia, serif'; x.fillText(hid ? '?  ?  ?' : r.title, 88, y);
     x.textAlign = 'right'; x.font = '30px Georgia, serif'; const cols = t ? [`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, st ? String(st.deaths) : '\u2013', st ? String(st.hints) : '\u2013'] : ['\u2013', '\u2013', '\u2013']; cols.forEach((v, k) => x.fillText(v, 700 + k * 190, y)); x.textAlign = 'left';
     x.fillStyle = 'rgba(226,160,63,0.18)'; x.fillRect(88, y + 14, W - 176, 1); });
-  { const b = bestShot(); if (b) { x.save(); x.translate(985, 508); x.rotate(0.07); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-74, -88, 158, 196); x.fillStyle = '#f3e7dd'; x.fillRect(-80, -94, 160, 196); x.drawImage(b.c, -70, -84, 140, 160); x.fillStyle = '#2a1410'; x.font = 'italic 15px Georgia, serif'; x.textAlign = 'center'; x.fillText('the worst moment', 0, 95); x.restore(); x.textAlign = 'left'; } }
+  { const b = bestShot(); if (b) { x.save(); x.translate(985, 498); x.rotate(0.07); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-74, -88, 158, 196); x.fillStyle = '#f3e7dd'; x.fillRect(-80, -94, 160, 196); x.drawImage(b.c, -70, -84, 140, 160); x.fillStyle = '#2a1410'; x.font = 'italic 15px Georgia, serif'; x.textAlign = 'center'; x.fillText('the worst moment', 0, 95); x.restore(); x.textAlign = 'left'; } }
   x.fillStyle = '#8a7652'; x.font = 'italic 20px Georgia, serif'; x.fillText('Played with a webcam and two hands. No controller.', 88, H - 64);
   return c.toDataURL('image/png');
 }
