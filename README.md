@@ -38,7 +38,7 @@ then open http://localhost:8000. The camera only works over HTTPS or on localhos
 - Each room is one file in `js/rooms/`.
 - Voices, music and sound effects were generated with ElevenLabs.
 
-Made by Dimas Aryo, built with Claude.
+Made by Dimas Aryo.
 
 The rest of this file is design and development notes.
 
