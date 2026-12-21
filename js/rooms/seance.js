@@ -27,7 +27,7 @@ const GOAL = {
 };
 const NAME = 'MARGARET', FIRST = 'BELL';
 export default {
-  handStyle: { th: 0.55, back: false, op: 0.8 }, id: 'seance', title: 'The Ashgrove S\u00e9ance', tag: 'Victorian horror', first: 'plan', total: 9999, look: 2, px: 2, flatHand: true,
+  handStyle: { th: 0.8, back: true, op: 0.86, col: 0x0c0a08, em: 0x000000 }, handK: 1.5, id: 'seance', title: 'The Ashgrove S\u00e9ance', tag: 'Victorian horror', first: 'plan', total: 9999, look: 2, px: 2, flatHand: true,
   pal: ['#0a0708', '#0a0708', '#0a0708', '#e8dcc0', '#e8dcc0'], acc: '#d0241c', hand: [0xfff4e0, 0x8a8478],
   css: { night: '#0a0708', plum: '#1c1416', sogan: '#7a1612', gold: '#e8dcc0', cream: '#f4ecd8' },
   fonts: ["'IM Fell English SC',serif", "'IM Fell English',serif"],
@@ -35,7 +35,7 @@ export default {
   story: 'Yorkshire, 1893. Madame Varga\u2019s s\u00e9ance went wrong and the circle is gone. You are alone at the table with seven candles. When the last one dies, so do you.',
   cam: { pos: [0, 5.1, 8.3], look: [0, 1.75, 0], par: 0.18, zoom: 0.8 },
   // the hand works over the table here: up the screen is away from you, depth is height above the cloth
-  mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.35, 2.5 - v * 3.3); },
+  mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.08, 2.5 - v * 3.3); },
   win: { title: 'Margaret', tag: 'She has her name back. The door is open.', line: 'AS-06', lineDelay: 900, delay: 5.5 },
   lose: { title: 'The last candle', tag: 'Nobody said her name. She kept you, to say it for her.', line: 'AS-05', lineDelay: 2400, scare: 1, delay: 3.4 },
   build(E) {

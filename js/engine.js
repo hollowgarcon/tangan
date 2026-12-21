@@ -139,9 +139,16 @@ function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
       P[i].set(x, y, z);
     }
   }
+  // On a table (the séance) the hand always rests palm down, whichever way your real hand is tilted: only its turn in the picture and the bend of its fingers are kept.
+  if (flat && shape && !rot) {
+    vF.copy(P[0]).negate().normalize(); vD.copy(P[5]).sub(P[0]).cross(tmp.copy(P[17]).sub(P[0])).normalize().multiplyScalar(shape.sigma); vX.copy(vF).cross(vD);
+    if (Math.hypot(vF.x, vF.y) > 0.35) { const a = Math.atan2(vF.x, vF.y); let d = H.yaw == null ? 0 : a - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw = H.yaw == null ? a : H.yaw + d * Math.min(1, dt * 10); }
+    const yw = H.yaw || 0, c = Math.cos(yw), sn = Math.sin(yw);
+    for (let i = 0; i < 21; i++) { const p = P[i], lx = p.dot(vX), ly = p.dot(vF), lz = p.dot(vD); p.set(lx * c + ly * sn, ly * c - lx * sn, lz * 0.7 + (ly + 1) * 0.3); }   // wrist on the table, fingertips a little raised so the hand reads from where you sit
+  }
   const lean = H.lean, cl = Math.cos(lean), sl = Math.sin(lean);
   for (let i = 0; i < 21; i++) { const p = P[i];
-    if (rot) p.applyQuaternion(rot); else if (flat) p.set(p.x, Math.max(p.z, -0.12), -p.y); else p.set(p.x, p.y * cl + p.z * sl, p.z * cl - p.y * sl);   // unless told otherwise, fingertips lean away from you, into the screen
+    if (rot) p.applyQuaternion(rot); else if (flat) p.set(p.x, Math.max(p.z, -0.1), -p.y); else p.set(p.x, p.y * cl + p.z * sl, p.z * cl - p.y * sl);   // unless told otherwise, fingertips lean away from you, into the screen
     p.multiplyScalar(u).add(C); }
   const st = H.style || hstyle, th = st.th * k;
   H.joints.forEach((m, i) => { m.position.copy(P[i]); m.scale.setScalar(th); });
@@ -160,7 +167,7 @@ function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
 }
 // every box dresses your hand differently: th = thickness, back = solid back of the hand, op = opacity, cuff = a glove's cuff
 let hstyle = { th: 1, back: true, op: 0.9, cuff: false };
-function applyStyle(st = {}) { hstyle = { th: 1, back: true, op: 0.9, cuff: false, ...st }; HM.opacity = hstyle.op; HM.transparent = hstyle.op < 1; for (const H of [H1, H2]) { H.back.visible = hstyle.back; H.cuff.visible = hstyle.cuff; } }
+function applyStyle(st = {}) { hstyle = { th: 1, back: true, op: 0.9, cuff: false, col: 0xffe2a8, em: 0xb07a30, ...st }; HM.color.setHex(hstyle.col); HM.emissive.setHex(hstyle.em); HM.opacity = hstyle.op; HM.transparent = hstyle.op < 1; for (const H of [H1, H2]) { H.back.visible = hstyle.back; H.cuff.visible = hstyle.cuff; } }
 // reaching toward the screen sends the hand INTO the room: further from the glass, so smaller. Pulling back brings it up to the glass.
 const depthZ = d => 0.15 + (1 - clamp((d - 0.7) / 0.8, 0, 1)) * 1.25;
 const sizeAt = z => room?.constHand ? 1 : 0.78 + 0.5 * clamp((z - 0.15) / 1.25, 0, 1);
@@ -185,7 +192,7 @@ function updateHand(dt) {
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
   hand.visible = input.present && !!R;
   const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
-  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? 1 : sizeAt(HP.z));
+  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is
   const o = input.other, O = E.other;
   if (o && R) {
@@ -193,7 +200,7 @@ function updateHand(dt) {
     if (!O.on) { O.on = true; O.pos.copy(tmp2); E.scene.add(H2.g); if (o.pinned) A.sfx.tap?.(); }
     O.pos.lerp(tmp2, 1 - Math.pow(0.0005, dt)); H2.g.visible = true;
     tmp2.set((input.gmid[0] / innerWidth - 0.5) * 5.4, 3.35 - (input.gmid[1] / innerHeight) * 3.1, depthZ((input.depth + (o.depth ?? input.depth)) / 2)); room?.mapHand?.(tmp2); E.gpos.lerp(tmp2, 1 - Math.pow(0.0005, dt));
-    poseHand(H2, O.pos, input.shapes[1], !!o.grasp, 0, dt, flat, flat ? 1 : sizeAt(O.pos.z));
+    poseHand(H2, O.pos, input.shapes[1], !!o.grasp, 0, dt, flat, flat ? (room.handK || 1) : sizeAt(O.pos.z));
   } else if (O.on) { O.on = false; H2.g.removeFromParent(); }
 }
 
