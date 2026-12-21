@@ -45,6 +45,10 @@ const GOAL = {
 };
 
 
+// The guests' shape, shared with the last box: a body wrapped and tied above the head, at the neck and at the feet.
+export function shroudOf(THREE) { const pr = [[0.02, 0], [0.13, 0.04], [0.11, 0.12], [0.26, 0.5], [0.34, 1.0], [0.4, 1.45], [0.36, 1.62], [0.2, 1.72], [0.27, 1.88], [0.28, 2.02], [0.2, 2.16], [0.09, 2.22], [0.16, 2.3], [0.2, 2.42], [0.02, 2.44]].map(([r, y]) => new THREE.Vector2(r, y)), geo = new THREE.LatheGeometry(new THREE.SplineCurve(pr).getPoints(60), 28), P = geo.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), f = 1 + 0.05 * Math.sin(a * 7 + y * 5) * Math.min(1, y) + 0.03 * Math.sin(a * 13 - y * 9); P.setXYZ(i, x * f, y, z * f * 0.82); } geo.computeVertexNormals(); return geo; }   // folds in the cloth
+
 export default {
   grab: 'grab_dalang',
   constHand: true, id: 'dalang', title: 'Omah Dalang', tag: 'shadow play', lang: 'id-ID', first: 'lamp', total: 1000, look: 0, px: 2,
@@ -274,8 +278,7 @@ SE.buto = sPut(new THREE.Group(), -2.2, 0.55, -1.56); SE.buto.scale.setScalar(1.
   const handM = (() => { const L = leather(160, 200, g => { g.beginPath(); g.ellipse(80, 60, 34, 44, 0, 0, 7); g.fill(); g.lineWidth = 13; g.lineCap = 'round'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(54 + k * 13, 86); g.bezierCurveTo(40 + k * 16, 130, 30 + k * 22, 160, 44 + k * 22 + (k - 2) * 6, 190 - Math.abs(k - 2) * 8); g.stroke(); } }); return L.done(); })();   // long curved fingers, the way a wayang hand is cut
   SE.arm = sPut(new THREE.Group(), 0.42, 2.02, 0.015, SE.buto); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), limb()), 0, -0.58, 0, SE.arm); SE.fore = sPut(new THREE.Group(), 0, -1.16, 0.005, SE.arm); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.26, 1.1), limb()), 0, -0.53, 0, SE.fore); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), handM), 0, -1.26, 0, SE.fore); }
 // THE GUESTS. Pocong: wrapped in a white shroud, tied above the head, at the neck and at the feet. You see their backs. If you move wrong, one turns round.
-const shroud = (() => { const pr = [[0.02, 0], [0.13, 0.04], [0.11, 0.12], [0.26, 0.5], [0.34, 1.0], [0.4, 1.45], [0.36, 1.62], [0.2, 1.72], [0.27, 1.88], [0.28, 2.02], [0.2, 2.16], [0.09, 2.22], [0.16, 2.3], [0.2, 2.42], [0.02, 2.44]].map(([r, y]) => new THREE.Vector2(r, y)), geo = new THREE.LatheGeometry(new THREE.SplineCurve(pr).getPoints(60), 28), P = geo.attributes.position;
-  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), f = 1 + 0.05 * Math.sin(a * 7 + y * 5) * Math.min(1, y) + 0.03 * Math.sin(a * 13 - y * 9); P.setXYZ(i, x * f, y, z * f * 0.82); } geo.computeVertexNormals(); return geo; })();   // folds in the cloth
+const shroud = shroudOf(THREE);
 const SHM = new THREE.MeshLambertMaterial({ color: 0xf4e8d0 }), FACE = new THREE.MeshBasicMaterial({ color: 0x1a0c08 });
 SE.folk = [-3.3, -2.2, -1.1, 1.2, 2.3, 3.4].map((x, i) => { const g = sPut(new THREE.Group(), x + 0.1, -0.62, 2.2 + (i % 2) * 0.4); const turn = new THREE.Group(); g.add(turn); turn.add(new THREE.Mesh(shroud, SHM));
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), FACE); face.scale.set(0.9, 1.25, 1); face.position.set(0, 1.93, -0.235); face.rotation.y = Math.PI; turn.add(face);                                     // the face is on the side toward the cloth

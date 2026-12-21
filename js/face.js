@@ -1,8 +1,11 @@
 // TANGAN — your face. Three things are read from it: whether your eyes are open, where your head is, and (for one photograph) how frightened you look.
 // It runs beside the hand tracker on the same camera picture, less often than the hands do, and slows itself down on a slow machine. If it cannot start, the game carries on without it:
 // everything that can be done by closing your eyes can also be done by covering the camera.
-const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
-const PERSON_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+// The two models come with the game, and from Google if they were left out of the copy you are running.
+const here = f => new URL('../models/' + f, import.meta.url).href;
+const FACE_MODEL = [here('face_landmarker.task'), 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'];
+const PERSON_MODEL = [here('selfie_segmenter.tflite'), 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite'];
+const load = async (make, urls) => { for (const u of urls) for (const d of /[?&]cpu/.test(location.search) ? ['CPU'] : ['GPU', 'CPU']) { try { return await make({ modelAssetPath: u, delegate: d }); } catch { /* try the next */ } } return null; };
 
 export const face = {
   state: 'off',          // 'off' | 'loading' | 'ready' | 'failed'
@@ -26,16 +29,14 @@ try { shutAt = +localStorage.getItem('tangan_eyes') || null; } catch {}
 
 export async function initFace(vision, files) {
   face.state = 'loading';
-  const opts = d => ({ baseOptions: { modelAssetPath: FACE_MODEL, delegate: /[?&]cpu/.test(location.search) ? 'CPU' : d }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
-  try { try { lm = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); } catch { lm = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); } face.state = 'ready'; }
-  catch { face.state = 'failed'; }
+  lm = await load(baseOptions => vision.FaceLandmarker.createFromOptions(files, { baseOptions, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5 }), FACE_MODEL);
+  face.state = lm ? 'ready' : 'failed';
   initFace.v = [vision, files];
 }
 // The last box needs to know which part of the picture is you, so that something can stand behind you. Loaded only when that box is opened.
 export async function initPerson() {
   if (seg || segBusy || !initFace.v) return !!seg; segBusy = true;
-  const [vision, files] = initFace.v, opts = d => ({ baseOptions: { modelAssetPath: PERSON_MODEL, delegate: /[?&]cpu/.test(location.search) ? 'CPU' : d }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true });
-  try { try { seg = await vision.ImageSegmenter.createFromOptions(files, opts('GPU')); } catch { seg = await vision.ImageSegmenter.createFromOptions(files, opts('CPU')); } } catch { seg = null; }
+  const [vision, files] = initFace.v; seg = await load(baseOptions => vision.ImageSegmenter.createFromOptions(files, { baseOptions, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true }), PERSON_MODEL);
   segBusy = false; return !!seg;
 }
 // calls back with (Float32Array, width, height), or not at all

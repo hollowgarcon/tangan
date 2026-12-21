@@ -90,3 +90,10 @@ button.shake{animation:camShake .45s}
 
 /* text has to be readable over a lamp-lit wall as well as over the dark */
 #goal,#nudge,#story{text-shadow:0 0 2px var(--night),0 0 4px var(--night),0 0 7px var(--night),0 0 14px var(--night),0 1px 0 var(--night)}
+
+/* what the camera writes over its own picture */
+.osd{position:absolute;inset:0;font:400 26px/1 'VT323',monospace;letter-spacing:.04em;color:#eef6fa;opacity:1!important;transform:none!important}
+.osd b,.osd i,.osd u,.osd s{position:absolute;font-weight:400;font-style:normal;text-decoration:none}
+.osd b{left:84px;top:28px}.osd b.rec{color:#ff2a2a;animation:rec 1.2s steps(2) infinite}
+.osd i{right:32px;top:28px}.osd u{left:32px;bottom:28px}.osd s{right:84px;bottom:32px}
+@keyframes rec{50%{opacity:.15}}
