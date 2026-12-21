@@ -136,25 +136,29 @@ export default {
     const snap = cx => {   // the camera as you are now, mirrored; without a camera, a drawn hand that shows what yours is doing
       if (camEl && camEl.readyState >= 2 && camEl.videoWidth) { const vw = camEl.videoWidth, vh = camEl.videoHeight, sc = Math.max(FW / vw, FH / vh); cx.save(); cx.translate(FW, 0); cx.scale(-1, 1); cx.filter = 'grayscale(1) contrast(1.25)'; cx.drawImage(camEl, (FW - vw * sc) / 2, (FH - vh * sc) / 2, vw * sc, vh * sc); cx.restore(); cx.filter = 'none'; }
       else { cx.fillStyle = '#9a9a98'; cx.fillRect(0, 0, FW, FH); cx.fillStyle = '#2a2a2a'; const n = input.grasp ? 0 : (input.fingers || 5), hx = FW / 2 + (HP.x / 2.7) * 50, hy = 78; cx.beginPath(); cx.arc(hx, hy, 20, 0, 7); cx.fill(); for (let i = 0; i < n; i++) cx.fillRect(hx - 19 + i * 8.5, hy - 46, 5, 34); } };
-    const screen = (x, frameCol) => { const c = mkC(), cx = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const g = new THREE.Group(); const fr = new THREE.Mesh(B(2.3, 1.78, 0.1), new THREE.MeshBasicMaterial({ color: frameCol })), pic = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.575), new THREE.MeshBasicMaterial({ map: tex })); pic.position.z = 0.06; g.add(fr, pic); g.position.set(x, 2.55, -0.6); g.visible = false; scene.add(g); return { g, c, cx, tex, fr }; };
+    const screen = (x, frameCol) => { const c = mkC(), cx = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const g = new THREE.Group(); const fr = new THREE.Mesh(B(2.3, 1.78, 0.1), new THREE.MeshBasicMaterial({ color: frameCol })), pic = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.575), new THREE.MeshBasicMaterial({ map: tex })); pic.position.z = 0.06; const lip = new THREE.Mesh(B(2.42, 1.9, 0.06), new THREE.MeshBasicMaterial({ color: 0xdcdcda })); lip.position.z = -0.06; const arm = new THREE.Mesh(B(0.12, 2.6, 0.12), new THREE.MeshBasicMaterial({ color: 0xbdbdbb })); arm.position.set(0, 2.1, -0.14); const dot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), new THREE.MeshBasicMaterial({ color: frameCol })); dot.position.set(-0.92, 0.66, 0.07);
+      g.add(lip, arm, fr, pic, dot); g.position.set(x, 2.62, -0.5); g.rotation.y = -Math.sign(x) * 0.2; g.scale.setScalar(1.08); g.visible = false; scene.add(g); return { g, c, cx, tex, fr, dot }; };
     const SL = screen(-1.35, WH), SR = screen(1.35, CO);
-    const barBg = new THREE.Mesh(B(2.3, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: DIM })), barM = new THREE.Mesh(B(1, 0.14, 0.1), new THREE.MeshBasicMaterial({ color: CO })); barBg.position.set(1.35, 1.52, -0.6); barM.position.set(1.35, 1.52, -0.58); barBg.visible = barM.visible = false; scene.add(barBg, barM);
+    const barBg = new THREE.Mesh(B(2.3, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: DIM })), barM = new THREE.Mesh(B(1, 0.14, 0.1), new THREE.MeshBasicMaterial({ color: CO })); barBg.position.set(1.42, 1.5, -0.4); barM.position.set(1.42, 1.5, -0.38); barBg.visible = barM.visible = false; scene.add(barBg, barM);
     const ask = [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(B(0.11, 0.5, 0.08), new THREE.MeshBasicMaterial({ color: WH })); m.position.set(-0.36 + i * 0.18, 1.0, 0.2); m.visible = false; scene.add(m); return m; });
+    const desk = new THREE.Group(); { const pl = new THREE.Mesh(B(1.5, 0.95, 0.1), new THREE.MeshBasicMaterial({ color: 0xe6e6e4 })), ed = new THREE.Mesh(B(1.6, 1.05, 0.06), new THREE.MeshBasicMaterial({ color: WH })), leg = new THREE.Mesh(B(0.22, 1.0, 0.2), new THREE.MeshBasicMaterial({ color: 0xbdbdbb })); ed.position.z = -0.05; leg.position.set(0, -0.9, -0.1); desk.add(ed, pl, leg); desk.position.set(0, 1.02, 0.1); desk.visible = false; scene.add(desk); }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.42, 32), new THREE.MeshBasicMaterial({ color: WH })); ring.position.set(0, 1.05, 0.21); ring.visible = false; scene.add(ring);
     const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), new THREE.MeshBasicMaterial({ color: DIM })); lamp.position.set(0, 1.05, 0.2); lamp.visible = false; scene.add(lamp);
     const REC = [], LAG = []; let recT = 0, scrT = 0, recI = 0, breachT = 0, want = 0, wins = 0, askT = 0, glitch = 0, lampT = 0, lampOn = 0, wasOpen = false, lastWant = 0;
     const pick = () => { do { want = 1 + Math.floor(Math.random() * 5); } while (want === lastWant); lastWant = want; askT = 0; ask.forEach((m, i) => m.visible = i < want); };
-    const startCam = () => { if (SL.g.visible) return; TL.g.visible = false; nodes.forEach(n => n.visible = false); SL.g.visible = SR.g.visible = barBg.visible = barM.visible = true; breachT = 0.12; E.setStage('cam'); E.say('HS-20'); E.after(7, () => { if (E.stage === 'cam') { E.say('HS-21'); pick(); } }); };
-    const startLive = () => { ask.forEach(m => m.visible = false); lamp.visible = true; lampT = 3; lampOn = 0; wins = 0; flash = 0.8; E.setStage('live'); E.say('HS-22'); };
+    const startCam = () => { if (SL.g.visible) return; TL.g.visible = false; nodes.forEach(n => n.visible = false); SL.g.visible = SR.g.visible = barBg.visible = barM.visible = desk.visible = true; breachT = 0.12; E.setStage('cam'); E.say('HS-20'); E.after(7, () => { if (E.stage === 'cam') { E.say('HS-21'); pick(); } }); };
+    const startLive = () => { ask.forEach(m => m.visible = false); lamp.visible = ring.visible = true; lampT = 3; lampOn = 0; wins = 0; flash = 0.8; E.setStage('live'); E.say('HS-22'); };
     const feeds = (dt, st) => {
       if (st === 'palm' || st === 'code' || st === 'scan' || st === 'pause') { if ((recT -= dt) < 0) { recT = 0.14; const c = REC.length < 44 ? mkC() : REC.shift(); snap(c.getContext('2d')); REC.push(c); } }   // it is watching you from the start
       if (st !== 'cam' && st !== 'live') return;
       if ((scrT -= dt) > 0) return; scrT = 0.07;
-      snap(SL.cx); SL.tex.needsUpdate = true;
+      snap(SL.cx);
       const c = mkC(); c.getContext('2d').drawImage(SL.c, 0, 0); LAG.push(c); if (LAG.length > 17) LAG.shift();
       const src = st === 'live' ? LAG[0] : REC.length ? REC[(recI = (recI + (glitch > 0 ? 7 : 1)) % REC.length)] : SL.c, x = SR.cx;
       x.drawImage(src, glitch > 0 ? (Math.random() - 0.5) * 30 : 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#ff9a8a'; x.fillRect(0, 0, FW, FH); x.globalCompositeOperation = 'source-over';
       if (glitch > 0) { x.fillStyle = '#ff2a1a'; for (let i = 0; i < 5; i++) x.fillRect(0, Math.random() * FH, FW, 2 + Math.random() * 5); }
-      SR.tex.needsUpdate = true;
+      for (const S of [SL, SR]) { const q = S.cx; q.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < FH; y += 3) q.fillRect(0, y, FW, 1); const gr = q.createRadialGradient(FW / 2, FH / 2, FH * 0.35, FW / 2, FH / 2, FH * 0.85); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.55)'); q.fillStyle = gr; q.fillRect(0, 0, FW, FH);
+        q.strokeStyle = 'rgba(255,255,255,0.8)'; q.lineWidth = 1.5; for (const [x, y, dx, dy] of [[8, 8, 1, 1], [FW - 8, 8, -1, 1], [8, FH - 8, 1, -1], [FW - 8, FH - 8, -1, -1]]) { q.beginPath(); q.moveTo(x + dx * 12, y); q.lineTo(x, y); q.lineTo(x, y + dy * 12); q.stroke(); } S.tex.needsUpdate = true; S.dot.visible = (performance.now() % 1000) < 600; }
     };
     let palmT = 0, ci = 0, dwell = 0, wrongT = 0, alignT = 0, gi = 0, step = 0, dialA = 0, pull = null, flash = 0;
     E.after(0.9, () => E.say('HS-00'));
@@ -191,7 +195,7 @@ export default {
       if (hisN > 0 && TL.g.visible) { hisN = Math.min(TL.N, hisN + dt * 16); TL.his.forEach((m, i) => m.visible = i < hisN); }   // his trace draws itself in: a dead straight line
       feeds(dt, st); glitch = Math.max(0, glitch - dt);
       if (st === 'cam' || st === 'live') {
-        breachT += dt / (st === 'cam' ? 45 : 70); barM.scale.x = Math.max(0.001, 2.3 * clamp(breachT, 0, 1)); barM.position.x = 1.35 - 1.15 + barM.scale.x / 2;
+        breachT += dt / (st === 'cam' ? 45 : 70); barM.scale.x = Math.max(0.001, 2.3 * clamp(breachT, 0, 1)); barM.position.x = 1.42 - 1.15 + barM.scale.x / 2;
         if (breachT >= 1) { breach = true; A.sample('airlock', A.sfx.rumble, 1); return E.die('airlock'); }
       }
       if (st === 'cam' && want) {
