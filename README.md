@@ -1,22 +1,34 @@
 # TANGAN
 
-**Three locked boxes. You open them with your hands.**
+**Horror escape rooms you play with your real hands, and your real eyes.**
 
-TANGAN (Indonesian for "hands") is an escape-room anthology that runs in a browser and is played with a webcam. There is no controller and no mouse: the game tracks your hands and puts them inside each room.
+![Lifting the lid of the first box](docs/lid.jpg)
 
-A shop that is only open at night. A shopkeeper who wants to shake your hand before he lets you near the shelf. Three boxes, each one a different room with a different look and a different rule about what hands can do, and a sixth that only appears when the others are open.
+TANGAN (Indonesian for "hands") runs in a browser and is played with a webcam. No controller, no mouse. The camera reads your hands and puts them inside each room, and it reads your face: some things only move when you blink, and the only way to hide is to shut your eyes.
+
+A shop that is only open at night. A shopkeeper who wants to shake your hand before he lets you near the shelf. Three boxes, each with a different room inside it. Then a fourth, that he says is not his.
+
+| | |
+|---|---|
+| ![Omah Dalang](docs/dalang.jpg) | ![Depth 300](docs/depth300.jpg) |
+| ![The Ashgrove Séance](docs/seance.jpg) | **?** |
 
 ## The boxes
 
-| Box | Setting | Look | What your hand is |
+| Box | Setting | Look | What your hands do there |
 |---|---|---|---|
-| **Omah Dalang** | A Javanese shadow-puppet stage, voiced in Javanese with English subtitles | Lamplit dither, after *Return of the Obra Dinn* | A shadow. Two hands make a bird. |
-| **Depth 300** | A sinking submarine, 1962 | Green phosphor line-screen | The only light. To hide, you cover your real camera with your palm and the screen goes black with you. |
-| **The Ashgrove Séance** | A Victorian parlour, seven candles | Scratchboard engraving | A window: frame the table with your fingers to see what is hidden. |
+| **Omah Dalang** | A Javanese shadow theatre, voiced in Javanese with English subtitles. Eerie, never loud. | Lamplit ordered dither | They cast shadows. Two hands are a bird, two fingers a mouse-deer, an opening hand a crocodile. |
+| **Depth 300** | A sinking submarine, 1962 | Green phosphor and red flare light | They are the torch, and later they throw flares, because what is in the passage goes to light. |
+| **The Ashgrove Séance** | A Victorian parlour, and what is upstairs | Scratchboard engraving | They move the planchette, and part the coats in the wardrobe you are hiding in. |
+| **The fourth box** | Opens when the other three have | | |
+
+Between one room and the next there are no cuts. You lift the lid and go down into the box. You go through the cloth of the shadow screen, through the mirror, out through the hatch.
 
 ## Play it
 
-You need a webcam and a desktop browser (Chrome, Edge or Safari). The camera picture is processed in your browser and never leaves it.
+You need a webcam, a desktop browser (Chrome, Edge or Safari), and enough light on your face and hands to see them by. Sit an arm's length from the screen.
+
+`facetest.html` is a two-minute check that tells you what the camera can read where you are sitting: blinks, shut eyes, leaning, looking away.
 
 Run it locally:
 
@@ -24,83 +36,51 @@ Run it locally:
 python3 -m http.server
 ```
 
-then open http://localhost:8000. The camera only works over HTTPS or on localhost.
+then open http://localhost:8000. Cameras only work over HTTPS or on localhost.
+
+### What the camera is used for
+
+The picture is processed in your browser and is never uploaded. When something frightens you the game may keep one still of your face in the open tab, to show you afterwards and put on your result card. It is not saved anywhere else and is gone when the tab closes, unless you save the card yourself.
 
 ## How it is built
 
 - Plain HTML, CSS and JavaScript modules. No build step, no server code.
-- [three.js](https://threejs.org) for the 3D rooms (vendored in `vendor/`).
-- [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) for hand tracking, loaded from a CDN when the camera is turned on.
-- One full-screen shader pass per room gives each box its look (`js/engine.js`).
-- Each room is one file in `js/rooms/`.
+- [three.js](https://threejs.org) for the rooms (vendored in `vendor/`).
+- [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/guide) for hands, face and, in the fourth box, for telling you apart from your own room. The library and the hand model load from a CDN when the camera is turned on; the face and person models are in `models/` (Apache 2.0).
+- One full-screen shader pass gives every box its look (`js/engine.js`).
+- One file per room in `js/rooms/`.
 - Voices, music and sound effects were generated with ElevenLabs.
 
 Made by Dimas Aryo.
 
-The rest of this file is design and development notes.
+---
 
-## Your hand on screen
+# Notes
 
-The hand in the room is your own hand as you would see it from where you sit, not a mirror. Hold your palm to the camera and you see the back of your hand; make a fist and your fingers fold away behind it; turn it on its side and it turns on its side. The camera's 3D hand points are rotated into your point of view, so whatever points at the camera points into the room.
+## Your hand
 
+The hand in the room is your own as you would see it from where you sit, not a mirror. Hold your palm to the camera and you see the back of your hand; make a fist and the fingers fold away behind it. Every bone has a fixed length, so the hand can bend and turn but never stretch. Nothing in the game ever takes it away from you or makes it lag.
 
-## What happens when you lose
+The first time a room needs a new movement, a pale hand shows it once in the right place and leaves as soon as you do it yourself.
 
-- **Depth 300**: three deaths. The thing at the glass sees you (light on or moving, after one warning), two wrong ballast orders implode the hull, or the water reaches the lamp. The knock code is different every run.
-- **The Ashgrove Séance**: each candle that dies brings her closer. At four and two candles she shows in the room; at none she crosses the table.
-- **The Deepforge Vault**: seen three times by the sentinels, overheating the forge three times, or the Warden waking.
-- **Halcyon Station**: pulling the airlock lever, or running out of oxygen.
-- **Omah Dalang**: no deaths. If dawn comes first, the story waits.
+## Your eyes
 
-The shelf remembers which boxes you have opened and your best time (stored in the browser).
+Hiding means not looking. Any honest way of not looking counts: eyes shut, hands over your eyes, a palm over the camera, head turned away. Sound tells you when it is safe. The shopkeeper learns what your shut eyes look like the first time he asks you to close them, so it also works for people whose eyes read as half shut.
 
-## One rule about hands per box
+If the camera cannot find your face, covering the lens or taking your hand out of view hides you, and where a blink would matter the light in the room flickers instead. A hand held up in front of your face is not read as shut eyes.
 
-- **Omah Dalang**: your shadow is real.
-- **Depth 300**: your open hand is the only light. A closed hand is dark, so you cannot work and see at once. The last lock is knocked on the hull, a different order every run, and you may only use light while its eye is shut.
-- **The Ashgrove Séance**: something else moves your hand.
-- **The Deepforge Vault**: what you hold too long burns you. The ladle and the key must be let go before your hand glows white.
-- **Halcyon Station**: your hand is the proof that you are human.
+Leaning moves the view, so you can look round things.
 
-## Two hands
+## Difficulty
 
-A second hand in view is a second hand in the game. In the developer mouse mode, hold Space to leave a hand where yours is.
+Most mistakes are near misses: the first one costs you a fright, the second one kills you. After two deaths in a row a box quietly gives you more time. "From where you fell" starts again at the room that killed you. What hunts you reacts to what you do (light, noise, being looked at), and where things are changes every time.
 
-- **Depth 300**: the second hand can hold the light while the first one works.
-- **Omah Dalang**: the ogre comes back too big for one shadow.
-- **Halcyon Station**: the escape pod is interlocked and needs one hand on ARM while the other pulls LAUNCH. The airlock lever needs only one.
+## Development
 
-## Leaving a box
-
-The X in the top-left corner, or Esc, pauses the room and asks whether to leave. Esc again resumes. Esc also skips the hands lesson.
-
-## Camera required, and how to test without one
-
-The game only starts once the camera is on; there is no mouse mode for players. For development, add `?mouse` to the address to drive the hand with the mouse (hold to grab, arrow keys to reach in, keys 1 to 5 for fingers, Space for a second hand). `?test` does the same and also lets you open the sixth box early: on the shelf, press 6, or click the locked slot three times.
+- `?mouse` plays without a camera: hold to grab, up and down arrows to reach, 1 to 5 for fingers, Space for a second hand, B / F / C for bird, frame and cup, E to shut your eyes, N to blink, H to cover the camera, J / L to lean. `?noflick` turns off the flickers that stand in for blinks.
+- `?cpu` runs the trackers without the graphics card.
+- `T3.start('sub')`, `T3.skip()` and `T3.R.jump('crawl')` in the console move around a box in either mode.
 
 ## Putting it online
 
-This is a plain static site: no build step and no server code. Upload the contents of this folder (with `index.html` at the top level) to any static host that serves over HTTPS. The camera only works over HTTPS or on localhost.
-
-- **Netlify:** drag the unzipped folder onto app.netlify.com/drop.
-- **Vercel:** `npx vercel` inside the folder, accepting the defaults.
-- **GitHub Pages:** push the folder's contents to a repository and turn on Pages for the main branch.
-
-Hand tracking is downloaded from a public CDN the first time someone turns the camera on, so players need to be online.
-
-## Hand shapes
-
-Some locks want a shape made with both hands.
-
-- **Cup** (two curved hands side by side): feeds the lamp in Omah Dalang about four times faster than sheltering it with one hand.
-- **Bird** (two open hands together): in Omah Dalang the lost song is five loose notes, and only a bird's shadow can catch them. Let the shape fall apart and the last note escapes.
-- **Frame** (thumb and first finger of each hand, held apart like a photograph): in the séance, what she scratched into the table only shows through it.
-
-In developer mouse mode these are the C, B and F keys.
-
-## Other things the hands do
-
-- **The handshake.** The first time you pick a box, the shopkeeper wants to see your hand, have you reach in and take his, shake it, and then see the other one. This replaces the old lesson.
-- **Telemetry in Halcyon.** Hold your hand in the ring and the station draws its tremor. A hand resting on a desk reads as too steady and is rejected. The visitor at the airlock draws a flat line.
-- **The mirror in the séance.** In the last stage it shows your own camera, and something behind you that gets closer. The picture never leaves your browser.
-- **A different hand in each box.** A thick glove with a cuff in the submarine, thin pale bones at the séance, heavy and soot-black in the vault.
+A static site: upload the folder, with `index.html` at the top level, to any host that serves over HTTPS.
