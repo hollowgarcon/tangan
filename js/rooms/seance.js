@@ -154,11 +154,12 @@ export default {
       if (st !== 'search') lens.visible = false;
       if (st === 'bye') {
         if ((camT -= dt) < 0) { camT = 0.07; drawWatcher(clamp(byeT / 6, 0, 1)); }
-        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.6)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }
+        if (!held && input.grasp && over(plan.position.x, plan.position.z, 0.75)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }   // a closed hand anywhere over it takes it back
         if (!input.grasp) held = false;
         const fight = 0.25 + byeT * 0.09;                       // she drags it away harder the closer you are to done
         if (held) { plan.position.x += (HP.x + Math.sin(tt * 3.1) * fight + Math.sin(tt * 7.7) * fight * 0.5 - plan.position.x) * Math.min(1, dt * 9); plan.position.z += (HP.z + Math.cos(tt * 2.3) * fight - plan.position.z) * Math.min(1, dt * 9); }
         else { plan.position.x += Math.sin(tt * 1.7) * dt * 0.5; plan.position.z -= dt * 0.25; }
+        plan.position.x = clamp(plan.position.x, -2.2, 2.2); plan.position.z = clamp(plan.position.z, BZ - 1.0, BZ + 1.05);   // she can drag it across the board, never off it
         const on = held && Math.hypot(plan.position.x - GB[0], plan.position.z - GB[1]) < 0.45;
         if (on) { byeT += dt; E.progress(); jolt = 0.5; } 
         if ((faceT -= dt) < 0) { faceT = 0.4; drawMirror(shown, clamp(1 - byeT / 6, 0, 1) * (on ? 1 : 0.6) + 0.15); }

@@ -147,7 +147,7 @@ function settle(i, h) {
 
 const hist = []; // [{t,size,x}]
 let prevAng = null, prevTwoAng = null, swipeCD = 0, pushCD = 0, graspState = false;
-const seenAt = [0, 0];
+const seenAt = [0, 0]; let graspAt = -1e9;
 let sx = null, sy = null, lastMain = null, ox = null, oy = null, gHold = 0, gKey = null;
 
 function handFrame(now) {
@@ -184,7 +184,8 @@ function handFrame(now) {
   // grasp with hysteresis: fist (curled) or pinch
   const fist = graspState ? h.curl < 1.45 : h.curl < 1.2;
   const pinch = graspState ? h.pinchD < 0.5 : h.pinchD < 0.33;
-  setGrasp(fist || pinch, now);
+  if (fist || pinch) graspAt = now;
+  setGrasp(fist || pinch || now - graspAt < 170, now);   // one bad frame from the tracker does not make you drop what you are holding
   input.open = h.ext >= 4 && h.curl > 1.6;
   input.fingers = h.ext;                                             // fingers are counted on the main hand only
   input.depth = h.rsize / input.calibSize;
