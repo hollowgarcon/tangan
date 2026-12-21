@@ -19,7 +19,7 @@ const NUDGE = {
   hatch: ['', 'Grab the wheel on the hatch and wind it clockwise. A closed hand gives no light. A second hand could hold one.', 'Hold the button on the wheel and drag in clockwise circles.'],
   fuses: ['', 'Sweep the torch around. Carry each fuse to the panel above the levers.'],
   radio: ['', 'Grab the radio knob and turn it until the static dies, then hold it there.', 'Hold the button on the knob and drag in slow circles until the static dies.'],
-  hide: ['', 'Put your palm flat over your camera, and keep it there until you hear the sonar ping.', 'Hold H to cover the camera.'],
+  hide: ['', 'Put your palm flat over your camera, and keep it there until you hear the sonar ping. The second time, listen to the pitch: one of the pings is not ours.', 'Hold H to cover the camera.'],
   blow: ['', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, close your hand.', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, hold the button down.'],
   valve: ['', 'Grab the small wheel on the right and spin it clockwise.', 'Hold the button on the small wheel and drag in fast clockwise circles.'],
 };
@@ -61,7 +61,30 @@ export default {
     { const t = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 8, 22), BRASS); t.castShadow = true; wheel.add(t);
       for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.07), BRASS); s.rotation.z = i * Math.PI / 3; s.castShadow = true; wheel.add(s); }
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 10), DARK); hub.rotation.x = Math.PI / 2; hub.position.z = -0.1; wheel.add(hub); }
-    const spray = Array.from({ length: 12 }, (_, i) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.03), new THREE.MeshBasicMaterial({ color: 0xbfffe0 })); s.userData = { a: i / 12 * 6.283, t: Math.random() }; scene.add(s); return s; });
+    // THE LEAK. Water under three hundred metres of pressure comes round the hatch seal in hard jets, falls in arcs, and breaks the surface where it lands.
+    // Each jet is a stream of drops fired from the rim and pulled down by gravity; the fewer turns left on the wheel, the fewer jets.
+    const WB = new THREE.MeshBasicMaterial({ color: 0xd8fff0 }), WD = new THREE.MeshBasicMaterial({ color: 0x7adcb8, transparent: true, opacity: 0.7 });
+    const JETS = [-0.35, 0.55, 2.5, 3.5, 4.35].map((a, j) => ({ a, sp: 2.3 + (j % 3) * 0.5, out: 0.5 + (j % 2) * 0.5 })), G = -6.5;
+    const drops = Array.from({ length: 110 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.04), i % 3 ? WB : WD); m.visible = false; scene.add(m); return { m, j: i % 5, t: Math.random() * 1.4, wob: Math.random() * 6.28 }; });
+    const rings = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 20), new THREE.MeshBasicMaterial({ color: 0xbfffe0, transparent: true, opacity: 0, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; scene.add(m); return { m, t: 9 }; }); let ringI = 0;
+    const runs = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.5, 0.01), WD); scene.add(m); return { m, x: HC.x - 0.8 + i * 0.2 + Math.random() * 0.08, t: Math.random(), sp: 0.7 + Math.random() * 0.6 }; });   // sheets running down the wall under the hatch
+    // the flood itself: a bright line where the water meets the wall, and slow swells on the surface
+    const tide = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.BoxGeometry(14, i ? 0.02 : 0.05, 0.03), i ? WD : WB); m.position.z = 0.03; scene.add(m); return m; });
+    const swells = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(2.2 + (i % 3) * 1.4, 0.01, 0.035), WD); scene.add(m); return { m, x: -5 + i * 1.7, z: 0.5 + i * 0.75, ph: i * 1.9 }; });
+    // the torch has a beam you can see, with silt hanging in it
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xd8fff0, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })); scene.add(beam);
+    const silt = new THREE.Points(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 70 }, () => V3((Math.random() - 0.5) * 8, Math.random() * 4, 0.15 + Math.random() * 2.2))), new THREE.PointsMaterial({ color: 0x9adcc0, size: 0.03, transparent: true, opacity: 0.55 })); scene.add(silt);
+    const wet = (dt, tt, leak) => {
+      const n = Math.ceil(leak * JETS.length - 0.02), press = 0.75 + 0.25 * Math.sin(tt * 3.1);
+      for (const d of drops) { const J = JETS[d.j]; d.t += dt; const x0 = HC.x + Math.cos(J.a) * 0.92, y0 = HC.y + Math.sin(J.a) * 0.92, vx = Math.cos(J.a) * J.sp * press, vy = Math.sin(J.a) * J.sp * press + 0.6;
+        let x = x0 + vx * d.t, y = y0 + vy * d.t + 0.5 * G * d.t * d.t, z = 0.12 + J.out * d.t;
+        if (y < level || d.t > 1.6) { if (d.j < n && y < level && Math.random() < 0.3) { const r = rings[ringI = (ringI + 1) % rings.length]; r.t = 0; r.m.position.set(x, level + 0.012, z); } d.t = Math.random() * 0.12; d.m.visible = false; continue; }
+        d.m.visible = d.j < n; if (!d.m.visible) continue; const sy = vy + G * d.t; d.m.position.set(x + Math.sin(tt * 20 + d.wob) * 0.012, y, z); d.m.rotation.z = Math.atan2(-vx, sy); d.m.scale.set(1 + d.t * 0.9, 0.7 + Math.hypot(vx, sy) * 0.28, 1); }
+      for (const r of rings) { r.t += dt; const k = r.t / 0.7; r.m.visible = k < 1; if (k < 1) { r.m.scale.setScalar(0.08 + k * 0.42); r.m.material.opacity = 0.8 * (1 - k); } }
+      for (const r of runs) { r.t = (r.t + dt * r.sp * 0.6) % 1; const top = HC.y - 0.85, len = Math.max(0, top - level); r.m.visible = leak > 0.05 && len > 0.2; r.m.position.set(r.x, top - r.t * len, 0.015); }
+      tide[0].position.y = level + Math.sin(tt * 1.3) * 0.015; tide[1].position.y = level + 0.07 + Math.sin(tt * 1.7 + 1) * 0.02;
+      for (const w of swells) { w.m.position.set(w.x + Math.sin(tt * 0.35 + w.ph) * 0.7, level + 0.012 + Math.sin(tt * 1.3 + w.ph) * 0.012, w.z); w.m.scale.x = 0.7 + 0.3 * Math.sin(tt * 0.8 + w.ph); }
+    };
     // porthole and what swims past it
     const PC = V3(1.55, 2.35, 0);
     disc(0.62, 0.02, new THREE.MeshBasicMaterial({ color: 0x031410 }), PC.x, PC.y, 0.05);
@@ -111,7 +134,7 @@ export default {
     const spin = (key, C, R) => { const d = Math.hypot(HP.x - C.x, HP.y - C.y); if (!(input.grasp && d < R)) { spins[key] = null; return 0; } const a = Math.atan2(HP.y - C.y, HP.x - C.x); let dA = spins[key] == null ? 0 : -wrap(a - spins[key]); spins[key] = a; return d < 0.1 ? 0 : dA; };
     let placed = 0, freq = 0.12, tuned = 0, stat = null, pass = 0, gone = false, vturn = 0;
     const TUNE = 0.66;
-    let blindT = 0, spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
+    let faked = false, blindT = 0, spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
     const SEQ = [[1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2]][Math.random() * 4 | 0];                                   // lever indices: two, three, one
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const knock = () => A.sample('knock', A.sfx.thud);
@@ -150,7 +173,7 @@ export default {
         const blind = input.covered, dark = blind || (input.grasp && !E.other.on), still = spd < 1.6, ok = blind || (input.present && dark && still);
         E.fadeRate = 14; E.fade = blind ? 0 : 1; if (blind && (blindT -= dt) < 0) { blindT = 1.1 + Math.random() * 1.6; knock(); if (Math.random() < 0.5) A.sample('heartbeat', null, 0.7); }
         torchOn += ((dark ? 0 : 1) - torchOn) * Math.min(1, dt * 10);
-        if (ok) { safe += dt; bad = 0; E.progress(); }
+        if (ok) { safe += dt; bad = 0; E.progress(); if (pass && !faked && safe > 3.6) { faked = true; A.sample('sonar', A.sfx.ping, 0.8, 0.8); } }   // the second time, it has learned what you wait for. Its ping is a shade too low.
         else if (passT > 7) {                                  // it takes its time arriving; then it starts to notice
           bad += dt; safe = Math.max(0, safe - dt * 2);
           if (bad > 1.6) { bad = 0; thing.userData.eye.material = RED; E.tell(1); if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } else { warned = true; E.scare(0.45); thing.scale.multiplyScalar(1.35); } E.after(1.2, () => thing.userData.eye.material = WHITE); }
@@ -202,8 +225,9 @@ export default {
         if (E.stage === 'lost') { if (!lunge) level += dt * 0.9; E.fade = lunge ? Math.max(0.05, E.fade - dt * 0.5) : 0.25; }
         water.position.y = level + Math.sin(tt * 1.3) * 0.015;
         const leak = sealed ? 0 : 1 - turn / 1080;
-        spray.forEach(s => { const u = s.userData; u.t = (u.t + dt * 1.6) % 1; s.visible = leak > 0.03 && u.a / 6.283 < leak + 0.15; s.position.set(HC.x + Math.cos(u.a) * (0.95 + u.t * 0.5), HC.y + Math.sin(u.a) * 0.95 - u.t * u.t * 1.6, 0.25 + u.t * 1.6); s.rotation.z = u.a; });
+        wet(dt, tt, leak);
         const LP = E.other.on ? E.other.pos : HP; torch.position.set(LP.x * 0.9, LP.y, LP.z + 2.3); torch.target.position.set(LP.x * 1.05, LP.y, 0); torch.intensity = 55 * torchOn * (0.93 + 0.07 * Math.sin(tt * 37));
+        { const len = Math.max(0.3, LP.z + 0.1); beam.position.set(LP.x, LP.y + 0.1, (LP.z + 0.1) / 2); beam.rotation.x = Math.PI / 2; beam.scale.set(0.5 + len * 0.45, len, 0.5 + len * 0.45); beam.material.opacity = 0.075 * torchOn; silt.material.opacity = 0.12 + 0.5 * torchOn; const sp = silt.geometry.attributes.position; for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) + dt * (0.03 + (i % 5) * 0.012); if (y > 4) y = 0; sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(tt * 0.6 + i) * dt * 0.04); } sp.needsUpdate = true; }
         redL.intensity = 1 + 3 * Math.max(0, Math.sin(tt * 2.4)); lamp.scale.multiplyScalar(Math.pow(0.02, dt)).clampScalar(1, 2);
         if (jolt > 0.01) { jolt *= Math.pow(0.02, dt); E.cam.position.x += (Math.random() - 0.5) * 0.12 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.12 * jolt; }
       },
