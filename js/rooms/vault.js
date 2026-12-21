@@ -33,7 +33,7 @@ export default {
   cam: { pos: [0, 1.9, 7.4], look: [0, 1.85, 0], par: 0.3, zoom: 0.8 },
   win: { title: 'The Vault Heart', tag: 'It opens for the first time in three hundred years.', line: 'DV-13', delay: 5.5 },
   lose: { title: 'The Warden', tag: 'Your frost hand closed, and it took one more step.', line: 'DV-05', lineDelay: 300, scare: 0.9, delay: 3.6 },
-  sfx: { clank: 'v_clank', grind: 'v_grind', gong: 'v_gong', whoosh: 'v_bellows', hiss: 'v_hiss', thud: 'v_thud', tap: 'v_step', solve: 'v_solve', wrong: 'v_wrong' },
+  sfx: { clank: 'v_clank', grind: 'v_grind', gong: 'v_gong', whoosh: 'v_bellows', hiss: 'v_hiss', thud: 'v_thud', tap: 'v_step', solve: 'v_solve', wrong: 'v_wrong', fire: 'v_fire', frost: 'v_frost', steam: 'v_steam' },
   deaths: { walls: { title: 'The walls', tag: 'Three times the hold answered before you did.', scare: 0.8, delay: 3.2 }, slag: { title: 'Slag', tag: 'Three keys ruined. The noise of the third one woke it.', line: 'DV-05', lineDelay: 300, scare: 0.9, delay: 3.4 } },
   build(E) {
     const { THREE, V3, clamp, input, A, HP } = E, scene = E.scene, mat = E.mat, box = E.box;
@@ -96,7 +96,7 @@ export default {
     const spikes = (parent, pts) => pts.map(([x, y, z, r]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 5), basic(COLD)); c.position.set(x, y, z); c.rotation.z = r; c.scale.setScalar(0.001); parent.add(c); return c; });
     const wSp = spikes(W, [[-0.8, 2.5, 0.3, 0.5], [0.8, 2.5, 0.3, -0.5], [-0.4, 3.2, 0.2, 0.2], [0.4, 3.2, 0.2, -0.2], [-1.25, 2.3, 0.2, 0.9], [1.25, 2.3, 0.2, -0.9], [-0.7, 0.7, 0.5, 2.4], [0.7, 0.7, 0.5, -2.4], [0, 3.25, 0.2, 0]]);
     const cSp = spikes(chain, [[-0.35, 0.15, 0.1, 0.6], [-0.1, -0.35, 0.1, -0.8], [0.1, -0.8, 0.1, 0.7], [0.35, -1.25, 0.1, -0.6]]);
-    const colA = new THREE.Color(), colB = new THREE.Color(), tmpV = V3(); let fireAt = null, frostAt = null; const tmpW = V3(), LOCKP = V3(0, 2.35, 0);
+    const colA = new THREE.Color(), colB = new THREE.Color(), tmpV = V3(); let fireAt = null, frostAt = null, fWas = false, iWas = false, fCD = 0, iCD = 0; const tmpW = V3(), LOCKP = V3(0, 2.35, 0);
     // THE GAUNTLET. Four mouths in the walls. Left mouths breathe flame (answer with frost), right mouths grow ice (answer with fire). A mouth glows before it acts.
     const TR = [[-2.75, 2.75, 'flame'], [-2.75, 1.45, 'flame'], [2.75, 2.75, 'ice'], [2.75, 1.45, 'ice']].map(([x, y, kind]) => {
       const g = new THREE.Group(), fm = new THREE.MeshLambertMaterial({ color: 0x6a605a, emissive: 0 }), face = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.5), fm), mo = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), flat(0x08060a)); mo.position.set(0, -0.08, 0.26);
@@ -126,6 +126,7 @@ export default {
         const aim = (S, h, t, base) => { if (h && t && Math.hypot(t.x - h.pos.x, t.y - h.pos.y) > 0.45) S.dir.lerp(tmpV.set(t.x - h.pos.x, t.y - h.pos.y, 0).normalize(), Math.min(1, dt * 6)); else S.dir.lerp(tmpV.set(0, base, 0), Math.min(1, dt * 4)); };
         aim(flame, fire, fireAt, 1); aim(frost, frostH, frostAt, 0); fireAt = frostAt = null;
         emit(flame, fire, dt, tt, true); emit(frost, frostH, dt, tt, false);
+        if (live) { if (fire && fire.open && !fWas && (fCD -= 0) <= tt) { fCD = tt + 1.2; A.sample('fire', A.sfx.tap, 0.45); } if (frostH && frostH.open && !iWas && iCD <= tt) { iCD = tt + 1.2; A.sample('frost', A.sfx.tap, 0.45); } fWas = !!(fire && fire.open); iWas = !!(frostH && frostH.open); }
         if (fire) fireL.position.set(fire.pos.x, fire.pos.y + 0.3, fire.pos.z + 0.9); if (frostH) iceL.position.set(frostH.pos.x, frostH.pos.y + 0.2, frostH.pos.z + 0.9);
         fireL.intensity = flame.lv * (17 + 3 * Math.sin(tt * 17) + 2 * Math.sin(tt * 31)); iceL.intensity = frost.lv * 15; emberL.intensity = 3 + Math.sin(tt * 3);
         const fOn = fire && fire.open, iOn = frostH && frostH.open;
@@ -177,7 +178,7 @@ export default {
           IRON.emissive.setHex(FIRE).multiplyScalar(clamp(burn * 1.1, 0, 1) * 0.9); door.rotation.z = burn * 1.2;
           // fire and frost brought together: steam. It drives the Warden back and costs you some of the lock.
           steamCD -= dt; const together = fOn && iOn && Math.hypot(fire.pos.x - frostH.pos.x, fire.pos.y - frostH.pos.y) < 0.95; steamT = together && steamCD < 0 ? steamT + dt : 0;
-          if (steamT > 0.3) { steamT = 0; steamCD = 7; wz = Math.max(0, wz - 0.24); frozen = 1.3; burn = Math.max(0, burn - 0.07); E.shake(0.4); A.sample('hiss', A.sfx.solve, 1); const mx = (fire.pos.x + frostH.pos.x) / 2, my = (fire.pos.y + frostH.pos.y) / 2; puffs.forEach((q, i) => { const an = i / 14 * 6.283; q.age = 0; q.life = 1.3; q.x = mx; q.y = my; q.vx = Math.cos(an) * (1.5 + (i % 3) * 0.5); q.vy = Math.sin(an) * (1.2 + (i % 2) * 0.6) + 0.5; q.z = 1.2; q.o.visible = true; }); }
+          if (steamT > 0.3) { steamT = 0; steamCD = 7; wz = Math.max(0, wz - 0.24); frozen = 1.3; burn = Math.max(0, burn - 0.07); E.shake(0.4); A.sample('steam', A.sfx.solve, 1); const mx = (fire.pos.x + frostH.pos.x) / 2, my = (fire.pos.y + frostH.pos.y) / 2; puffs.forEach((q, i) => { const an = i / 14 * 6.283; q.age = 0; q.life = 1.3; q.x = mx; q.y = my; q.vx = Math.cos(an) * (1.5 + (i % 3) * 0.5); q.vy = Math.sin(an) * (1.2 + (i % 2) * 0.6) + 0.5; q.z = 1.2; q.o.visible = true; }); }
           if (wz > 0.55 && !steamTold) { steamTold = true; E.say('DV-24'); }
           if (wz >= 1) return E.end(false);
           if (burn >= 1) { A.sample('gong', A.sfx.solve, 0.9); frozen = 1.4; E.end(true); }

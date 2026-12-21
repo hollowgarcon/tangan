@@ -232,6 +232,11 @@ export default {
         if (jolt > 0.01) { jolt *= Math.pow(0.02, dt); E.cam.position.x += (Math.random() - 0.5) * 0.12 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.12 * jolt; }
       },
       get seq() { return SEQ; }, get eye() { return eyeOpen; },
+      // going again from where you fell: only the two places this box kills you
+      canJump: t => ['hide', 'blow', 'valve'].includes(t),
+      jump(to) { gone = false; warned = false; thing.scale.setScalar(1.7);
+        if (to === 'hide') { pass = 0; passT = 0; safe = 0; bad = 0; faked = false; thing.position.x = PC.x - 1.7; E.setStage('hide'); E.say('DS-04'); knock(); }
+        else { cyc = 10.9; eyeOpen = 0; thing.position.x = PC.x - 0.15; E.setStage('blow'); E.say('DS-14'); } },
       skip() {
         const st = E.stage;
         if (st === 'hatch') turn = 1440;

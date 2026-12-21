@@ -209,7 +209,7 @@ function updateHand(dt) {
 }
 
 /* ---------- what a room gets to work with ---------- */
-let idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
+let resumeAt = null, hintsUsed = 0, idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
 let sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
 const load = () => { try { return { solved: {}, ...JSON.parse(localStorage.getItem('tangan3') || '{}') }; } catch { return { solved: {} }; } };
 const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } catch {} };
@@ -264,11 +264,12 @@ export const E = {
   end(win, cause) {
     if (E.stage === 'won' || E.stage === 'lost') return;
     const o = win ? room.win : (room.deaths?.[cause] || room.lose), secs = Math.round(E.clock), steps = Object.keys(room.goal || {}), at = Math.max(0, steps.indexOf(lastStep)) + 1;
-    if (win) { const sv = load(); if (!sv.solved[room.id] || secs < sv.solved[room.id]) sv.solved[room.id] = secs; save(sv); } else if (!o.quiet) E.scare(o.scare ?? 0.7);
+    { const sv = load(); sv.tries = sv.tries || {}; sv.stats = sv.stats || {}; if (win) { if (!sv.solved[room.id] || secs < sv.solved[room.id]) sv.solved[room.id] = secs; sv.stats[room.id] = { t: secs, deaths: sv.tries[room.id] || 0, hints: hintsUsed }; sv.tries[room.id] = 0; } else sv.tries[room.id] = (sv.tries[room.id] || 0) + 1; save(sv); }
+    if (!win && !o.quiet) E.scare(o.scare ?? 0.7);
     E.setStage(win ? 'won' : 'lost'); $('story').classList.remove('on'); E.endT = performance.now(); $('hint').hidden = true; E.drop();
     if (o.line) setTimeout(() => room && E.say(o.line), o.lineDelay ?? 400);
-    const tm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, r = room;
-    E.after(o.delay ?? (win ? 5 : 3.2), () => { showCard(`<h1>${o.title}</h1><p class="tag">${o.tag}</p><p class="fine">${win ? `Opened in ${tm}` : `You lasted ${tm} \u00b7 step ${at} of ${steps.length}`}</p><div class="row"><button data-room="${r.id}">${win ? 'Play again' : 'Try again'}</button><button data-act="hub" class="ghost">Back to the shelf</button></div>`); $('card').classList.toggle('death', !win && !o.quiet); });
+    const tm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, r = room, fell = lastStep, canResume = !!R?.jump && at > 1 && (!R.canJump || R.canJump(fell));
+    E.after(o.delay ?? (win ? 5 : 3.2), () => { showCard(`<h1>${o.title}</h1><p class="tag">${o.tag}</p><p class="fine">${win ? `Opened in ${tm}` : `You lasted ${tm} \u00b7 step ${at} of ${steps.length}`}</p><div class="row">${!win && canResume ? `<button data-room="${r.id}" data-at="${fell}" data-clock="${secs}">From where you fell</button><button data-room="${r.id}" class="ghost">From the start</button>` : `<button data-room="${r.id}">${win ? 'Play again' : 'Try again'}</button>`}<button data-act="hub" class="ghost">Back to the shelf</button></div>`); $('card').classList.toggle('death', !win && !o.quiet); });
   },
 };
 function nudge() { const n = room?.nudge[E.stage]; if (!n) return; $('nudge').textContent = (input.mode === 'mouse' && n[2]) ? n[2] : n[1]; $('nudge').classList.add('on'); }
@@ -281,14 +282,34 @@ const HUBCSS = { uibg: 'transparent', night: '#0b0916', plum: '#3a2146', sogan: 
 function theme(c) { const s = document.documentElement.style; for (const k in c) s.setProperty('--' + k, c[k]); }
 const KEEPER = { 'LB-01': { text: 'Ah. A visitor, at this hour. Show me your hands. Both of them.' }, 'LB-02': { text: 'Good hands. Steady. Now close them, like you are holding something precious.' }, 'LB-03': { text: 'Every object on this shelf is a locked room. Pick one up, if you dare.' } };
 const keeper = id => A.say('lobby', id, KEEPER[id], { label: 'The Shopkeeper', silent: true });
+// The card you can keep: every box, how long it took, how many times it killed you, how many hints you asked for.
+function resultCard() {
+  const sv = load(), c = document.createElement('canvas'), W = 1200, H = 630; c.width = W; c.height = H; const x = c.getContext('2d'), list = ROOMS.filter(r => !r.intro);
+  x.fillStyle = '#120d0a'; x.fillRect(0, 0, W, H); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(226,160,63,${Math.random() * 0.05})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+  x.strokeStyle = '#e2a03f'; x.lineWidth = 2; x.strokeRect(28, 28, W - 56, H - 56); x.strokeRect(38, 38, W - 76, H - 76);
+  x.fillStyle = '#e2a03f'; x.font = '700 84px Georgia, serif'; x.textBaseline = 'alphabetic'; x.fillText('TANGAN', 84, 150); x.font = 'italic 26px Georgia, serif'; x.fillStyle = '#c9b48a'; x.fillText('six boxes, opened by hand', 88, 192);
+  const opened = list.filter(r => sv.solved[r.id]).length; x.textAlign = 'right'; x.font = '700 84px Georgia, serif'; x.fillStyle = '#f4ead0'; x.fillText(`${opened}/${list.length}`, W - 84, 150); x.font = '22px Georgia, serif'; x.fillStyle = '#c9b48a'; x.fillText('boxes opened', W - 86, 192);
+  x.font = '18px Georgia, serif'; x.fillStyle = '#8a7652'; let cx = 700; for (const h of ['TIME', 'DEATHS', 'HINTS']) { x.fillText(h, cx, 250); cx += 190; } x.textAlign = 'left';
+  list.forEach((r, i) => { const y = 292 + i * 45, st = sv.stats?.[r.id], t = sv.solved[r.id], hid = r.secret && !t; x.fillStyle = t ? '#f4ead0' : '#5a4a36'; x.font = '30px Georgia, serif'; x.fillText(hid ? '?  ?  ?' : r.title, 88, y);
+    x.textAlign = 'right'; x.font = '30px Georgia, serif'; const cols = t ? [`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, st ? String(st.deaths) : '\u2013', st ? String(st.hints) : '\u2013'] : ['\u2013', '\u2013', '\u2013']; cols.forEach((v, k) => x.fillText(v, 700 + k * 190, y)); x.textAlign = 'left';
+    x.fillStyle = 'rgba(226,160,63,0.18)'; x.fillRect(88, y + 14, W - 176, 1); });
+  x.fillStyle = '#8a7652'; x.font = 'italic 20px Georgia, serif'; x.fillText('Played with a webcam and two hands. No controller.', 88, H - 64);
+  return c.toDataURL('image/png');
+}
+function showResult(ending) {
+  const url = resultCard();
+  showCard(`${ending ? '<h1>The shop is yours</h1><p class="tag">The lamp is still lit. The shelf is empty. The shopkeeper has left his key on the counter, and gone wherever he goes in the daytime.</p>' : '<h1 class="small">Your card</h1>'}<img src="${url}" alt="Your TANGAN results" style="width:min(86vw,720px);border-radius:6px;display:block;margin:10px auto">
+    <div class="row"><a href="${url}" download="tangan.png"><button type="button">Save the picture</button></a><button data-act="hub" class="ghost">Back to the shelf</button></div>`);
+}
 function hub(first) {
   paused = false; $('exit').hidden = true; clearLabels();
   timers.forEach(clearTimeout); timers = []; A.stopMusic(); A.stopVoice(); R = null; room = null; E.stage = 'hub'; $('hint').hidden = true; $('nudge').classList.remove('on'); $('subs').classList.remove('on'); $('goal').classList.remove('on'); $('story').classList.remove('on');
   theme(HUBCSS); $('card').classList.remove('death');
+  { const sv0 = load(), sec = ROOMS.find(r => r.secret); if (sec && sv0.solved[sec.id] && !sv0.ended && E.stage !== 'hub') { sv0.ended = true; save(sv0); E.stage = 'hub'; return showResult(true); } }   // the first time every box is open, the game says so
   const MAIN = ROOMS.filter(r => !r.secret && !r.intro), SECRET = ROOMS.find(r => r.secret), sv = load(), n = MAIN.filter(r => sv.solved[r.id]).length, all = n === MAIN.length, t = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   showCard(`<h1>TANGAN</h1><p class="tag">${SECRET && sv.solved[SECRET.id] ? 'Every box is open. The shop is yours.' : all ? 'The shelf is empty. The shopkeeper has put one more box on the counter.' : n ? `${n} of ${MAIN.length} boxes opened. The shopkeeper is watching your hands.` : 'A shop that is only open at night. Five boxes on a shelf. Each one is a locked room.'}</p>
     <div class="row shelf${ready() ? '' : ' nocam'}">${MAIN.map(r => `<button data-room="${r.id}" class="${sv.solved[r.id] ? 'done' : ''}">${r.title}<small>${sv.solved[r.id] ? 'opened \u00b7 ' + t(sv.solved[r.id]) : r.tag}</small></button>`).join('')}${SECRET ? (all ? `<button data-room="${SECRET.id}" class="sixth ${sv.solved[SECRET.id] ? 'done' : ''}">${SECRET.title}<small>${sv.solved[SECRET.id] ? 'opened \u00b7 ' + t(sv.solved[SECRET.id]) : SECRET.tag}</small></button>` : `<button class="locked" data-act="peek">\u00b7 \u00b7 \u00b7<small>${MAIN.length - n} to go</small></button>`) : ''}</div>
-    <div class="row"><button data-act="cam" class="${ready() ? 'ghost' : 'big'}" id="camBtn">${input.mode === 'hand' ? 'Camera is on' : 'Turn on your camera'}</button><button data-act="tut" class="ghost"${ready() ? '' : ' hidden'} id="tutBtn">Show me how</button></div>
+    <div class="row"><button data-act="cam" class="${ready() ? 'ghost' : 'big'}" id="camBtn">${input.mode === 'hand' ? 'Camera is on' : 'Turn on your camera'}</button>${n ? '<button data-act="card" class="ghost">Your card</button>' : ''}<button data-act="tut" class="ghost"${ready() ? '' : ' hidden'} id="tutBtn">Show me how</button></div>
     <p class="fine" id="status">${input.mode === 'hand' ? 'Sit an arm\u2019s length from the screen and pick a box.' : MOUSE_OK ? 'Test mode: the mouse is your hand. Hold to grab, \u2191 / \u2193 to reach in, keys 1\u20135 for fingers, Space for a second hand.' : 'TANGAN is played with your hands. Turn on your camera to pick up a box. Nothing is recorded or sent anywhere.'}</p>`);
   A.skin({}); ['shopbell', 'scare', 'seal'].forEach(n => A.sample(n, null, 0));
   if (!first) { A.unlock(); A.sample('shopbell', null, 0.6); A.music('shop', 0.3, 'none'); keeper('LB-03'); }
@@ -315,7 +336,7 @@ function applyLook() {
   { const c = new THREE.Color(room.acc || '#ff0000'); post.uniforms.acc.value.set(c.r, c.g, c.b); }
   post.uniforms.mode.value = room.look; resize();
 }
-function startRoom(id) {
+function startRoom(id, at, clock) {
   if (!ready()) return hub(true);
   timers.forEach(clearTimeout); timers = []; A.unlock(); A.stopVoice();
   room = ROOMS.find(r => r.id === id);
@@ -327,9 +348,12 @@ function startRoom(id) {
   cam.position.set(...room.cam.pos);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
+  const back = resumeAt && R.jump ? resumeAt : null; resumeAt = null; if (!back) hintsUsed = 0;
   $('card').classList.add('off'); $('card').classList.remove('death'); $('hint').hidden = false; $('exit').hidden = false; paused = false; clearInterval(tutTimer); jolt = 0; flash = 0; lastStep = room.first;
   const st = $('story'); st.innerHTML = `<b>${room.title}</b>${room.story || ''}`; st.classList.add('on'); clearTimeout(st._t); st._t = setTimeout(() => st.classList.remove('on'), 13000);
   A.music(room.music || room.id, 0.45, room.music || room.id);
+  // going again from where you fell: the box's opening is skipped, and the clock carries on from where it stopped
+  if (back) { timers.forEach(clearTimeout); timers = []; st.classList.remove('on'); E.clock = back[1]; R.jump(back[0]); lastStep = back[0]; }
 }
 export function boot(rooms) {
   ROOMS = rooms; initMouse(); resize(); hub(true);
@@ -337,7 +361,8 @@ export function boot(rooms) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'tut') return ready() ? tutorial(null) : null;
     if (b.dataset.act === 'skiptut') return tutorial.done();
-    if (b.dataset.room) { if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } return (!load().tut && E.stage === 'hub') ? tutorial(b.dataset.room) : startRoom(b.dataset.room); }
+    if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } return (!load().tut && E.stage === 'hub') ? tutorial(b.dataset.room) : startRoom(b.dataset.room); }
+    if (b.dataset.act === 'card') return showResult(false);
     if (b.dataset.act === 'peek') { if (TEST && ++peeks >= 3) { peeks = 0; const x = ROOMS.find(r => r.secret); if (x) startRoom(x.id); } else A.sfx.tap(); return; }
     if (b.dataset.act === 'resume') return resume();
     if (b.dataset.act === 'hub') return hub();
@@ -350,7 +375,7 @@ export function boot(rooms) {
   $('exit').addEventListener('click', askLeave);
   addEventListener('keydown', e => { if (TEST && e.key === '6' && !R && E.stage === 'hub' && !document.querySelector('.lesson')) { const x = ROOMS.find(r => r.secret); if (x) { A.unlock(); startRoom(x.id); } }
     if (e.key === 'Escape') { if (R) askLeave(); else if (tutorial.done && !$('card').classList.contains('off') && document.querySelector('.lesson')) tutorial.done(); } });
-  $('hint').addEventListener('click', () => { hintTier = Math.min(1, hintTier + ($('nudge').classList.contains('on') ? 1 : 0)); nudge(hintTier); idle = 0; });
+  $('hint').addEventListener('click', () => { hintsUsed++; hintTier = Math.min(1, hintTier + ($('nudge').classList.contains('on') ? 1 : 0)); nudge(hintTier); idle = 0; });
   window.T3 = { get stage() { return E.stage; }, HP, input, E, get R() { return R; }, skip: () => R?.skip(), start: startRoom };
   let last = performance.now(), seen = 0, cal = false;
   const look = V3();

@@ -218,14 +218,14 @@ export default {
       }
       if (st === 'enrol' && want > 0) {
         const n = input.grasp ? 0 : input.fingers;
-        if (n === want) { E.progress(); if ((askT += dt) > 1.1) { A.sfx.beep(); flash = 0.3; enI++; if (enI >= 3) endEnrol(); else showAsk(ENR[enI]); } } else askT = Math.max(0, askT - dt * 2);
+        if (n === want) { E.progress(); if ((askT += dt) > 1.1) { A.sample('shutter', A.sfx.beep, 0.7); flash = 0.3; enI++; if (enI >= 3) endEnrol(); else showAsk(ENR[enI]); } } else askT = Math.max(0, askT - dt * 2);
         ask.forEach((m, i) => { m.scale.y = i < want ? 1 + 0.5 * clamp(askT / 1.1, 0, 1) : 1; });
       }
       if (st === 'cam' && want === -1) {   // your move: any number it has no film of
         const n = input.grasp ? 0 : input.fingers; clipT += dt; if (clipN && clipT > 1.8) clipN = 0;
         if (n >= 1 && n <= 5 && !used[n] && !clipN) { E.progress(); if ((askT += dt) > 0.6) { askT = 0;
-            if (ENR.includes(n)) { clipN = n; clipT = 0; breachT += 0.14; A.sfx.wrong(); E.shake(0.3); if (!toldAns) { toldAns = true; E.say('HS-23'); } }   // it has that one: your own hand answers from the other screen
-            else { used[n] = true; wins++; breachT = Math.max(0, breachT - 0.2); glitch = 0.9; flash = 0.5; A.sfx.beep(); if (wins >= 2) { want = 0; A.sfx.solve(); E.after(1.2, startLive); } } } }
+            if (ENR.includes(n)) { clipN = n; clipT = 0; breachT += 0.14; A.sample('glitch', A.sfx.wrong, 0.8); E.shake(0.3); if (!toldAns) { toldAns = true; E.say('HS-23'); } }   // it has that one: your own hand answers from the other screen
+            else { used[n] = true; wins++; breachT = Math.max(0, breachT - 0.2); glitch = 0.9; flash = 0.5; A.sample('glitch', A.sfx.beep, 0.6, 1.4); if (wins >= 2) { want = 0; A.sfx.solve(); E.after(1.2, startLive); } } } }
         else askT = Math.max(0, askT - dt * 2);
       }
       if (st === 'live') {
@@ -263,6 +263,7 @@ export default {
         stars.visible = false; key.position.x = 0.5 + HP.x * 0.6; key.position.y = 2.2 + HP.y * 0.3;
         if (E.stage === 'won') { stars.position.y -= dt * 0.6; E.lift = Math.min(0.35, E.lift + dt * 0.06); }
       },
+      canJump: t => ['enrol', 'scan', 'cam', 'live'].includes(t),
       jump(to) { const hide = () => { plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); }; if (to === 'enrol') { hide(); startEnrol(); } else if (to === 'scan') { hide(); TL.g.visible = true; E.setStage('scan'); } else if (to === 'cam' || to === 'live') { hide(); startCam(); if (to === 'live') E.after(0.5, () => { want = 0; startLive(); }); } },
       skip() {
         const st = E.stage;
