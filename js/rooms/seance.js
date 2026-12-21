@@ -279,7 +279,7 @@ export default {
         else if (st === 'name') { ni = NAME.length; E.setStage('bye'); }
         else if (st === 'bye') byeT = 7;
         else if (st === 'pause' && !UP.on) goUp();
-        else if (st === 'stairs') UP.climb = 1;
+        else if (st === 'stairs') { UP.climb = 1; UP.told = true; E.setStage('box'); E.say('AS-21'); }
         else if (st === 'box') { UP.wound = 1; UP.calm = 99; }
         else if (st === 'ring') { UP.rings = 3; UP.ring = 0; E.fade = 1; E.setStage('give'); E.say('AS-23'); }
         else if (st === 'give') { UP.doll.position.copy(PILLOW); UP.carry = false; UP.placed = true; }
