@@ -14,28 +14,31 @@ const LINES = {
   'DS-15': { v: 'hale', text: 'Tanks are primed! Open the main blow valve. Spin it, as fast as you can!' },
   'DS-16': { v: 'hale', text: 'Kestrel, we have you on the surface. Welcome back.' },
   'DS-20': { v: 'hale', text: 'The blow did nothing. Your aft tanks are open to the sea. There is an escape trunk at the stern, Kestrel. You will have to go to it.' },
-  'DS-21': { v: 'hale', text: 'Pull yourself along the pipe. Hand over hand. If you hear it in the water with you, cover your eyes, and hold on.' },
+  'DS-21': { v: 'hale', text: 'It is in the passage with you. It cannot see, Kestrel. It goes to light. Throw a flare to one side, and pull yourself along the other.' },
+  'DS-25': { v: 'hale', text: 'That was the last one. Shut your eyes. Hold your breath. Let it go by.' },
+  'DS-26': { v: 'hale', text: 'Out through the hatch, Kestrel. Do not stop, and do not look down.' },
   'DS-22': { v: 'hale', text: 'Engine room. One of the crew has the trunk key on his belt. Your torch is dying, Kestrel. Do not light it more than you must.' },
   'DS-23': { v: 'hale', text: 'It is at the door. Hold it shut. Both hands. Hold it!' },
   'DS-24': { v: 'seahawk', text: 'Kestrel, this is Seahawk actual. We have had no contact with you for six hours. There is no Lieutenant Hale aboard this ship. Who have you been talking to?' },
   'DS-06': { v: 'hale', text: 'Kestrel? Kestrel, respond\u2026' },
 };
 const NUDGE = {
-  crawl: ['', 'Close your hand, pull it toward you (down, or back from the screen), open it, reach forward and do it again. The bar at the bottom fills as you go. If you hear it, cover your camera with your palm.', 'Press, drag down, release, repeat. Hold H to cover your eyes.'],
+  out: ['', 'Reach toward the screen to go through the hatch.', 'Press \u2191 to reach in.'],
+  crawl: ['', 'Close your hand low on the screen to take a flare. Move it to one side and open your hand: the thing follows the light. Then pull yourself along the pipe on the other side: close, pull toward you, open.', 'Press at the bottom of the screen, drag to one side and release. Then press on the other side and drag down, a few times. Hold E to shut your eyes.'],
   room: ['', 'Five bodies lie across the room, left to right. Move a closed hand over one and hold it there to search it: the pulse quickens when you are over one. Opening your hand flashes the torch, and every flash brings it closer.', 'Hold the button and hover over a body to search it. Release to flash the torch.'],
   door: ['', 'Hold your open palm up and push it toward the screen, as if leaning on the door. Keep it there. Two hands hold it faster.', 'Hold the up arrow to push.'],
   trunk: ['', 'Close your hand and pull it toward you, then open it. Three pulls open the hatch: the three lights count them.', 'Press at the top and drag down. Three times.'],
   hatch: ['', 'Grab the wheel on the hatch and wind it clockwise. A closed hand gives no light. A second hand could hold one.', 'Hold the button on the wheel and drag in clockwise circles.'],
   fuses: ['', 'Sweep the torch around. Carry each fuse to the panel above the levers.'],
   radio: ['', 'Grab the radio knob and turn it until the static dies, then hold it there.', 'Hold the button on the knob and drag in slow circles until the static dies.'],
-  hide: ['', 'Put your palm flat over your camera, and keep it there until you hear the sonar ping. The second time, listen to the pitch: one of the pings is not ours.', 'Hold H to cover the camera.'],
+  hide: ['', 'Shut your eyes (or put your palm flat over your camera) and keep them shut until you hear the sonar ping. The second time, listen to the pitch: one of the pings is not ours.', 'Hold E to shut your eyes.'],
   blow: ['', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, close your hand.', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, hold the button down.'],
   valve: ['', 'Grab the small wheel on the right and spin it clockwise.', 'Hold the button on the small wheel and drag in fast clockwise circles.'],
 };
 const GOAL = {
-  crawl: 'Close your hand. Pull toward you. Open. Reach. Again.', room: 'Closed hand: search. Open hand: light. It moves when you look.', door: 'Hold the door.', trunk: 'Close your hand and pull. Three times.',
+  out: 'Out. Through the hatch.', crawl: 'It goes to light.', room: 'Closed hand: search. Open hand: light. It moves when you look.', door: 'Hold the door.', trunk: 'Close your hand and pull. Three times.',
   hatch: 'The sea is coming in through the hatch.', fuses: 'Three fuses blew out of the panel. Your open hand is the only light.', radio: 'The surface is fading into static.',
-  hide: 'It is at the glass. Cover your camera with your hand. Do not look until the ping.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
+  hide: 'It is at the glass. Shut your eyes. Do not look until the ping.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
 };
 export default {
   handStyle: { th: 1.5, cuff: true, op: 1 }, id: 'sub', title: 'Depth 300', tag: 'survival horror', first: 'hatch', total: 9999, look: 1, px: 3,
@@ -53,7 +56,7 @@ export default {
     crush: { title: 'Crush depth', tag: 'Wrong tanks, twice. The Kestrel folded like paper.', line: 'DS-06', lineDelay: 1800, scare: 0.9, delay: 3.2 },
   },
   build(E) {
-    E.sigil(0.42, -3.1, 3.2, 0.13, '#ffffff', true);          // only the torch will find it
+    const mark = E.sigil(0.42, -3.1, 3.2, 0.13, '#ffffff', true);          // only the torch will find it
     const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, PRE = new Set(scene.children);
     // surfaces carry a faint glow of their own so the hull reads beyond the torch beam
     const STEEL = mat(0x5a6a66, { emissive: 0x1c3a30 }), DARK = mat(0x2a3432, { emissive: 0x0c1c17 }), BRASS = mat(0x9a8a50, { emissive: 0x2c3a22 }), RED = new THREE.MeshBasicMaterial({ color: 0xff0000 });
@@ -181,12 +184,12 @@ export default {
         passT += dt; thing.position.x = PC.x - 1.5 + clamp(passT / 5, 0, 1) * 1.5 + Math.sin(tt * 0.7) * 0.12;
         spd += (HV.length() - spd) * Math.min(1, dt * 4);        // smoothed, so a trembling hand or trackpad is forgiven
         // You hide by putting your palm over the real camera. The screen goes black with you. (A dark, still fist also counts, in case the lens will not go dark.)
-        const blind = input.covered, dark = blind || (input.grasp && !E.other.on), still = spd < 1.6, ok = blind || (input.present && dark && still);
+        const blind = E.eyes.hidden, dark = blind || (input.grasp && !E.other.on), still = spd < 1.6, ok = blind || (input.present && dark && still);
         E.fadeRate = 14; E.fade = blind ? 0 : 1; if (blind && (blindT -= dt) < 0) { blindT = 1.1 + Math.random() * 1.6; knock(); if (Math.random() < 0.5) A.sample('heartbeat', null, 0.7); }
         torchOn += ((dark ? 0 : 1) - torchOn) * Math.min(1, dt * 10);
         if (ok) { safe += dt; bad = 0; E.progress(); if (pass && !faked && safe > 3.6) { faked = true; A.sample('sonar', A.sfx.ping, 0.8, 0.8); } }   // the second time, it has learned what you wait for. Its ping is a shade too low.
         else if (passT > 7) {                                  // it takes its time arriving; then it starts to notice
-          bad += dt; safe = Math.max(0, safe - dt * 2);
+          bad += dt / E.mercy; safe = Math.max(0, safe - dt * 2);
           if (bad > 1.6) { bad = 0; thing.userData.eye.material = RED; E.tell(1); if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } else { warned = true; E.scare(0.45); thing.scale.multiplyScalar(1.35); } E.after(1.2, () => thing.userData.eye.material = WHITE); }
         }
         thing.userData.eye.scale.setScalar(1 + (ok ? 0 : 0.5) + 0.15 * Math.sin(tt * 6));
@@ -204,7 +207,7 @@ export default {
         if (watching && !wasWatching) A.sample('eye', null, 0.9); wasWatching = watching;
         eyeOpen += ((watching ? 1 : 0) - eyeOpen) * Math.min(1, dt * (watching ? 2.2 : 6));
         thing.position.x = PC.x - 0.15 + Math.sin(tt * 0.6) * 0.05; thing.userData.eye.scale.set(1.7, 0.12 + eyeOpen * 1.6, 1);
-        if (eyeOpen > 0.85 && torchOn > 0.5) { lit += dt; if (lit > 0.7) { lit = 0; thing.userData.eye.material = RED; if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } warned = true; cyc = 10.8; E.scare(0.5); E.goal('It saw your light. Close your hand when its eye opens.'); E.after(1.2, () => thing.userData.eye.material = WHITE); } } else lit = Math.max(0, lit - dt);
+        if (eyeOpen > 0.85 && torchOn > 0.5) { lit += dt; if (lit > 0.7 * E.mercy) { lit = 0; thing.userData.eye.material = RED; if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } warned = true; cyc = 10.8; E.scare(0.5); E.goal('It saw your light. Close your hand when its eye opens.'); E.after(1.2, () => thing.userData.eye.material = WHITE); } } else lit = Math.max(0, lit - dt);
         leverAge = input.grasp ? leverAge + dt : 0; if (input.grasp && leverAge < 0.55 && !pull) { const l = levers.find(l => !l.down && Math.hypot(HP.x - l.x, HP.y - l.h.position.y) < 0.4); if (l) { pull = { l, y0: HP.y, h0: l.h.position.y }; A.sample('clank', A.sfx.tap, 0.25, 1.7); E.progress(); } }
         if (pull) {
           pull.l.h.position.y = clamp(pull.h0 + (HP.y - pull.y0), 0.62, 1.3);
@@ -220,7 +223,7 @@ export default {
         if (dA > 0) { vturn += dA * 57.3; E.progress(); if (vturn - lastGrind > 90) { lastGrind = vturn; A.sample('wheel', A.sfx.grind, 0.6, 1.3); } }
         valve.rotation.z = -vturn / 57.3;
         pound -= dt; if (pound < 0) { pound = 1.1 + Math.random() * 0.9; A.sample('thump', A.sfx.thud, 0.9); E.shake(0.5); thing.userData.eye.material = RED; thing.userData.eye.scale.setScalar(2.2); thing.scale.setScalar(1.7 + vturn / 720); }
-        if (vturn >= 720) { A.sample('blow', A.sfx.rumble); gone = true; E.setStage('pause'); E.say('DS-20'); E.after(9, goAft); }
+        if (vturn >= 720) { A.sample('blow', A.sfx.rumble); gone = true; E.setStage('pause'); E.say('DS-20'); E.after(8.6, leave); }
       }
       if (st === 'blow') {
         levers.forEach(l => { if (!l.down && (!pull || pull.l !== l)) l.h.position.y += (1.3 - l.h.position.y) * Math.min(1, dt * 8); });
@@ -244,53 +247,117 @@ export default {
       g.rotation.y = i * 1.3; return { g, x, z, done: false }; });
     AFT.keyAt = Math.floor(Math.random() * 5);
     AFT.cr = E.seaThing({ skin: 0x7ab8a0, light: 0xb8ffe0 }); AFT.it = AFT.cr.g; AFT.it.visible = false; scene.add(AFT.it);
-    AFT.door = aPut(new THREE.Group(), 0, 0, 0); AFT.door.visible = false; { aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -0.6, AFT.door); AFT.slab = aPut(new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.25), aM(0x9abaa8)), 0, 2.0, -0.4, AFT.door); AFT.port = aPut(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), aB(0x020807)), 0, 2.75, -0.26, AFT.door); aPut(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 6, 20), aM(0xb8d8c8)), 0, 2.75, -0.25, AFT.door); AFT.bar = aPut(new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), aB(0xd6ffe6)), 0, 0.45, 0.6, AFT.door); }
-    AFT.hatch = aPut(new THREE.Group(), 0, 0, 0); AFT.hatch.visible = false; { aPut(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 5, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x6a8a7a, side: THREE.BackSide })), 0, 2.4, 0, AFT.hatch); AFT.wheel = aPut(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 22), aM(0xd6ffe6)), 0, 3.3, 0.3, AFT.hatch); for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.06), aM(0xd6ffe6)); sp.rotation.z = k * 1.047; AFT.wheel.add(sp); } }
+    AFT.door = aPut(new THREE.Group(), 0, 0, 0); AFT.door.visible = false; { aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -0.6, AFT.door); AFT.slab = aPut(new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.25), aM(0x9abaa8)), 0, 2.0, -0.4, AFT.door); AFT.port = aPut(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), aB(0x020807)), 0, 2.75, -0.26, AFT.door); aPut(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 6, 20), aM(0xb8d8c8)), 0, 2.75, -0.25, AFT.door); AFT.bar = aPut(new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), aB(0xd6ffe6)), 0, 0.45, 0.6, AFT.door);
+      const rv = new THREE.SphereGeometry(0.05, 8, 6), RM = aM(0xd8f0e4), DK = aM(0x3a5a4c); for (let k = 0; k < 9; k++) for (const x of [-1.15, 1.15]) aPut(new THREE.Mesh(rv, RM), x, -1.6 + k * 0.4, 0.14, AFT.slab); for (let k = 0; k < 6; k++) for (const y of [-1.65, 1.65]) aPut(new THREE.Mesh(rv, RM), -0.95 + k * 0.38, y, 0.14, AFT.slab);
+      for (const y of [-0.55, -1.1]) aPut(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 0.1), DK), 0, y, 0.15, AFT.slab); for (const y of [1.1, -0.2, -1.4]) { const h = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 10), DK), -1.36, y, 0.05, AFT.slab); h.castShadow = false; aPut(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.1), DK), -1.1, y, 0.16, AFT.slab); }
+      const lv = aPut(new THREE.Group(), 0.85, -0.1, 0.2, AFT.slab); aPut(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), RM), 0, -0.3, 0, lv); lv.rotation.z = 0.5; aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 12), DK), 0, 0, 0, lv).rotation.x = Math.PI / 2; AFT.dogs = lv;
+      for (let k = 0; k < 7; k++) aPut(new THREE.Mesh(new THREE.BoxGeometry(0.16, 8, 0.2), aM(0x4a6a5a)), -4.8 + k * 1.6, 3, -0.56, AFT.door); for (const y of [4.1, 0.15]) { const pp = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 14, 8), aM(0x8aaa98)), 0, y, -0.35, AFT.door); pp.rotation.z = Math.PI / 2; } }
+    AFT.hatch = aPut(new THREE.Group(), 0, 0, 0); AFT.hatch.visible = false; { aPut(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 5, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x6a8a7a, side: THREE.BackSide })), 0, 2.4, 0, AFT.hatch); AFT.wheel = aPut(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 22), aM(0xd6ffe6)), 0, 3.3, 0.3, AFT.hatch); for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.06), aM(0xd6ffe6)); sp.rotation.z = k * 1.047; AFT.wheel.add(sp); }
+      for (const sx of [-1, 1]) aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 8), aM(0xb8d8c8)), sx * 0.45, 1.8, -1.2, AFT.hatch); for (let k = 0; k < 8; k++) { const r = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 8), aM(0xb8d8c8)), 0, 0.2 + k * 0.42, -1.2, AFT.hatch); r.rotation.z = Math.PI / 2; } for (let k = 0; k < 4; k++) { const r = aPut(new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.06, 6, 34), aM(0x9abaa8)), 0, 0.5 + k * 1.1, 0, AFT.hatch); r.rotation.x = Math.PI / 2; }
+      const lid = aPut(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.18, 26), aM(0xa8c8b8)), 0, 3.3, 0.12, AFT.hatch); lid.rotation.x = Math.PI / 2; for (let k = 0; k < 14; k++) aPut(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), aM(0xd8f0e4)), Math.cos(k / 14 * 6.283) * 0.95, 3.3 + Math.sin(k / 14 * 6.283) * 0.95, 0.22, AFT.hatch); }
     AFT.amb = new THREE.HemisphereLight(0x3fd08a, 0x000000, 0.05); AFT.torch = new THREE.PointLight(0xd6ffe6, 0, 9, 1.5); AFT.g.add(AFT.amb, AFT.torch);
     const lungeNow = cause => { AFT.scream = 1.3; A.sample('sea_shriek', () => A.sample('shriek', null, 1), 1); A.sample('lunge', null, 1); E.scare(1); E.shake(1); E.die(cause); };
-    function goAft() { if (AFT.on) return; AFT.on = true; gone = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== AFT.g && c !== AFT.it) c.visible = false; }); AFT.g.visible = true; E.fade = 1; E.fadeRate = 0; E.setStage('crawl'); E.say('DS-21'); }
-    function aftPlay(dt, tt, st) {
-      const open = input.present && !input.grasp && !input.covered;
-      if (st === 'crawl') {
-        if (input.grasp && input.present) { if (AFT.grip == null) { AFT.grip = [HP.y, HP.z]; A.sample('clank', A.sfx.tap, 0.4); } const d = Math.max(0, AFT.grip[0] - HP.y) + Math.max(0, HP.z - AFT.grip[1]) * 2.2; if (d > 0) { AFT.go += d / 15; AFT.pulled = 1; E.progress(); } AFT.grip = [HP.y, HP.z]; }
-        else { AFT.grip = null; }   // nothing is lost by letting go: you only ever move forward
-        if (!AFT.passed && AFT.go > 0.45) { AFT.warn += dt; if (AFT.warn < 0.1) { A.sample('knock', null, 1); A.sample('heartbeat', null, 1); E.goal('It is in the water with you. Cover your eyes.'); }
-          if (input.covered || !input.present) { AFT.hidT += dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.8) A.sample(Math.random() < 0.5 ? 'scrape' : 'thump', null, 0.8); if (AFT.hidT > 5) { AFT.passed = true; A.sample('sonar', A.sfx.ping); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; }); E.goal(GOAL.crawl); } }
-          else { E.fade = 1; if (AFT.warn > 3.2 + AFT.hidT) return lungeNow('taken'); } }
-        if (AFT.go >= 1) { AFT.tun.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.cool = 2; AFT.wasOpen = true; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.visible = true; }   // in the dark you can see one small light, bobbing. It is not a lamp.
+    // OUT THROUGH THE HATCH. The wheel you wound shut turns back by itself, the lid swings, and behind it there is no light at all.
+    const hole = new THREE.Group(); hole.position.set(HC.x, HC.y, 0.2); hole.visible = false; scene.add(hole); { const h = new THREE.Mesh(new THREE.CircleGeometry(0.95, 30), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.add(h); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.09, 8, 34), BRASS); rim.position.z = 0.03; hole.add(rim);
+      hole.userData.lid = new THREE.Group(); hole.userData.lid.position.set(-0.95, 0, 0.05); hole.add(hole.userData.lid); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.14, 26), STEEL); l.rotation.x = Math.PI / 2; l.position.x = 0.95; hole.userData.lid.add(l); }
+    function leave() { if (AFT.on || AFT.leaving) return; AFT.leaving = true; gone = true; E.setStage('out'); E.say('DS-26'); hole.visible = true; wheel.visible = false; A.sample('wheel', A.sfx.grind, 0.9, 0.8); A.sample('descend', null, 0);
+      const c = E.cam.position; let swung = 0; E.through({ dur: 6.5, push: () => input.present && HP.z < 0.75, out: [[[c.x, c.y, c.z], [0, 1.75, 0]], [[-0.7, 1.95, 4.6], [HC.x, HC.y, 0]], [[HC.x + 0.1, HC.y, 1.7], [HC.x, HC.y, -2]], [[HC.x, HC.y, 0.45], [HC.x, HC.y, -4]]],
+        step: k => { const w = clamp(k / 0.35, 0, 1); hole.userData.lid.rotation.y = -w * w * (3 - 2 * w) * 2.1; if (w > 0.05 && !swung) { swung = 1; A.sample('creak', A.sfx.grind, 0.9, 0.7); } if (k > 0.8 && swung === 1) { swung = 2; A.sample('descend', A.sfx.rumble, 1); } },
+        swap: () => { goAft(true); }, in: [[[0, 1.9, 12.5], [0, 1.9, -6]], [[0.2, 2.1, 9.5], [0, 1.8, -4]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]], durIn: 3.6 }); }
+    function goAft(moving) { if (AFT.on) return; AFT.on = true; gone = true; mark.visible = false; scene.children.forEach(c => { if (!PRE.has(c) && c !== AFT.g && c !== AFT.it) c.visible = false; }); AFT.g.visible = true; E.fade = 1; E.fadeRate = 0; if (!moving) E.travel({ path: [[[0.2, 2.1, 10], [0, 1.8, -4]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]], dur: 1.6, at: 9 }); E.setStage('crawl'); E.say('DS-21'); FL.next(0); }
+
+    // FLARES. It cannot see, but it can find a light. Three times it is in the passage in front of you. Take a flare, throw it to one side, and go by on the other while it feeds.
+    // The third flare is a dud. Then all you can do is not look.
+    const FL = { i: 0, st: 'none', t: 0, side: 0, p: 0, near: 0, sticks: [], pull: null, x: 0, z: -6, y: 1.7, flick: 1, warned: false };
+    { FL.box = aPut(new THREE.Group(), 0, 0.62, 1.7); const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 0.4), aM(0x6a8a7a)); FL.box.add(b); for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 10), aB(0xff0000)); f.position.set(-0.28 + k * 0.28, 0.26, 0); f.rotation.z = (k - 1) * -0.12; FL.box.add(f); FL.sticks.push(f); }
+      FL.f = aPut(new THREE.Group(), 0, 0, 0); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 10), aB(0xff0000)); FL.f.add(st); FL.tip = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), aB(0xffffff)); FL.tip.position.y = 0.3; FL.f.add(FL.tip); FL.f.visible = false;
+      FL.halo = aPut(new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.3, depthWrite: false })), 0, 0, 0); FL.halo.visible = false;
+      FL.light = new THREE.PointLight(0xff3020, 0, 16, 1.2); AFT.g.add(FL.light); FL.sparks = Array.from({ length: 16 }, (_, k) => { const m = aPut(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.035), aB(k % 3 ? 0xff0000 : 0xffffff)), 0, 0, 0); m.visible = false; return { m, t: k / 16, a: k * 2.4 }; });
+      // the two pipes you can go along, one on each wall, with collars to take hold of
+      FL.pipes = [-1, 1].map(sx => { const g = aPut(new THREE.Group(), 0, 0, 0, AFT.tun), mt = aM(0x9abaa8), p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 40, 8), mt); p.rotation.x = Math.PI / 2; p.position.set(sx * 1.9, 1.95, -14); g.add(p); for (let k = 0; k < 30; k++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 12), mt); c.position.set(sx * 1.9, 1.95, 4 - k * 1.2); g.add(c); } return { g, mt, sx }; }); AFT.pipe.visible = false; AFT.tun.children.filter(c => c.geometry?.type === 'TorusGeometry' && Math.abs(c.position.y - 3.05) < 0.01).forEach(c => { c.visible = false; }); AFT.grab.visible = false; }
+    ['flare', 'creak', 'sea_breath'].forEach(n => A.sample(n, null, 0));
+    FL.next = i => { FL.i = i; FL.p = 0; FL.st = 'lurk'; FL.t = 0; FL.z = -7.5; FL.x = 0; FL.f.visible = false; FL.sticks.forEach((f, k) => { f.visible = k >= i; }); AFT.it.visible = true; E.goal(i === 0 ? GOAL.crawl : i === 1 ? 'It is ahead of you again.' : 'One flare left.'); E.show(i === 0 ? 2.5 : 5); };
+    FL.brush = () => { E.shake(0.8); A.sample('thump', null, 1); A.sample('sea_breath', null, 1); E.scare(0.5); };
+    function flarePlay(dt, tt) {
+      FL.t += dt; const M = E.mercy;
+      if (FL.st === 'lurk') { FL.z += (-6 - FL.z) * Math.min(1, dt * 0.8); FL.x = Math.sin(tt * 0.6) * 0.7;
+        if (input.present && input.justGrasped || (input.grasp && HP.y < 1.3)) { if (HP.y < 2.0) { FL.st = 'held'; FL.t = 0; FL.near = 0; FL.sticks[FL.i].visible = false; FL.f.visible = true; E.progress(); A.sample('flare', A.sfx.hiss, 0.9); if (FL.i === 2) { FL.st = 'dud'; } } }
         return; }
+      if (FL.st === 'held') {      // it is a light, and you are holding it
+        FL.near += dt / (6.5 * M); FL.z = -6 + FL.near * 5.2; FL.x += (HP.x * 0.5 - FL.x) * Math.min(1, dt * 1.5); FL.f.position.set(HP.x, HP.y + 0.05, HP.z + 0.1); FL.f.rotation.z = -HV.x * 0.05;
+        if (FL.near > 0.35 && !FL.told) { FL.told = true; E.goal('Throw it. Open your hand to one side.'); }
+        if (!input.grasp && input.present) { FL.side = HP.x + HV.x * 0.14 >= 0 ? 1 : -1; FL.from = FL.f.position.clone(); FL.st = 'thrown'; FL.t = 0; A.sample('wings', A.sfx.whoosh, 0.6); E.progress(); return; }
+        if (FL.near >= 1) { if (++AFT.strikes >= 2) return lungeNow('taken'); FL.brush(); FL.side = Math.random() < 0.5 ? 1 : -1; FL.from = FL.f.position.clone(); FL.st = 'thrown'; FL.t = 0; }   // the first time, it only takes the flare out of your hand
+        return; }
+      const to = V3(FL.side * 2.05, 1.75, -4.2);
+      if (FL.st === 'thrown') { const k = Math.min(1, FL.t / 0.75); FL.f.position.lerpVectors(FL.from, to, k); FL.f.position.y += Math.sin(k * Math.PI) * 0.9; FL.f.rotation.z += dt * 14 * -FL.side; if (k >= 1) { FL.st = 'fed'; FL.t = 0; FL.burn = 11 * M; FL.pull = null; A.sample('sea_breath', null, 0.8); E.goal('Now. Along the other side.'); E.show(0.4); } return; }
+      if (FL.st === 'fed') { FL.burn -= dt; const dz = FL.p * 9.5; FL.z += (-4.6 + dz - FL.z) * Math.min(1, dt * 2.2); FL.x += (FL.side * 1.75 - FL.x) * Math.min(1, dt * 2.4); FL.f.position.set(to.x, to.y + Math.sin(tt * 2) * 0.06, to.z + dz);
+        const other = HP.x * FL.side < 0.25;                                              // anywhere but its own side
+        if (input.grasp && input.present) { if (!FL.pull) { FL.pull = [HP.y, HP.z]; if (other) A.sample('clank', A.sfx.tap, 0.35); } const d = Math.max(0, FL.pull[0] - HP.y) + Math.max(0, HP.z - FL.pull[1]) * 2.2; FL.pull = [HP.y, HP.z]; if (d > 0 && other) { FL.p += d / 4.6; E.progress(); } else if (d > 0.02 && !other) FL.near = Math.min(1, FL.near + d * 0.12); } else FL.pull = null;
+        if (FL.p >= 1) { FL.st = 'past'; FL.t = 0; A.sample('thump', null, 0.6); E.goal(''); }
+        else if (FL.burn < 0) { FL.st = 'angry'; FL.t = 0; FL.hid = 0; A.sample('sea_breath', null, 1); E.goal('The light is out. Shut your eyes.'); E.show(0); }
+        return; }
+      if (FL.st === 'past') { FL.z += dt * 6; if (FL.t > 1.6) { FL.x = 0; FL.next(FL.i + 1); } return; }
+      if (FL.st === 'dud') { FL.f.position.set(HP.x, HP.y + 0.05, HP.z + 0.1); FL.z += (-6 - FL.z) * dt; if (FL.t > 1.7) { FL.st = 'angry'; FL.t = 0; FL.hid = 0; FL.f.visible = false; A.sample('fuse', A.sfx.tap, 0.5); E.say('DS-25'); E.goal('Shut your eyes. Let it go by.'); E.show(0); } return; }
+      if (FL.st === 'angry') {     // no light left. It comes to where you are, and the only thing that saves you is not looking
+        const need = FL.i === 2 ? 5 : 2.6; FL.near = Math.min(1, FL.t / ((FL.i === 2 ? 6 : 4) * M)); if (!E.eyes.hidden) FL.z = -6 + FL.near * 6;
+        if (E.eyes.hidden) { FL.hid += dt; E.fadeRate = 14; E.fade = 0; E.progress(); if ((AFT.pulseT -= dt) < 0) { AFT.pulseT = 0.9 + Math.random() * 1.1; A.sample(['sea_breath', 'scrape', 'heartbeat'][Math.random() * 3 | 0], null, 0.9); }
+          if (FL.hid > need) { A.sample('sonar', A.sfx.ping); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; }); E.goal(''); if (FL.i === 2) { FL.st = 'done'; FL.z = 9; toEngine(); } else { FL.st = 'past'; FL.t = 0; FL.z = 3; } } }
+        else { E.fade = 1; if (FL.hid > 0.5 && FL.hid < need) { if (!FL.warned) { FL.warned = true; FL.hid = 0; FL.t = 0; FL.brush(); } else return lungeNow('taken'); } if (FL.t > (FL.i === 2 ? 6 : 4) * M) return lungeNow('taken'); } }   // looking too soon is forgiven once
+    }
+    function flareDraw(dt, tt) {
+      const on = FL.f.visible && FL.st !== 'done', dud = FL.st === 'dud', dying = FL.st === 'fed' ? clamp(FL.burn / 3, 0.15, 1) : 1; FL.flick = 0.8 + 0.2 * Math.sin(tt * 43) * Math.sin(tt * 17); const L = !on ? 0 : dud ? (Math.sin(tt * 19) > 0.7 ? 0.5 : 0) : dying * FL.flick;
+      FL.light.position.copy(FL.f.position); FL.light.position.y += 0.3; FL.light.intensity = L * 46; FL.tip.scale.setScalar(0.4 + L * 0.9); FL.halo.visible = L > 0.1; FL.halo.position.copy(FL.light.position); FL.halo.scale.setScalar(0.7 + L * 0.8 + 0.1 * Math.sin(tt * 31)); FL.box.visible = E.stage === 'crawl' && FL.st !== 'done'; FL.box.position.y = 0.62 + Math.sin(tt * 1.1) * 0.03;
+      FL.sparks.forEach(q => { q.t = (q.t + dt * 1.4) % 1; q.m.visible = L > 0.1; q.m.position.copy(FL.light.position).add(V3(Math.cos(q.a) * q.t * 0.7, q.t * 0.9 - q.t * q.t * 1.5, Math.sin(q.a) * q.t * 0.7)); });
+      FL.pipes.forEach(q => q.mt.emissive.setHex(FL.st === 'fed' && q.sx !== FL.side ? (Math.sin(tt * 6) > 0 ? 0x4a9a78 : 0x2a6a50) : 0x0c1c16));
+      const feed = FL.st === 'fed', mad = FL.st === 'angry' || (FL.st === 'held' && FL.near > 0.6); AFT.it.position.set(FL.x, 1.95 + Math.sin(tt * 0.9) * 0.15, FL.z); AFT.it.scale.setScalar(0.95); if (feed) AFT.it.lookAt(FL.f.position.x, FL.f.position.y, FL.f.position.z + 0.4); else AFT.it.lookAt(HP.x * 0.4, 1.9, 7); AFT.cr.glow.intensity = 2.4; AFT.cr.pose(feed ? 0.55 + 0.35 * Math.sin(tt * 9) : mad ? 0.8 : 0.12, feed ? 0.9 : mad ? 0.8 : 0.1, dt, tt);
+    }
+    // from the passage into the engine room, through the bulkhead door at the end of it
+    AFT.frame = aPut(new THREE.Group(), 0, 1.9, -9); AFT.frame.visible = false; { const w = new THREE.Shape(); w.moveTo(-4, -3); w.lineTo(4, -3); w.lineTo(4, 3.4); w.lineTo(-4, 3.4); w.lineTo(-4, -3); const h = new THREE.Path(); h.absellipse(0, 0, 1.0, 1.45, 0, 6.3, true); w.holes.push(h); const pl = new THREE.Mesh(new THREE.ShapeGeometry(w, 30), aM(0x7a9a8a)); const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 8, 34), aM(0xb8d8c8)); rim.scale.set(1.03, 1.48, 1); const dk = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), aB(0x000000)); dk.position.z = -0.6; AFT.frame.add(pl, rim, dk); }
+    function toEngine() { AFT.frame.visible = true; AFT.it.visible = false; A.sample('creak', A.sfx.grind, 0.8, 0.8); const c = E.cam.position;
+      E.after(1.2, () => E.through({ dur: 4.6, push: () => input.present && (input.grasp || HP.z < 0.75), out: [[[c.x, c.y, c.z], [0, 1.75, 0]], [[0.2, 1.9, 1], [0, 1.9, -9]], [[0, 1.9, -5.5], [0, 1.9, -12]], [[0, 1.9, -8.6], [0, 1.9, -14]]],
+        swap: () => { AFT.tun.visible = false; AFT.frame.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.strikes = 0; AFT.cool = 2; AFT.wasOpen = true; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.scale.setScalar(1); AFT.it.visible = true; }, in: [[[0, 2.3, 11], [0, 1.9, 0]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]], durIn: 2.6 })); }   // in the dark you can see one small light, bobbing. It is not a lamp.
+    // turning round, fast, because of what you heard
+    const turnTo = (dir, swap) => E.through({ dur: 0.75, edge: 0.55, durIn: 0.9, out: [[[0.5, 2.0, 7.4], [0, 1.75, 0]], [[0.5, 2.0, 7.4], [dir * 9, 1.9, 5]]], swap, in: [[[0.5, 2.0, 7.4], [-dir * 9, 1.9, 5]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]] });
+    function aftPlay(dt, tt, st) {
+      const open = input.present && !input.grasp && !E.eyes.hidden; if (E.travelling && st !== 'crawl') return;
+      if (st === 'crawl') return FL.st !== 'none' && flarePlay(dt, tt);
       if (st === 'room') {
         // the torch only flashes. Every flash shows you the room, and shows it where you are.
-        AFT.cool -= dt; const opened = open && AFT.wasOpen === false; if (input.present) AFT.wasOpen = open; if (opened && AFT.cool <= 0 && AFT.flash <= 0) { AFT.flash = 0.55; AFT.cool = 1.6; A.sample('fuse', A.sfx.tap, 0.7); AFT.itStep++; AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), 0.2 + AFT.itStep * 0.02); if (AFT.itStep === 3) E.scare(0.5); }
+        AFT.cool -= dt; const opened = open && AFT.wasOpen === false; if (input.present) AFT.wasOpen = open; if (opened && AFT.cool <= 0 && AFT.flash <= 0) { AFT.flash = 0.55; AFT.cool = 1.6; A.sample('fuse', A.sfx.tap, 0.7); AFT.itStep++; AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), (0.2 + AFT.itStep * 0.02) / E.mercy); if (AFT.itStep === 3) E.scare(0.5); }
+        // between flashes it listens: a hand thrashing in the water draws it, and stillness lets it wander off again
+        if (!AFT.close) { const loud = clamp((HV.length() - 3) / 6, 0, 1); if (loud > 0) AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), loud * dt * 0.35 / E.mercy); else AFT.it.position.lerp(V3(Math.sin(tt * 0.31) * 3, 2.5, -2.4), dt * 0.05); }
         AFT.flash = Math.max(0, AFT.flash - dt);
-        if (Math.hypot(AFT.it.position.x - HP.x, AFT.it.position.z - 0.9) < 0.9 && AFT.itStep > 2) return lungeNow('taken');
+        // when it is on top of you there is one thing left to do, and a few seconds to do it in
+        if (!AFT.close && Math.hypot(AFT.it.position.x - HP.x, AFT.it.position.z - 0.9) < 0.95 && AFT.itStep > 2) { AFT.close = 0.001; AFT.hidT = 0; AFT.flash = 0; A.hush(700); A.sample('sea_breath', null, 1); E.goal('It is right in front of you. Shut your eyes.'); E.show(0); }
+        if (AFT.close) { if (E.eyes.hidden) { AFT.hidT += dt; E.fadeRate = 14; E.fade = 0; if (AFT.hidT > 2.6) { AFT.close = 0; AFT.itStep = 0; AFT.it.position.set(HP.x > 0 ? -3 : 3, 2.5, -2.6); A.sample('sonar', A.sfx.ping, 0.7); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; }); E.goal(GOAL.room); E.progress(); } } else { E.fade = 1; AFT.close += dt; if (AFT.close > 3 * E.mercy) return lungeNow('taken'); } return; }
         let best = 9, bi = -1; AFT.bodies.forEach((b, i) => { const d = Math.abs(HP.x - b.x) + (b.done ? 9 : 0); if (d < best) { best = d; bi = i; } });   // bodies are found by x, and by lowering your hand to the water
         if ((AFT.pulseT -= dt) < 0 && !open) { AFT.pulseT = 0.25 + clamp(best, 0, 2) * 0.55; A.sample('heartbeat', null, 0.35 + 0.65 * (1 - clamp(best / 2, 0, 1))); }
         if (input.grasp && best < 0.8) { if (AFT.at !== bi) { AFT.at = bi; AFT.search = 0; } AFT.search += dt; E.progress(); AFT.bodies[bi].g.rotation.z = Math.min(Math.PI, AFT.search * 2.6);
           if (AFT.search > 1.2) { AFT.bodies[bi].done = true; AFT.search = 0; AFT.at = -1; if (bi === AFT.keyAt) { AFT.key = true; A.sample('plant', A.sfx.solve, 0.9); } else { A.sample('scrape', A.sfx.tap, 0.7); if (++AFT.strikes === 2) { AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), 0.35); E.scare(0.6); } } } }
         else { AFT.search = 0; AFT.at = -1; }
-        if (AFT.key) { AFT.room.visible = false; AFT.door.visible = true; AFT.it.visible = false; AFT.flash = 0; E.setStage('door'); E.say('DS-23'); AFT.hold = 0; }
+        if (AFT.key) { AFT.key = false; AFT.flash = 0; AFT.gotKey = true; A.sample('thump', null, 1); E.shake(0.8); E.goal(''); E.after(0.7, () => turnTo(1, () => { AFT.room.visible = false; AFT.door.visible = true; AFT.it.visible = false; E.setStage('door'); E.say('DS-23'); AFT.hold = 0; AFT.slack = 0; })); E.setStage('key'); }
         return; }
       if (st === 'door') {
         const one = input.present && !input.grasp && (HP.z < 0.85 || E.other.on), two = one && E.other.on; AFT.pound -= dt;
         if (one) { AFT.hold += dt * (two ? 1 : 0.55); AFT.slack = Math.max(0, AFT.slack - dt * 2); E.progress(); } else { AFT.slack += dt; AFT.hold = Math.max(0, AFT.hold - dt * 0.6); }
         if (AFT.pound < 0) { AFT.pound = 0.9 - Math.min(0.5, AFT.hold * 0.05); A.sample('thump', null, 1); E.shake(0.5 + AFT.slack * 0.3); AFT.hit = 1; }
-        if (AFT.slack > 4) return lungeNow('taken');
-        if (AFT.hold >= 8) { AFT.door.visible = false; AFT.hatch.visible = true; A.sample('clank', A.sfx.solve, 1); E.setStage('trunk'); }
+        if (AFT.slack > 4 * E.mercy) return lungeNow('taken');
+        if (AFT.hold >= 8 && !AFT.held) { AFT.held = true; A.sample('clank', A.sfx.solve, 1); E.goal(''); turnTo(-1, () => { AFT.door.visible = false; AFT.hatch.visible = true; E.setStage('trunk'); }); }
         return; }
       if (st === 'trunk') {
         if (input.grasp && input.present) { if (AFT.pullY == null) { AFT.pullY = [HP.y, HP.z]; } else if ((AFT.pullY[0] - HP.y) + (HP.z - AFT.pullY[1]) * 2.2 > 0.7 && !AFT.pullDone) { AFT.pullDone = true; AFT.pulls++; A.sample('wheel', A.sfx.tap, 0.9); E.shake(0.3); E.progress(); } } else { AFT.pullY = null; AFT.pullDone = false; }
         if (AFT.pulls >= 3 && !AFT.out) { AFT.out = true; A.sample('blow', A.sfx.rumble, 1); E.say('DS-16'); E.after(4.5, () => E.end(true)); } }
     }
     function aftDraw(dt, tt) {
-      E.danger = E.stage === 'crawl' ? (AFT.warn > 0 && !AFT.passed ? 1 : AFT.go * 0.4) : E.stage === 'room' ? Math.min(1, 0.25 + AFT.itStep * 0.15) : E.stage === 'door' ? 0.7 + Math.min(0.3, AFT.slack * 0.2) : 0.2;
-      const st = E.stage, open = input.present && !input.grasp && !input.covered;
-      AFT.tun.position.z += (AFT.go * 26 - AFT.tun.position.z) * Math.min(1, dt * 6); AFT.sea.position.y = 1.25 + Math.sin(tt * 1.1) * 0.03;
-      { const cr = st === 'crawl'; AFT.grab.visible = AFT.barBg.visible = AFT.barFg.visible = cr; AFT.pips.forEach(m => m.visible = st === 'trunk'); if (cr) { const g = input.grasp && input.present; AFT.grab.position.set(HP.x * 0.15, g ? HP.y + 0.1 : 3.05, 1.2); AFT.grab.scale.setScalar(g ? 0.8 : 1 + 0.12 * Math.sin(tt * 5)); AFT.barFg.scale.x = Math.max(0.001, clamp(AFT.go, 0, 1) * 3); AFT.barFg.position.x = -1.5 + AFT.barFg.scale.x / 2; } }
-      AFT.torch.position.set(HP.x, HP.y + 0.2, HP.z + 0.8); AFT.torch.intensity = st === 'room' ? (AFT.flash > 0 ? 60 : 0) : (open ? 26 : st === 'door' || st === 'trunk' ? 9 : 0.6) * (0.9 + 0.1 * Math.sin(tt * 31));
+      E.danger = E.stage === 'crawl' ? ({ held: 0.35 + FL.near * 0.65, fed: 0.6, angry: 1, dud: 0.8 }[FL.st] ?? 0.2) : E.stage === 'room' ? (AFT.close ? 1 : Math.min(1, 0.25 + AFT.itStep * 0.15)) : E.stage === 'door' ? 0.7 + Math.min(0.3, AFT.slack * 0.2) : 0.2;
+      const st = E.stage, open = input.present && !input.grasp && !E.eyes.hidden;
+      AFT.tun.position.z += ((FL.i + (FL.st === 'past' ? 1 : FL.p)) * 4.4 - AFT.tun.position.z) * Math.min(1, dt * 5); if (st === 'crawl') flareDraw(dt, tt); else { FL.light.intensity = 0; FL.f.visible = FL.box.visible = FL.halo.visible = false; FL.sparks.forEach(q => { q.m.visible = false; }); } AFT.sea.position.y = 1.25 + Math.sin(tt * 1.1) * 0.03;
+      { const cr = false; AFT.grab.visible = AFT.barBg.visible = AFT.barFg.visible = cr; AFT.pips.forEach(m => m.visible = st === 'trunk'); if (cr) { const g = input.grasp && input.present; AFT.grab.position.set(HP.x * 0.15, g ? HP.y + 0.1 : 3.05, 1.2); AFT.grab.scale.setScalar(g ? 0.8 : 1 + 0.12 * Math.sin(tt * 5)); AFT.barFg.scale.x = Math.max(0.001, clamp(AFT.go, 0, 1) * 3); AFT.barFg.position.x = -1.5 + AFT.barFg.scale.x / 2; } }
+      if (E.travelling && st !== 'crawl' || FL.st === 'done' && st === 'crawl') AFT.torch.position.set(E.cam.position.x, E.cam.position.y + 0.3, E.cam.position.z - 1.5); else AFT.torch.position.set(HP.x, HP.y + 0.2, HP.z + 0.8); AFT.torch.intensity = st === 'room' || st === 'key' ? (AFT.flash > 0 ? 60 : 0) : (st === 'crawl' ? (FL.st === 'done' ? 24 : 5) : open ? 26 : st === 'door' || st === 'trunk' ? 9 : 0.6) * (0.9 + 0.1 * Math.sin(tt * 31));
       AFT.amb.intensity = st === 'room' ? (AFT.flash > 0 ? 0.5 : 0.015) : 0.06;
       if (st === 'room') { AFT.cr.glow.intensity = 2.2 + Math.sin(tt * 5.3); AFT.it.lookAt(HP.x, 2.2, 3); AFT.cr.pose(AFT.itStep > 3 ? 0.6 : 0.15, Math.min(1, AFT.itStep * 0.2), dt, tt); AFT.bodies.forEach((b, i) => { b.g.position.y = 1.32 + Math.sin(tt * 0.9 + i * 2) * 0.03; }); }
-      if (st === 'door') { AFT.hit = Math.max(0, (AFT.hit || 0) - dt * 3); AFT.slab.position.z = -0.4 + AFT.hit * 0.14 + AFT.slack * 0.05; AFT.bar.scale.x = Math.max(0.001, AFT.hold / 8 * 3); AFT.it.visible = AFT.hit > 0.25; if (AFT.it.visible) { AFT.it.position.set(0, 2.75, -0.75); AFT.it.rotation.set(0, 0, 0); AFT.it.scale.setScalar(0.4); AFT.cr.glow.intensity = 3; AFT.cr.pose(1, 0, dt, tt); } }
+      if (st === 'door') { AFT.hit = Math.max(0, (AFT.hit || 0) - dt * 3); AFT.slab.position.z = -0.4 + AFT.hit * 0.14 + AFT.slack * 0.05; AFT.bar.scale.x = Math.max(0.001, AFT.hold / 8 * 3); AFT.it.visible = AFT.hit > 0.25; AFT.dogs.rotation.z = 0.5 + AFT.hit * 0.5; if (AFT.it.visible) { AFT.it.position.set(0, 2.75, -0.75); AFT.it.rotation.set(0, 0, 0); AFT.it.scale.setScalar(0.4); AFT.cr.glow.intensity = 3; AFT.cr.pose(1, 0, dt, tt); } }
       if (st === 'trunk') { AFT.wheel.rotation.z += dt * (AFT.pullY != null ? 3 : 0.1); AFT.pips.forEach((m, i) => m.material.color.setHex(i < AFT.pulls ? 0xd6ffe6 : 0x1a4a38)); AFT.it.visible = false; }
       if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 0.9); AFT.cr.glow.intensity = 9; AFT.cr.pose(1, 1, dt, tt); E.fade = 1; }
       if (E.stage === 'won') E.lift = Math.min(0.5, E.lift + dt * 0.06);
@@ -312,15 +379,18 @@ export default {
         redL.intensity = 1 + 3 * Math.max(0, Math.sin(tt * 2.4)); lamp.scale.multiplyScalar(Math.pow(0.02, dt)).clampScalar(1, 2);
         if (jolt > 0.01) { jolt *= Math.pow(0.02, dt); E.cam.position.x += (Math.random() - 0.5) * 0.12 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.12 * jolt; }
       },
-      get seq() { return SEQ; }, get eye() { return eyeOpen; },
+      demo: { out: () => ({ p: [HC.x, HC.y, 0.5], g: 0 }), hatch: t => ({ p: [HC.x + Math.cos(-t * 12.5) * 0.46, HC.y + Math.sin(-t * 12.5) * 0.46, 0.6], g: 1 }), radio: t => ({ p: [RC.x + Math.cos(-t * 9) * 0.22, RC.y + Math.sin(-t * 9) * 0.22, 0.4], g: 1 }), valve: t => ({ p: [VC.x + Math.cos(-t * 19) * 0.3, VC.y + Math.sin(-t * 19) * 0.3, 0.45], g: 1 }), hide: t => E.shutDemo(t),
+        crawl: t => FL.st === 'angry' ? E.shutDemo(t) : FL.st === 'fed' ? (() => { const k = (t * 2) % 1; return { p: [-FL.side * 1.5, 2.6 - (k < 0.65 ? k / 0.65 : 1 - (k - 0.65) / 0.35) * 1.3, 0.9], g: k < 0.65 ? 1 : 0 }; })() : FL.st === 'lurk' ? (t < 0.3 ? { p: [0.2, 0.95, 1.2], g: t < 0.12 ? 0 : 1 } : { p: [0.2 + Math.min(1, (t - 0.3) / 0.35) * 1.7, 0.95 + Math.min(1, (t - 0.3) / 0.35) * 1.1, 1.0], g: t < 0.66 ? 1 : 0 }) : {},
+        room: t => AFT.close ? E.shutDemo(t) : { p: [AFT.bodies[0].x, 1.7 - Math.min(1, t * 3) * 0.3, 0.8], g: t < 0.25 ? 0 : 1 }, door: () => ({ p: [-0.55, 2.0, 0.45], p2: [0.55, 2.0, 0.45], g: 0 }), trunk: t => { const k = (t * 1.5) % 1; return { p: [0, 3.0 - k * 1.5, 0.9], g: k < 0.85 ? 1 : 0 }; } },
+      get fl() { return FL; }, get seq() { return SEQ; }, get eye() { return eyeOpen; },
       // going again from where you fell: only the two places this box kills you
-      jump(to) { if (['crawl', 'room', 'door', 'trunk'].includes(to)) return goAft(); gone = false; warned = false; thing.scale.setScalar(1.7);
+      jump(to) { if (to === 'out') return leave(); if (['crawl', 'room', 'door', 'trunk'].includes(to)) return goAft(); gone = false; warned = false; thing.scale.setScalar(1.7);
         if (to === 'hide') { pass = 0; passT = 0; safe = 0; bad = 0; faked = false; thing.position.x = PC.x - 1.7; E.setStage('hide'); E.say('DS-04'); knock(); }
         else { cyc = 10.9; eyeOpen = 0; thing.position.x = PC.x - 0.15; E.setStage('blow'); E.say('DS-14'); } },
-      canJump: t => ['hide', 'blow', 'valve', 'crawl', 'room', 'door', 'trunk'].includes(t), get aft() { return AFT; },
+      canJump: t => ['hide', 'blow', 'valve', 'out', 'crawl', 'room', 'door', 'trunk'].includes(t), get aft() { return AFT; },
       skip() {
         const st = E.stage;
-        if (st === 'pause' && gone && !AFT.on) return goAft(); if (st === 'crawl') { AFT.go = 1.05; AFT.passed = true; return; } if (st === 'room') { AFT.key = true; return; } if (st === 'door') { AFT.hold = 9; return; } if (st === 'trunk') { AFT.pulls = 3; return; }
+        if ((st === 'pause' && gone || st === 'out') && !AFT.on) return AFT.leaving ? null : leave(); if (E.travelling) return; if (st === 'crawl') { if (FL.st !== 'done') { FL.st = 'done'; toEngine(); } return; } if (st === 'room') { AFT.key = true; return; } if (st === 'door') { AFT.hold = 9; return; } if (st === 'trunk') { AFT.pulls = 3; return; }
         if (st === 'hatch') turn = 1440;
         else if (st === 'fuses') { fuses.forEach(f => f.userData.placed = true); placed = 3; E.setStage('radio'); }
         else if (st === 'radio') { freq = TUNE; tuned = 2; }

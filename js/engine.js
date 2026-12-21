@@ -228,7 +228,7 @@ const EYES = document.createElement('div'); EYES.id = 'eyes'; EYES.innerHTML = [
 function drawEyes(open, a) { EYES.style.opacity = a; if (a < 0.01) return; const h = 30 * open, lid = `M4 38 Q60 ${38 - h * 1.5} 116 38 Q60 ${38 + h * 1.1} 4 38Z`; EYES.querySelectorAll('.lid').forEach(e => e.setAttribute('d', lid)); EYES.querySelectorAll('.iris').forEach(e => { e.setAttribute('r', 13 * Math.min(1, open * 1.3)); e.setAttribute('cy', 36); });
   EYES.querySelectorAll('.lash').forEach(e => e.setAttribute('d', open < 0.35 ? [22, 41, 60, 79, 98].map(x => `M${x} ${44 + 4 * Math.sin((x - 4) / 112 * Math.PI)} l${(x - 60) * 0.12} 11`).join('') : '')); }
 function demo(dt) {
-  const f = !paused && R && room.demo?.[E.stage], on = f && !dem.done && dem.wait <= 0; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
+  const f = !paused && R && !trav && (R.demo?.[E.stage] || room.demo?.[E.stage]), on = f && !dem.done && dem.wait <= 0; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
   dem.a += ((on ? 1 : 0) - dem.a) * Math.min(1, dt * (on ? 3 : 7)); if (dem.a < 0.02 || !f) { G1.g.removeFromParent(); G2.g.removeFromParent(); drawEyes(1, 0); if (!f) dem.a = 0; return; }
   dem.t += dt; const per = f.dur || 3.4, t = (dem.t % per) / per, d = f(t, E) || {}, end = Math.min(1, Math.min(t, 1 - t) * 8);   // each showing fades in and out by itself
   GM.emissive.set(room.ghost || room.css?.cream || '#ffffff'); GM.opacity = 0.62 * dem.a * end;
@@ -272,6 +272,13 @@ const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } 
 export const E = {
   THREE, V3, clamp, input, A, HP, HV, cam, hand, face, learnShut, eyes: { ok: false, shut: false, hidden: false, blink: false, t: 0, open: 0 }, blinky: false, view: null, mercy: 1,
   travel(o) { trav = { k: 0, dur: 5, at: 0.5, dark: 0, ...o, cp: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[0]))), cl: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[1]))) }; return trav; }, get travelling() { return trav; },
+  // Out of one room and into the next: along one path into something dark that fills the view, then along another out of it. swap() is called in between, when there is nothing to see.
+  through(o) { E.E0 = E.stage; const F = v => { post.uniforms.fade.value = v; }; E.fade = 1; E.fadeRate = 0;
+    E.travel({ path: o.out, dur: o.dur || 4, at: 9, push: o.push, step: (k, dt, go) => { o.step?.(k, dt, go); const q = o.edge ?? 0.86; if (k > q) F(Math.max(0, 1 - (k - q) / (1 - q) * 1.25)); }, done: () => { o.swap(); F(0); E.travel({ path: o.in, dur: o.durIn || 3, at: 9, step: (k, dt) => { o.stepIn?.(k, dt); F(Math.min(1, k * 2.6)); }, done: () => { E.fade = 1; o.done?.(); } }); } }); },
+  // the demonstration again, from the start (a stage may have more than one thing to show)
+  show(after = 0.3) { Object.assign(dem, { t: 0, done: false, wait: after }); },
+  // how to hide: two eyes that shut, or, when the camera cannot find your face, a palm that comes up over the lens
+  shutDemo: t => E.eyes.ok || input.mode === 'mouse' ? { eyes: t < 0.2 ? 1 : t < 0.32 ? 1 - (t - 0.2) / 0.12 : t < 0.9 ? 0 : (t - 0.9) / 0.1 } : { p: [0, 1.9 + Math.min(1, t * 2) * 0.75, 1.4], k: 1 + Math.min(1, t * 2) * 2.4, up: true, g: 0 },
   handMat, other: { on: false, pos: new THREE.Vector3(), cap: new THREE.Vector3(), z: 0 }, scene: null, stage: 'hub', clock: 0, fade: 1, lift: 0,
   mat: (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra }),
   box(w, h, d, m, x, y, z, cast = true) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; E.scene.add(o); return o; },
