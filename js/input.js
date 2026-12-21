@@ -22,6 +22,7 @@ export const input = {
   depth: 1,               // hand size vs calibrated size (mouse: wheel)
   events: [],             // 'swipeL' 'swipeR' 'push'
   hands: [],              // raw landmark arrays (screen px) for the overlay
+  covered: false,         // the camera lens is covered (mouse: hold H)
   shapes: [],             // each hand in three dimensions: {p: 21 points, sigma: which face is the palm}
   calibSize: 0.18,
 };
@@ -61,6 +62,8 @@ export function initMouse() {
     wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + d));
   }, { passive: false });
   addEventListener('keyup', e => { if (e.code === 'Space') spaceHand = null; if ('bfc'.includes(e.key.toLowerCase())) gKey = null; if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') depthKey = Math.min(depthKey, 0); if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') depthKey = Math.max(depthKey, 0); });
+  addEventListener('keydown', e => { if (e.code === 'KeyH') coverKey = true; });
+  addEventListener('keyup', e => { if (e.code === 'KeyH') coverKey = false; });
   addEventListener('keydown', e => {
     if (e.key >= '0' && e.key <= '9') { keyFingers = +e.key; keyUntil = performance.now() + 1400; }
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { depthKey = 1; e.preventDefault(); }
@@ -147,14 +150,18 @@ function settle(i, h) {
 
 const hist = []; // [{t,size,x}]
 let prevAng = null, prevTwoAng = null, swipeCD = 0, pushCD = 0, graspState = false;
-const seenAt = [0, 0]; let graspAt = -1e9;
+const seenAt = [0, 0]; let graspAt = -1e9, lumaCtx = null, lumaN = 0, lumaBase = 110, coverKey = false;
 let sx = null, sy = null, lastMain = null, ox = null, oy = null, gHold = 0, gKey = null;
 
 function handFrame(now) {
   if (!landmarker || !video || video.readyState < 2) return;
   if (video.currentTime !== lastVideoT) {
     lastVideoT = video.currentTime;
-    const res = landmarker.detectForVideo(video, now), hd = res.handedness || res.handednesses || [];
+    // a palm laid over the lens: the picture goes dark. Rooms can use that (Depth 300 hides this way).
+    if (!lumaCtx) { const c = document.createElement('canvas'); c.width = 16; c.height = 12; lumaCtx = c.getContext('2d', { willReadFrequently: true }); }
+    if ((lumaN++ & 1) === 0) { try { lumaCtx.drawImage(video, 0, 0, 16, 12); const d = lumaCtx.getImageData(0, 0, 16, 12).data; let l = 0; for (let i = 0; i < d.length; i += 4) l += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; l /= 192;
+        const cut = Math.max(14, Math.min(55, lumaBase * 0.38)); input.covered = input.covered ? l < cut * 1.5 : l < cut; if (!input.covered) lumaBase += (l - lumaBase) * 0.02; } catch { /* a frame that cannot be read changes nothing */ } }
+    const res = input.covered ? { landmarks: [] } : landmarker.detectForVideo(video, now), hd = res.handedness || res.handednesses || [];
     let got = (res.landmarks || []).map((lm, i) => analyse(lm, res.worldLandmarks?.[i], hd[i]?.[0]?.categoryName || 'h' + i)).sort((a, b) => b.size - a.size);
     // the tracker sometimes reports one hand twice
     if (got.length > 1 && Math.hypot(got[0].cx - got[1].cx, got[0].cy - got[1].cy) < got[0].size * 0.6) got.length = 1;
@@ -243,7 +250,7 @@ export function inputFrame(now, dt) {
     input.fingers = now < keyUntil ? keyFingers : 0;
     if (depthKey) wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + depthKey * dt * 0.45));
     input.depth = wheelDepth;
-    input.hands = []; input.shapes = []; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
+    input.hands = []; input.shapes = []; input.covered = coverKey; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
     input.other = spaceHand || (gKey ? { px: input.px + (gKey === 'frame' ? 240 : 110), py: input.py + (gKey === 'frame' ? -120 : 0), depth: wheelDepth } : null);
   }
   const [x, y] = toStage(input.px, input.py);

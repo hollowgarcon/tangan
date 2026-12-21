@@ -19,13 +19,13 @@ const NUDGE = {
   hatch: ['', 'Grab the wheel on the hatch and wind it clockwise. A closed hand gives no light. A second hand could hold one.', 'Hold the button on the wheel and drag in clockwise circles.'],
   fuses: ['', 'Sweep the torch around. Carry each fuse to the panel above the levers.'],
   radio: ['', 'Grab the radio knob and turn it until the static dies, then hold it there.', 'Hold the button on the knob and drag in slow circles until the static dies.'],
-  hide: ['', 'Close your fist to kill the torch. Do not move.', 'Hold the button down and keep perfectly still.'],
+  hide: ['', 'Put your palm flat over your camera, and keep it there until you hear the sonar ping.', 'Hold H to cover the camera.'],
   blow: ['', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, close your hand.', 'Count each group of knocks and pull the lever with that many rivets. When its eye opens, hold the button down.'],
   valve: ['', 'Grab the small wheel on the right and spin it clockwise.', 'Hold the button on the small wheel and drag in fast clockwise circles.'],
 };
 const GOAL = {
   hatch: 'The sea is coming in through the hatch.', fuses: 'Three fuses blew out of the panel. Your open hand is the only light.', radio: 'The surface is fading into static.',
-  hide: 'Something is at the glass. It is looking for light.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
+  hide: 'It is at the glass. Cover your camera with your hand. Do not look until the ping.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
 };
 export default {
   handStyle: { th: 1.5, cuff: true, op: 1 }, id: 'sub', title: 'Depth 300', tag: 'survival horror', first: 'hatch', total: 9999, look: 1, px: 3,
@@ -38,7 +38,7 @@ export default {
   win: { title: 'Surfacing', tag: 'The Kestrel is rising.', line: 'DS-16', lineDelay: 2500, delay: 7 },
   lose: { title: 'Flooded', tag: 'The sea reached the lamp before you reached the surface.', line: 'DS-06', delay: 4 },
   deaths: {
-    seen: { title: 'It saw you', tag: 'You showed it a light, or you moved. It did not need a second look.', line: 'DS-06', lineDelay: 2200, scare: 1, delay: 3 },
+    seen: { title: 'It saw you', tag: 'You looked before it had gone. It was looking back.', line: 'DS-06', lineDelay: 2200, scare: 1, delay: 3 },
     crush: { title: 'Crush depth', tag: 'Wrong tanks, twice. The Kestrel folded like paper.', line: 'DS-06', lineDelay: 1800, scare: 0.9, delay: 3.2 },
   },
   build(E) {
@@ -111,7 +111,7 @@ export default {
     const spin = (key, C, R) => { const d = Math.hypot(HP.x - C.x, HP.y - C.y); if (!(input.grasp && d < R)) { spins[key] = null; return 0; } const a = Math.atan2(HP.y - C.y, HP.x - C.x); let dA = spins[key] == null ? 0 : -wrap(a - spins[key]); spins[key] = a; return d < 0.1 ? 0 : dA; };
     let placed = 0, freq = 0.12, tuned = 0, stat = null, pass = 0, gone = false, vturn = 0;
     const TUNE = 0.66;
-    let spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
+    let blindT = 0, spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
     const SEQ = [[1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2]][Math.random() * 4 | 0];                                   // lever indices: two, three, one
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const knock = () => A.sample('knock', A.sfx.thud);
@@ -146,7 +146,9 @@ export default {
       if (st === 'hide') {
         passT += dt; thing.position.x = PC.x - 1.5 + clamp(passT / 5, 0, 1) * 1.5 + Math.sin(tt * 0.7) * 0.12;
         spd += (HV.length() - spd) * Math.min(1, dt * 4);        // smoothed, so a trembling hand or trackpad is forgiven
-        const dark = input.grasp && !E.other.on, still = spd < 1.6, ok = input.present && dark && still;
+        // You hide by putting your palm over the real camera. The screen goes black with you. (A dark, still fist also counts, in case the lens will not go dark.)
+        const blind = input.covered, dark = blind || (input.grasp && !E.other.on), still = spd < 1.6, ok = blind || (input.present && dark && still);
+        E.fadeRate = 14; E.fade = blind ? 0 : 1; if (blind && (blindT -= dt) < 0) { blindT = 1.1 + Math.random() * 1.6; knock(); if (Math.random() < 0.5) A.sample('heartbeat', null, 0.7); }
         torchOn += ((dark ? 0 : 1) - torchOn) * Math.min(1, dt * 10);
         if (ok) { safe += dt; bad = 0; E.progress(); }
         else if (passT > 7) {                                  // it takes its time arriving; then it starts to notice
@@ -155,7 +157,7 @@ export default {
         }
         thing.userData.eye.scale.setScalar(1 + (ok ? 0 : 0.5) + 0.15 * Math.sin(tt * 6));
         if (safe > (pass ? 7 : 4.5)) {
-          gone = true; torchOn = 1;
+          gone = true; torchOn = 1; A.sample('sonar', A.sfx.ping); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; });   // the ping means it has gone: you can look
           if (pass === 0) { pass = 1; E.setStage('wait'); E.after(5, () => { gone = false; passT = 0; safe = 0; bad = 0; thing.scale.setScalar(1.7); thing.position.x = PC.x - 1.7; E.setStage('hide'); knock(); }); }
           else { A.sample('sonar', A.sfx.ping); E.setStage('wait'); E.after(1.2, () => E.say('DS-13')); E.after(6, () => { gone = false; warned = false; cyc = 10.9; eyeOpen = 0; thing.scale.setScalar(1.7); thing.position.x = PC.x - 0.15; E.setStage('blow'); E.say('DS-14'); }); }
         }

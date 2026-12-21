@@ -315,7 +315,7 @@ function startRoom(id) {
   E.scene = new THREE.Scene(); E.scene.background = new THREE.Color(room.pal[0]); E.scene.add(hand);
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
-  E.clock = 0; E.fade = 1; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
+  E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
   cam.position.set(...room.cam.pos);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
@@ -359,7 +359,7 @@ export function boot(rooms) {
       for (const L of labels) { const v = tmp.copy(L.pos).project(cam), on = live && v.z < 1 && L.when(); L.el.style.opacity = on ? 1 : 0; if (on) L.el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - v.y) / 2 * innerHeight).toFixed(0)}px)`; }
       const c = room.cam, zoom = E.stage === 'won' ? (c.zoom ?? 1) : 0;
       cam.position.lerp(tmp.set(c.pos[0] + HP.x * (c.par ?? 0.3), c.pos[1] + HP.y * 0.08, c.pos[2] - zoom), Math.min(1, dt * 2.5)); cam.lookAt(look.set(...c.look));
-      post.uniforms.fade.value += (E.fade - post.uniforms.fade.value) * Math.min(1, dt * 2);
+      post.uniforms.fade.value += (E.fade - post.uniforms.fade.value) * Math.min(1, dt * (E.fadeRate || 2));
       post.uniforms.lift.value += (E.lift + flash - post.uniforms.lift.value) * Math.min(1, dt * (flash > 0.05 ? 30 : 1.5)); flash *= Math.pow(0.004, dt);
       if (jolt > 0.01) { jolt *= Math.pow(0.015, dt); cam.position.x += (Math.random() - 0.5) * 0.3 * jolt; cam.position.y += (Math.random() - 0.5) * 0.22 * jolt; cam.rotation.z += (Math.random() - 0.5) * 0.03 * jolt; }
       post.uniforms.time.value = tt;
