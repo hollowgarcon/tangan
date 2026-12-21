@@ -123,9 +123,18 @@ function shapeOf(lm, w, key) {
   const Fd = nrm(sub(9, 0)), a0 = sub(17, 5), ad = dot(a0, Fd), Ad = nrm([a0[0] - Fd[0] * ad, a0[1] - Fd[1] * ad, a0[2] - Fd[2] * ad]);
   const r = []; for (const i of [0, 1, 5, 9, 13, 17]) { const x = TPL[i][0], y = TPL[i][1] + 1; r[i] = [Ad[0] * x + Fd[0] * y, Ad[1] * x + Fd[1] * y, Ad[2] * x + Fd[2] * y]; }   // the palm is one stiff piece
   for (let f = 0; f < 5; f++) for (let q = 1; q < 4; q++) { const i = f * 4 + q, j = i + 1, d = nrm(sub(j, i)), l = Math.hypot(TPL[j][0] - TPL[i][0], TPL[j][1] - TPL[i][1]); r[j] = [r[i][0] + d[0] * l, r[i][1] + d[1] * l, r[i][2] + d[2] * l]; }
+  // A closing hand is where the camera is at its worst: the fingers hide each other and their depth is a guess, so a fist came out as a tangle.
+  // So the more a finger is curled, the more its joints are taken from a proper curl (knuckle, middle joint and tip each bending toward the palm) and the less from the guess. An open finger is left exactly as tracked.
+  const cr3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], rs = (i, j) => [r[i][0] - r[j][0], r[i][1] - r[j][1], r[i][2] - r[j][2]], sm = (lo, hi, x) => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+  const palmD = nrm(cr3(rs(5, 0), rs(17, 0))).map(q => q * (c > 0 ? 1 : -1)), tl = (i, j) => Math.hypot(TPL[j][0] - TPL[i][0], TPL[j][1] - TPL[i][1]), curls = [0, 0, 0, 0, 0];
+  for (let f = 1; f < 5; f++) { const i0 = 4 * f + 1, L = [tl(i0, i0 + 1), tl(i0 + 1, i0 + 2), tl(i0 + 2, i0 + 3)], reach = Math.hypot(...rs(i0 + 3, i0)) / (L[0] + L[1] + L[2]), cf = Math.max(0, Math.min(1, (1 - reach) / 0.6)), w = sm(0.35, 0.7, cf); curls[f] = cf; if (w <= 0) continue;
+    const tx = TPL[i0 + 1][0] - TPL[i0][0], ty = TPL[i0 + 1][1] - TPL[i0][1], tn = Math.hypot(tx, ty), u = [0, 1, 2].map(k => (Ad[k] * tx + Fd[k] * ty) / tn); let ang = 0, q = r[i0];
+    [1.35, 1.75, 1.15].forEach((a, k) => { ang += a * cf; q = [0, 1, 2].map(m => q[m] + L[k] * (u[m] * Math.cos(ang) + palmD[m] * Math.sin(ang))); const j = i0 + 1 + k; r[j] = [0, 1, 2].map(m => r[j][m] + (q[m] - r[j][m]) * w); }); }
+  { const fist = (curls[1] + curls[2] + curls[3] + curls[4]) / 4, own = Math.max(0, Math.min(1, (1 - Math.hypot(...rs(4, 1)) / (tl(1, 2) + tl(2, 3) + tl(3, 4))) / 0.45)), w = sm(0.55, 0.85, fist) * sm(0.2, 0.6, own); curls[0] = own;   // the thumb only folds over a fist if it is itself folded: a thumbs-up stays a thumbs-up
+    if (w > 0) { const u0 = nrm(rs(2, 1)), tgt = nrm([0, 1, 2].map(k => Ad[k] * 0.8 + Fd[k] * 0.3 + palmD[k] * 0.5)); let q = r[1]; [0.5, 0.85, 1].forEach((a, k) => { const d = nrm([0, 1, 2].map(m => u0[m] + (tgt[m] - u0[m]) * a)), L = tl(1 + k, 2 + k); q = [0, 1, 2].map(m => q[m] + d[m] * L); const j = 2 + k; r[j] = [0, 1, 2].map(m => r[j][m] + (q[m] - r[j][m]) * w); }); } }
   const o9 = r[9].slice(); for (let i = 0; i < 21; i++) { r[i][0] -= o9[0]; r[i][1] -= o9[1]; r[i][2] -= o9[2]; p[i] = r[i]; }
   let curl3 = 0; for (const t of [8, 12, 16, 20]) curl3 += Math.hypot(p[t][0] - p[0][0], p[t][1] - p[0][1], p[t][2] - p[0][2]) / 4 / 1.04;
-  return { p, sigma: c > 0 ? -1 : 1, rsize, curl3, key };
+  return { p, sigma: c > 0 ? -1 : 1, rsize, curl3, key, curls };
 }
 function analyse(lm, w, key) {
   const size = d2(lm[0], lm[9]) || 0.001;

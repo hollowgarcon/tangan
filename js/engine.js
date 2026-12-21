@@ -151,7 +151,8 @@ function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
     if (rot) p.applyQuaternion(rot); else if (flat) p.set(p.x, Math.max(p.z, -0.1), -p.y); else p.set(p.x, p.y * cl + p.z * sl, p.z * cl - p.y * sl);   // unless told otherwise, fingertips lean away from you, into the screen
     p.multiplyScalar(u).add(C); }
   const st = H.style || hstyle, th = st.th * k;
-  H.joints.forEach((m, i) => { m.position.copy(P[i]); m.scale.setScalar(th); });
+  const cu = shape ? shape.curls : H.curl;   // knuckles stand out as the fingers close, the way they do on a real fist
+  H.joints.forEach((m, i) => { m.position.copy(P[i]); m.scale.setScalar(th * (i > 4 && i % 4 === 1 ? 1 + 0.4 * (cu?.[(i - 1) >> 2] || 0) : 1)); });
   BONES.forEach(([a, b], i) => { const m = H.bones[i]; tmp.copy(P[b]).sub(P[a]); const len = tmp.length() || 1e-3; m.position.copy(P[a]).addScaledVector(tmp, 0.5); m.scale.set(th, len, th); m.quaternion.setFromUnitVectors(UP, tmp.divideScalar(len)); });
   if (H.cuff.visible) { tmp.copy(P[9]).sub(P[0]).normalize(); H.cuff.position.copy(P[0]).addScaledVector(tmp, -0.17 * k); H.cuff.scale.setScalar(k); H.cuff.quaternion.setFromUnitVectors(UP, tmp); }
   // which way the back of the hand faces
