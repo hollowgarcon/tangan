@@ -42,6 +42,11 @@ Made by Dimas Aryo, built with Claude.
 
 The rest of this file is design and development notes.
 
+## Your hand on screen
+
+The hand in the room is your own hand as you would see it from where you sit, not a mirror. Hold your palm to the camera and you see the back of your hand; make a fist and your fingers fold away behind it; turn it on its side and it turns on its side. The camera's 3D hand points are rotated into your point of view, so whatever points at the camera points into the room.
+
+
 ## What happens when you lose
 
 - **Depth 300**: three deaths. The thing at the glass sees you (light on or moving, after one warning), two wrong ballast orders implode the hull, or the water reaches the lamp. The knock code is different every run.

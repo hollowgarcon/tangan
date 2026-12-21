@@ -112,34 +112,51 @@ handMat.side = THREE.DoubleSide; const HM = handMat;
 // a hand is 21 joints, the bones between them, and a solid back, so it reads as the back of a hand reaching into the room
 function makeHand(handMat = HM) {
   const g = new THREE.Group();
-  const joints = OPEN.map((_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 0.07 : i % 4 === 1 ? 0.055 : 0.045, 8, 6), handMat); m.castShadow = true; g.add(m); return m; });
+  const joints = OPEN.map((_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 0.07 : i % 4 === 1 ? 0.058 : 0.045, 8, 6), handMat); m.castShadow = true; g.add(m); return m; });
   const bones = BONES.map(([a, b]) => { const palm = a === 0 || (a % 4 === 1 && b % 4 === 1) || (b === 5 && a === 1); const m = new THREE.Mesh(new THREE.CylinderGeometry(palm ? 0.06 : 0.044, palm ? 0.06 : 0.044, 1, 6), handMat); m.castShadow = true; g.add(m); return m; });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3)); geo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
   const back = new THREE.Mesh(geo, handMat); back.castShadow = true; back.frustumCulled = false; g.add(back);
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.22, 10), handMat); cuff.castShadow = true; cuff.visible = false; g.add(cuff);
-  return { g, joints, bones, back, cuff, pts: OPEN.map(() => new THREE.Vector3()), curl: [0, 0, 0, 0, 0] };
+  // fingernails: the plainest sign that you are looking at the back of a hand
+  const nailMat = new THREE.MeshLambertMaterial({ color: handMat.color.clone().lerp(new THREE.Color(0xffffff), 0.45), emissive: handMat.emissive.clone().lerp(new THREE.Color(0xffffff), 0.3) });
+  const nails = [4, 8, 12, 16, 20].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), nailMat); m.matrixAutoUpdate = false; g.add(m); return m; });
+  return { g, joints, bones, back, cuff, nails, lean: 0.38, pts: OPEN.map(() => new THREE.Vector3()), curl: [0, 0, 0, 0, 0] };
 }
-const H1 = makeHand(), H2 = makeHand(), hand = H1.g, BACK = [0, 1, 5, 9, 13, 17], TILT = 0.5;
-// put a hand's 21 points around C: from tracked landmarks if there are any, otherwise from the drawn pose
-function poseHand(H, C, lm, grasp, n, dt, flat, k) {
-  const P = H.pts, u = 0.4 * k, s = lm ? Math.hypot(lm[0][0] - lm[9][0], lm[0][1] - lm[9][1]) : 0;
-  const put = (i, x, y) => P[i].set(C.x + x * u, C.y + (flat ? 0 : y * u), C.z - y * u * (flat ? 1 : TILT));   // fingertips lean away from you, into the screen
-  if (lm && s > 4) for (let i = 0; i < 21; i++) put(i, (lm[i][0] - lm[9][0]) / s, -(lm[i][1] - lm[9][1]) / s);
+const H1 = makeHand(), H2 = makeHand(), hand = H1.g, BACK = [0, 1, 5, 9, 13, 17];
+const vA = new THREE.Vector3(), vF = new THREE.Vector3(), vD = new THREE.Vector3(), vT = new THREE.Vector3(), vN = new THREE.Vector3(), vX = new THREE.Vector3(), m4 = new THREE.Matrix4(), vS = new THREE.Vector3();
+// Put a hand's 21 points around C. `shape` is the tracked hand in three dimensions (see input.js); without one the hand is drawn from a pose.
+// Either way it is a real solid seen from where you sit: palm to the camera shows you its back, and a fist hides its fingers behind it.
+function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
+  const P = H.pts, u = 0.4 * k;
+  if (shape) for (let i = 0; i < 21; i++) P[i].set(shape.p[i][0], shape.p[i][1], shape.p[i][2]);
   else {
-    const want = grasp ? [1, 1, 1, 1, 1] : n ? [n < 5, n < 1, n < 2, n < 3, n < 4].map(Number) : [0, 0, 0, 0, 0];
+    const gr = +grasp || 0, want = gr ? [gr * 0.6, gr, gr, gr, gr] : n ? [n < 5, n < 1, n < 2, n < 3, n < 4].map(Number) : [0, 0, 0, 0, 0];
     for (let f = 0; f < 5; f++) H.curl[f] += (want[f] - H.curl[f]) * Math.min(1, dt * 14);
     for (let i = 0; i < 21; i++) {
-      let [x, y] = OPEN[i];
+      let [x, y] = OPEN[i], z = 0;
       if (i > 0) { const f = Math.floor((i - 1) / 4), q = (i - 1) % 4, b = OPEN[1 + f * 4], c = H.curl[f];
-        if (q > 0) { const fx = f === 0 ? -0.2 + q * 0.05 : b[0], fy = f === 0 ? -0.2 : b[1] - 0.06 * q * (q - 1); x += (fx + (x - b[0]) * 0.25 - x) * c; y += (fy + (q === 1 ? (y - b[1]) * 0.3 : 0) - y) * c; } }
-      put(i, x, y);
+        if (q > 0) { const fx = f === 0 ? -0.2 + q * 0.05 : b[0], fy = f === 0 ? -0.2 : b[1] - 0.06 * q * (q - 1); x += (fx + (x - b[0]) * 0.25 - x) * c; y += (fy + (q === 1 ? (y - b[1]) * 0.3 : 0) - y) * c; z = -c * (f === 0 ? 0.1 * q : [0, 0.3, 0.36 + 0.3 * (1 - c), 0.2 + 0.6 * (1 - c)][q]) /* a finger only ever bends toward the palm */; } }
+      P[i].set(x, y, z);
     }
   }
-  const th = (H.style || hstyle).th * k;
+  const lean = H.lean, cl = Math.cos(lean), sl = Math.sin(lean);
+  for (let i = 0; i < 21; i++) { const p = P[i];
+    if (rot) p.applyQuaternion(rot); else if (flat) p.set(p.x, Math.max(p.z, -0.12), -p.y); else p.set(p.x, p.y * cl + p.z * sl, p.z * cl - p.y * sl);   // unless told otherwise, fingertips lean away from you, into the screen
+    p.multiplyScalar(u).add(C); }
+  const st = H.style || hstyle, th = st.th * k;
   H.joints.forEach((m, i) => { m.position.copy(P[i]); m.scale.setScalar(th); });
   BONES.forEach(([a, b], i) => { const m = H.bones[i]; tmp.copy(P[b]).sub(P[a]); const len = tmp.length() || 1e-3; m.position.copy(P[a]).addScaledVector(tmp, 0.5); m.scale.set(th, len, th); m.quaternion.setFromUnitVectors(UP, tmp.divideScalar(len)); });
   if (H.cuff.visible) { tmp.copy(P[9]).sub(P[0]).normalize(); H.cuff.position.copy(P[0]).addScaledVector(tmp, -0.17 * k); H.cuff.scale.setScalar(k); H.cuff.quaternion.setFromUnitVectors(UP, tmp); }
-  const pa = H.back.geometry.attributes.position; BACK.forEach((j, i) => pa.setXYZ(i, P[j].x, P[j].y, P[j].z)); pa.needsUpdate = true; H.back.geometry.computeVertexNormals();
+  // which way the back of the hand faces
+  vD.copy(P[5]).sub(P[0]).cross(tmp.copy(P[17]).sub(P[0])).normalize().multiplyScalar(shape ? shape.sigma : -1);
+  const pa = H.back.geometry.attributes.position, lift = 0.05 * th; BACK.forEach((j, i) => pa.setXYZ(i, P[j].x + vD.x * lift, P[j].y + vD.y * lift, P[j].z + vD.z * lift)); pa.needsUpdate = true; H.back.geometry.computeVertexNormals();
+  vA.copy(P[17]).sub(P[5]).normalize(); vF.copy(P[9]).sub(P[0]).normalize();
+  const sF = Math.sign(tmp.copy(vF).cross(vA).dot(vD)) || 1, sT = Math.sign(tmp.copy(vF).cross(vA).dot(vD)) || 1, on = st.back !== false;
+  H.nails.forEach((m, f) => { m.visible = on; if (!on) return; const tip = P[4 + f * 4];
+    vT.copy(tip).sub(P[3 + f * 4]).normalize();
+    if (f === 0) vN.copy(vT).cross(vF).multiplyScalar(sT); else vN.copy(vT).cross(vA).multiplyScalar(sF);
+    if (vN.lengthSq() < 1e-4) vN.copy(vD); vN.normalize(); vX.copy(vT).cross(vN).normalize();
+    m4.makeBasis(vX, vT, vN); m4.scale(vS.set(0.036 * th, 0.05 * th, 0.014 * th)); m4.setPosition(tmp.copy(tip).addScaledVector(vT, -0.028 * k).addScaledVector(vN, 0.038 * th)); m.matrix.copy(m4); });
 }
 // every box dresses your hand differently: th = thickness, back = solid back of the hand, op = opacity, cuff = a glove's cuff
 let hstyle = { th: 1, back: true, op: 0.9, cuff: false };
@@ -167,7 +184,8 @@ function updateHand(dt) {
   room?.mapHand?.(HT);
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
   hand.visible = input.present && !!R;
-  poseHand(H1, HP, input.hands[0], input.grasp, input.fingers, dt, flat, flat ? 1 : sizeAt(HP.z));
+  const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
+  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? 1 : sizeAt(HP.z));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is
   const o = input.other, O = E.other;
   if (o && R) {
@@ -175,7 +193,7 @@ function updateHand(dt) {
     if (!O.on) { O.on = true; O.pos.copy(tmp2); E.scene.add(H2.g); if (o.pinned) A.sfx.tap?.(); }
     O.pos.lerp(tmp2, 1 - Math.pow(0.0005, dt)); H2.g.visible = true;
     tmp2.set((input.gmid[0] / innerWidth - 0.5) * 5.4, 3.35 - (input.gmid[1] / innerHeight) * 3.1, depthZ((input.depth + (o.depth ?? input.depth)) / 2)); room?.mapHand?.(tmp2); E.gpos.lerp(tmp2, 1 - Math.pow(0.0005, dt));
-    poseHand(H2, O.pos, input.hands[1], !!o.grasp, 0, dt, flat, flat ? 1 : sizeAt(O.pos.z));
+    poseHand(H2, O.pos, input.shapes[1], !!o.grasp, 0, dt, flat, flat ? 1 : sizeAt(O.pos.z));
   } else if (O.on) { O.on = false; H2.g.removeFromParent(); }
 }
 
@@ -222,7 +240,7 @@ export const E = {
   label(text, pos, when = () => true, cls = '') { const el = document.createElement('div'); el.className = 'wlabel ' + cls; el.textContent = text; $('labels').appendChild(el); labels.push({ el, pos, when }); return el; },
   get gesture() { return input.gesture; }, gpos: new THREE.Vector3(),
   // someone else's hand (the shopkeeper's): build it at the origin, then move and turn the group
-  spareHand(color = 0xd8b890, emissive = 0x6a4a28) { const H = makeHand(new THREE.MeshLambertMaterial({ color, emissive, side: THREE.DoubleSide })); H.style = { th: 1.25 }; E.scene.add(H.g); const O0 = new THREE.Vector3(); return { g: H.g, pose(grasp, dt) { poseHand(H, O0, null, grasp, 0, dt, false, 1.5); } }; },
+  spareHand(color = 0xd8b890, emissive = 0x6a4a28) { const H = makeHand(new THREE.MeshLambertMaterial({ color, emissive, side: THREE.DoubleSide })); H.style = { th: 1.25 }; H.lean = 0; E.scene.add(H.g); const O0 = new THREE.Vector3(); return { g: H.g, pose(grasp, dt, k = 1.5) { poseHand(H, O0, null, grasp, 0, dt, false, k); } }; },
   // the opening scene is over: remember that, then go on to the box the player picked (or the shelf)
   done() { const sv = load(); sv.tut = 1; save(sv); const nx = pending; pending = null; nx ? startRoom(nx) : hub(); },
   scare(s = 1) { jolt = Math.max(jolt, s); flash = Math.max(flash, s * 0.9); A.sample('scare', A.sfx.scare, Math.min(1, 0.5 + s * 0.5)); },
@@ -290,7 +308,7 @@ function startRoom(id) {
   E.scene = new THREE.Scene(); E.scene.background = new THREE.Color(room.pal[0]); E.scene.add(hand);
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
-  E.clock = 0; E.fade = 1; E.lift = 0; held = null; idle = 0; E.other.on = false; H2.g.removeFromParent();
+  E.clock = 0; E.fade = 1; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
   cam.position.set(...room.cam.pos);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);

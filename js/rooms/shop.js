@@ -8,12 +8,12 @@ const LINES = {
 };
 const GOAL = {
   show: 'He is waiting to see your hand.', reach: 'He holds out his own. It is further in than it looks.',
-  grip: 'Take it.', shake: 'Shake on it.', both: 'Both of them, he said.',
+  grip: 'Take it, the way you would shake anyone\u2019s hand.', shake: 'Shake on it.', both: 'Both of them, he said.',
 };
 const NUDGE = {
   show: ['', 'Hold your open hand up where the camera can see it.', 'Move the pointer. That is your hand.'],
   reach: ['', 'Move over his hand and reach toward the screen until your hand is as small as his is far.', 'Move over his hand and press \u2191 to reach in.'],
-  grip: ['', 'Close your hand around his.', 'Hold the button down.'],
+  grip: ['', 'Turn your hand on its side, thumb up, and close it around his.', 'Hold the button down.'],
   shake: ['', 'Keep your hand closed and move it up and down.', 'Keep the button down and move up and down.'],
   both: ['', 'Bring your other hand into view as well.', 'Hold Space to leave a second hand where yours is.'],
 };
@@ -21,7 +21,9 @@ export default {
   ...dalang, constHand: false, id: 'shop', voiceDir: 'lobby', intro: true, music: 'shop', title: 'The Shop', tag: '', first: 'show', total: 99999,
   voices: { keeper: 'The Shopkeeper' }, lines: LINES, nudge: NUDGE, goal: GOAL, lang: 'en-GB', handStyle: {},
   story: 'A shop that is only open at night. Somebody is standing behind the counter. He has been waiting.',
-  cam: { pos: [0, 2.1, 7.4], look: [0, 1.75, 0], par: 0.3, zoom: 0.5 }, mapHand: undefined, flatHand: false, grab: undefined,
+  cam: { pos: [0, 2.1, 7.4], look: [0, 1.75, 0], par: 0.3, zoom: 0.5 }, flatHand: false, grab: undefined,
+  // the counter is solid: a hand that drops below its top comes forward, in front of it, and never passes through
+  mapHand(T) { const t = Math.min(1, Math.max(0, (1.9 - T.y) / 0.4)); T.z = Math.max(T.z, t * t * (3 - 2 * t) * 1.15); },
   build(E) {
     const { THREE, V3, clamp, input, A, HP } = E, scene = E.scene, mat = E.mat, box = E.box;
     const WOOD = mat(0xa86a34, { emissive: 0x6a3a18 }), DARK = mat(0x1a0c12, { emissive: 0x08030a }), BOXM = mat(0xe2a03f, { emissive: 0xa06a20 }), TOP = mat(0x5a3018, { emissive: 0x3a1c0c });
@@ -35,18 +37,37 @@ export default {
     const EYE = new THREE.MeshBasicMaterial({ color: 0xffd080 }); for (const x of [-0.14, 0.14]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), EYE); e.position.set(0.2 + x, 3.9, -0.9); scene.add(e); }
     scene.add(new THREE.HemisphereLight(0xffb070, 0x3a1c10, 1.6));
     const lamp = new THREE.PointLight(0xffc070, 70, 14, 1.3); lamp.position.set(-0.6, 3.6, 1.6); lamp.castShadow = true; scene.add(lamp);
-    const his = E.spareHand(0xf2cc94, 0xc08a48); his.g.rotation.x = 1.15; const REST = V3(0.2, 1.3, -1.0), OUT = V3(0.2, 1.42, -0.2), G = V3(0.2, 1.8, 0.42); his.g.position.copy(REST);
+    // His right hand, offered the way a hand is offered: on its side, thumb up, fingers toward you, on the end of an arm.
+    // His right hand, offered the way a hand is offered: on its side, thumb up, on the end of an arm.
+    // The clasp is built around one line (F, the way your fingers point: in and up from the bottom right, where your arm is) and one face (D, the back of your hand, turned up toward you so you can see it).
+    const his = E.spareHand(0x7a3c16, 0x1c0a04), KH = 1.2, KP = 1.12, UH = 0.4 * KH, UP_ = 0.4 * KP;
+    const F = V3(-0.25, 0.6, -0.76).normalize(), D = V3(0.6, 0.5, 0.6); D.addScaledVector(F, -D.dot(F)).normalize(); const X = F.clone().cross(D);
+    const MINE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, F, D));
+    his.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, F.clone().negate(), D.clone().negate()));
+    const M = V3(0.05, 2.0, 0.6);                                                                        // where the two palms meet
+    const OUT = M.clone().addScaledVector(F, -0.45 * UH).addScaledVector(D, -0.07), REST = V3(-0.2, 2.5, -0.9), SHOULDER = V3(-0.5, 3.05, -1.1);
+    const CLASP = M.clone().addScaledVector(F, 0.45 * UP_).addScaledVector(D, 0.07).sub(OUT), G = OUT.clone().add(CLASP);
+    const SLEEVE = mat(0x4a2418, { emissive: 0x2a120c }), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 1, 10), SLEEVE); arm.castShadow = true; scene.add(arm);
+    const mine = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.115, 1.7, 10), mat(0x30180e, { emissive: 0x160a06 })); mine.castShadow = true; mine.visible = false; mine.quaternion.setFromUnitVectors(V3(0, 1, 0), F); scene.add(mine);   // your own sleeve, seen only while he has hold of you
+    const pin = { pos: V3(), quat: MINE, k: KP, curl: 0.62 }, upY = V3(0, 1, 0), wrist = V3(), av = V3();
+    his.g.position.copy(REST); his.g.scale.setScalar(0.001);
     let seen = 0, near = 0, turns = 0, dir = 0, peakY = 0, bothT = 0, out = 0, ended = false, pump = 0;
     A.sample('handshake', null, 0);
     E.after(1.2, () => E.say('LB-01'));
     const stage = s => { E.setStage(s); A.sample('chime', A.sfx.tap, 0.5); };
-    const over = () => Math.hypot(HP.x - G.x, HP.y - G.y) < 0.6 && HP.z < 0.72;
+    const over = () => Math.hypot(HP.x - G.x, HP.y - G.y) < 0.6 && HP.z < 0.8;
     return {
       update(dt, tt, live) {
-        const st = E.stage, held = st === 'shake' || (st === 'grip' && input.grasp && over());
+        const st = E.stage, held = st === 'shake';
         out += (((st === 'show' || st === 'done') ? 0 : 1) - out) * Math.min(1, dt * 2.5);
-        his.pose(held || st === 'done' && false, dt);
-        const base = REST.clone().lerp(OUT, out); if (st === 'shake') { base.y += clamp(HP.y - G.y, -0.5, 0.5); pump = HP.y; } his.g.position.lerp(base, Math.min(1, dt * 10));
+        his.pose(held ? 0.62 : 0, dt, KH);
+        const e = out * out * (3 - 2 * out), base = REST.clone().lerp(OUT, e);
+        pump += ((held ? clamp(HP.y - G.y, -0.45, 0.45) * 0.8 : 0) - pump) * Math.min(1, dt * 16); base.y += pump;
+        his.g.position.lerp(base, Math.min(1, dt * 10)); his.g.scale.setScalar(Math.max(0.001, e));
+        wrist.copy(his.g.position).addScaledVector(F, 0.8 * UH * e); av.copy(wrist).sub(SHOULDER); const al = av.length();
+        arm.visible = e > 0.04; arm.position.copy(SHOULDER).addScaledVector(av, 0.5); arm.scale.set(1, al, 1); arm.quaternion.setFromUnitVectors(upY, av.divideScalar(al || 1));
+        // once you have hold of him your hand is drawn clasped in his, and goes where the shake goes
+        E.pin = held ? pin : null; mine.visible = held; if (held) { pin.pos.copy(his.g.position).add(CLASP); mine.position.copy(pin.pos).addScaledVector(F, -UP_ * 1.12 - 0.85); }
         if (!live) return;
         if (st === 'show') { seen = input.present && !input.grasp ? seen + dt : 0; if (seen > 1.6) stage('reach'); }
         if (st === 'reach') { near = over() ? near + dt : 0; if (Math.hypot(HP.x - G.x, HP.y - G.y) < 0.9) E.progress(); if (near > 0.5) { stage('grip'); E.say('LB-02'); } }

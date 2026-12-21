@@ -22,6 +22,7 @@ export const input = {
   depth: 1,               // hand size vs calibrated size (mouse: wheel)
   events: [],             // 'swipeL' 'swipeR' 'push'
   hands: [],              // raw landmark arrays (screen px) for the overlay
+  shapes: [],             // each hand in three dimensions: {p: 21 points, sigma: which face is the palm}
   calibSize: 0.18,
 };
 
@@ -92,36 +93,77 @@ export async function initHands(videoEl, onStatus = () => {}) {
 }
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-function analyse(lm) {
+const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const BN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+const chir = {};   // which side of each hand is the palm, learned from the way its fingers bend
+// The hand in three dimensions, as you would see your own: your right stays right, up stays up, and whatever points at the camera points into the screen.
+// Points are measured from the middle knuckle, in hand-lengths (wrist to middle knuckle = 1).
+function shapeOf(lm, w, key) {
+  const asp = video && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3;
+  const src = w && w.length === 21 ? w : lm.map(q => ({ x: q.x * asp, y: q.y, z: (q.z || 0) * asp }));
+  const o = src[9], L = d3(src[0], o) || 1e-3;
+  const p = src.map(q => [-(q.x - o.x) / L, -(q.y - o.y) / L, (q.z - o.z) / L]);
+  // how big the hand is in the picture, whichever way it is turned: picture length over true length, summed over every bone
+  let si = 0, sw = 0; for (const [i, j] of BN) { si += Math.hypot((lm[i].x - lm[j].x) * asp, lm[i].y - lm[j].y); sw += Math.hypot(src[i].x - src[j].x, src[i].y - src[j].y); }
+  const rsize = sw > 1e-6 ? si / sw * L : d2(lm[0], lm[9]);
+  // fingers only bend toward the palm, so the bend says which face is which
+  const sub = (i, j) => [p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const u = sub(5, 0), v = sub(17, 0), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], nl = Math.hypot(...n) || 1;
+  let e = 0; for (let f = 1; f < 5; f++) { const a = sub(4 * f + 2, 4 * f + 1), al = Math.hypot(...a) || 1, bb = sub(4 * f + 4, 4 * f + 2), k = dot(bb, a) / al / al; const pr = [bb[0] - a[0] * k, bb[1] - a[1] * k, bb[2] - a[2] * k]; if (Math.hypot(...pr) > 0.1) e += dot(pr, n) / nl; }   // a nearly straight finger says nothing
+  const c = chir[key] = Math.max(-4, Math.min(4, (chir[key] || 0) * 0.985 + e * 0.25 - Math.sign(n[2]) * 0.03));   // until the fingers bend, assume the palm is toward the camera
+  let curl3 = 0; for (const t of [8, 12, 16, 20]) curl3 += Math.hypot(p[t][0] - p[0][0], p[t][1] - p[0][1], p[t][2] - p[0][2]) / 4;
+  return { p, sigma: c > 0 ? -1 : 1, rsize, curl3, key };
+}
+function analyse(lm, w, key) {
   const size = d2(lm[0], lm[9]) || 0.001;
   const tips = [8, 12, 16, 20], pips = [6, 10, 14, 18];
   let ext = 0; const up = [false, false, false, false, false];        // thumb, index, middle, ring, little
   tips.forEach((t, i) => { if (d2(lm[t], lm[0]) > d2(lm[pips[i]], lm[0]) * 1.12) { ext++; up[i + 1] = true; } });
   if (d2(lm[4], lm[5]) > size * 0.75 && d2(lm[4], lm[17]) > d2(lm[3], lm[17]) * 1.05) { ext++; up[0] = true; }
-  const curl = tips.reduce((s, t) => s + d2(lm[t], lm[0]), 0) / 4 / size;
+  const shape = shapeOf(lm, w, key);
+  // a hand pointing at the camera looks short in the picture; in three dimensions it is still open
+  const curl = Math.max(tips.reduce((s, t) => s + d2(lm[t], lm[0]), 0) / 4 / size, w ? shape.curl3 : 0);
   const pinchD = d2(lm[4], lm[8]) / size;
   const ang = Math.atan2(lm[17].y - lm[5].y, lm[17].x - lm[5].x);
-  return { lm, size, ext, up, curl, pinchD, ang, cx: lm[9].x, cy: lm[9].y };
+  return { lm, size, rsize: shape.rsize, shape, ext, up, curl, pinchD, ang, cx: lm[9].x, cy: lm[9].y };
+}
+// each hand's shape is eased from frame to frame so that it does not shiver
+const ease = [null, null];
+function settle(i, h) {
+  const prev = ease[i], cur = h.shape.p;
+  if (prev && prev.key === h.shape.key) { let move = 0; for (let j = 0; j < 21; j++) move = Math.max(move, Math.abs(cur[j][0] - prev.p[j][0]) + Math.abs(cur[j][1] - prev.p[j][1]));
+    const a = Math.min(1, 0.45 + move * 1.6); for (let j = 0; j < 21; j++) for (let k = 0; k < 3; k++) cur[j][k] = prev.p[j][k] + (cur[j][k] - prev.p[j][k]) * (k === 2 ? a * 0.7 : a); }
+  ease[i] = { p: cur, key: h.shape.key };
 }
 
 const hist = []; // [{t,size,x}]
 let prevAng = null, prevTwoAng = null, swipeCD = 0, pushCD = 0, graspState = false;
+const seenAt = [0, 0];
 let sx = null, sy = null, lastMain = null, ox = null, oy = null, gHold = 0, gKey = null;
 
 function handFrame(now) {
   if (!landmarker || !video || video.readyState < 2) return;
   if (video.currentTime !== lastVideoT) {
     lastVideoT = video.currentTime;
-    const res = landmarker.detectForVideo(video, now);
-    raw = (res.landmarks || []).map(analyse).sort((a, b) => b.size - a.size);
+    const res = landmarker.detectForVideo(video, now), hd = res.handedness || res.handednesses || [];
+    let got = (res.landmarks || []).map((lm, i) => analyse(lm, res.worldLandmarks?.[i], hd[i]?.[0]?.categoryName || 'h' + i)).sort((a, b) => b.size - a.size);
+    // the tracker sometimes reports one hand twice
+    if (got.length > 1 && Math.hypot(got[0].cx - got[1].cx, got[0].cy - got[1].cy) < got[0].size * 0.6) got.length = 1;
+    const near = (r, q) => Math.hypot(r.cx - q.cx, r.cy - q.cy);
+    // a hand lost for a moment is held where it was, so it does not blink out and snap back
+    if (got.length < raw.length && now - seenAt[raw.length - 1] < 200) {
+      if (!got.length) got = raw; else if (raw.length > 1) got = near(got[0], raw[1]) < near(got[0], raw[0]) ? [raw[0], got[0]] : [got[0], raw[1]];
+    } else if (got.length) for (let i = 0; i < got.length; i++) seenAt[i] = now;
     // keep the same hand as the main one from frame to frame: whichever is nearest to where the main hand just was
-    if (raw.length > 1 && lastMain) { const d = r => Math.hypot(r.cx - lastMain[0], r.cy - lastMain[1]); if (d(raw[1]) < d(raw[0])) raw.reverse(); }
+    if (got.length > 1 && lastMain) { const d = r => Math.hypot(r.cx - lastMain[0], r.cy - lastMain[1]); if (d(got[1]) < d(got[0])) got.reverse(); }
+    raw = got; raw.forEach((h, i) => settle(i, h)); for (let i = raw.length; i < 2; i++) ease[i] = null;
     lastMain = raw[0] ? [raw[0].cx, raw[0].cy] : null;
   }
   input.present = raw.length > 0;
-  input.hands = raw.map(h => h.lm.map(p => mapFree(1 - p.x, p.y)));   // the hand's shape is never clamped to the screen, or its fingers stretch at the edges
+  input.hands = raw.map(h => h.lm.map(p => mapFree(1 - p.x, p.y)));
+  input.shapes = raw.map(h => h.shape);   // the hand's shape is never clamped to the screen, or its fingers stretch at the edges
   if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; return; }
-  if (raw[1]) { const [qx, qy] = mapPt(1 - raw[1].cx, raw[1].cy); ox = ox == null ? qx : ox + (qx - ox) * 0.35; oy = oy == null ? qy : oy + (qy - oy) * 0.35; input.other = { px: ox, py: oy, depth: raw[1].size / input.calibSize, grasp: raw[1].curl < 1.3 }; }
+  if (raw[1]) { const [qx, qy] = mapPt(1 - raw[1].cx, raw[1].cy); ox = ox == null ? qx : ox + (qx - ox) * 0.35; oy = oy == null ? qy : oy + (qy - oy) * 0.35; input.other = { px: ox, py: oy, depth: raw[1].rsize / input.calibSize, grasp: raw[1].curl < 1.3 }; }
   else { input.other = null; ox = oy = null; }
   { let g = null;
     if (raw[1]) { const a = raw[0], b = raw[1], gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) / ((a.size + b.size) / 2);   // distance between the hands, in hand-lengths
@@ -136,7 +178,7 @@ function handFrame(now) {
   setGrasp(fist || pinch, now);
   input.open = h.ext >= 4 && h.curl > 1.6;
   input.fingers = h.ext;                                             // fingers are counted on the main hand only
-  input.depth = h.size / input.calibSize;
+  input.depth = h.rsize / input.calibSize;
   // cursor: middle knuckle, mirrored, with gain toward the frame centre
   const [tx, ty] = mapPt(1 - h.cx, h.cy);
   const a = 0.35;
@@ -191,7 +233,7 @@ export function inputFrame(now, dt) {
     input.fingers = now < keyUntil ? keyFingers : 0;
     if (depthKey) wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + depthKey * dt * 0.45));
     input.depth = wheelDepth;
-    input.hands = []; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
+    input.hands = []; input.shapes = []; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
     input.other = spaceHand || (gKey ? { px: input.px + (gKey === 'frame' ? 240 : 110), py: input.py + (gKey === 'frame' ? -120 : 0), depth: wheelDepth } : null);
   }
   const [x, y] = toStage(input.px, input.py);
