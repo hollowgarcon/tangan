@@ -162,3 +162,16 @@ export function noiseLoop() {
   s.connect(f); f.connect(g); g.connect(master); s.start();
   return { set volume(v) { g.gain.value = v * 0.5; }, pause() { try { s.stop(); } catch {} } };
 }
+
+// A second layer of music that is only heard when something is close. Rooms set a danger level from 0 to 1 each frame; this fades the layer to match.
+// Just before a big scare a room can call hush(): everything but the scare itself drops away for a moment.
+let threat = null, hushT = 0;
+export function tension(id, level) {
+  if (!threat || threat.id !== id) { if (threat) threat.el.pause(); const el = new Audio(`audio/music/${id}_threat.mp3`); el.loop = true; el.volume = 0; threat = { id, el, ok: true, v: 0 }; el.addEventListener('error', () => { threat.ok = false; }); }
+  if (!threat.ok) return; const now = performance.now(), quiet = now < hushT;
+  threat.v += ((quiet ? 0 : Math.max(0, Math.min(1, level))) - threat.v) * (quiet ? 0.5 : 0.04); threat.el.volume = Math.min(1, threat.v * 0.85);
+  if (threat.v > 0.02 && threat.el.paused) threat.el.play().catch(() => {}); else if (threat.v <= 0.02 && !threat.el.paused && level <= 0) threat.el.pause();
+  if (master) master.gain.value += ((quiet ? 0.12 : 0.8) - master.gain.value) * (quiet ? 0.4 : 0.05);
+}
+export function hush(ms = 1200) { hushT = performance.now() + ms; }
+export function stopTension() { if (threat) { threat.el.pause(); threat.v = 0; } }

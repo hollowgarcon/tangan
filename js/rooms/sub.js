@@ -236,13 +236,16 @@ export default {
     AFT.sea = aPut(new THREE.Mesh(new THREE.PlaneGeometry(30, 60), new THREE.MeshBasicMaterial({ color: 0x0c4634, transparent: true, opacity: 0.6 })), 0, 1.25, -10); AFT.sea.rotation.x = -Math.PI / 2;
     AFT.room = aPut(new THREE.Group(), 0, 0, 0); AFT.room.visible = false; aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -3.2, AFT.room); for (const x of [-3.4, 3.4]) { aPut(new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 3.4), aM(0x6a8a7a)), x, 1.6, -1.6, AFT.room); for (let k = 0; k < 4; k++) aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 8), aM(0x8aaa98)), x, 2.95, -2.8 + k * 0.8, AFT.room); }
     // the crew. Five of them, face down in the water. One has the key.
-    AFT.bodies = [[-1.9, -0.6], [-0.6, -1.5], [0.7, -0.4], [1.9, -1.3], [0.1, 0.5]].map(([x, z], i) => { const g = aPut(new THREE.Group(), x, 1.32, z, AFT.room), bm = aM(0x8aaa98); const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 1.0), bm), head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), bm); head.position.set(0, 0.02, -0.66); for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.8), bm); arm.position.set(sx * 0.5, 0, -0.25); arm.rotation.y = sx * 0.5; g.add(arm); } g.add(torso, head); g.rotation.y = i * 1.3; return { g, x, z, done: false }; });
+    AFT.bodies = [[-1.9, -0.6], [-0.6, -1.5], [0.7, -0.4], [1.9, -1.3], [0.1, 0.5]].map(([x, z], i) => { const g = aPut(new THREE.Group(), x, 1.3, z, AFT.room), bm = aM(0x8aaa98), cap = (r, l, px, py, pz, rx, ry, rz) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 5, 10), bm); m.position.set(px, py, pz); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+      cap(0.24, 0.55, 0, 0, 0, Math.PI / 2, 0, 0).scale.set(1.25, 1, 0.55); const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), bm); head.position.set(0.03, 0.02, -0.72); head.scale.set(1, 0.9, 1.15); g.add(head);          // back and shoulders, face down
+      for (const sx of [-1, 1]) { cap(0.075, 0.5, sx * 0.42, -0.03, -0.45 + (i % 2) * 0.2, Math.PI / 2, 0, sx * (0.5 + (i % 3) * 0.3)); cap(0.06, 0.45, sx * (0.6 + (i % 2) * 0.1), -0.06, -0.85, Math.PI / 2, 0, sx * -0.4); cap(0.1, 0.6, sx * 0.16, -0.04, 0.75, Math.PI / 2, 0, sx * 0.12); }
+      g.rotation.y = i * 1.3; return { g, x, z, done: false }; });
     AFT.keyAt = Math.floor(Math.random() * 5);
     AFT.cr = E.seaThing({ skin: 0x7ab8a0, light: 0xb8ffe0 }); AFT.it = AFT.cr.g; AFT.it.visible = false; scene.add(AFT.it);
     AFT.door = aPut(new THREE.Group(), 0, 0, 0); AFT.door.visible = false; { aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -0.6, AFT.door); AFT.slab = aPut(new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.25), aM(0x9abaa8)), 0, 2.0, -0.4, AFT.door); AFT.port = aPut(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), aB(0x020807)), 0, 2.75, -0.26, AFT.door); aPut(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 6, 20), aM(0xb8d8c8)), 0, 2.75, -0.25, AFT.door); AFT.bar = aPut(new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), aB(0xd6ffe6)), 0, 0.45, 0.6, AFT.door); }
     AFT.hatch = aPut(new THREE.Group(), 0, 0, 0); AFT.hatch.visible = false; { aPut(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 5, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x6a8a7a, side: THREE.BackSide })), 0, 2.4, 0, AFT.hatch); AFT.wheel = aPut(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 22), aM(0xd6ffe6)), 0, 3.3, 0.3, AFT.hatch); for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.06), aM(0xd6ffe6)); sp.rotation.z = k * 1.047; AFT.wheel.add(sp); } }
     AFT.amb = new THREE.HemisphereLight(0x3fd08a, 0x000000, 0.05); AFT.torch = new THREE.PointLight(0xd6ffe6, 0, 9, 1.5); AFT.g.add(AFT.amb, AFT.torch);
-    const lungeNow = cause => { AFT.scream = 1.3; A.sample('shriek', null, 1); A.sample('lunge', null, 1); E.scare(1); E.shake(1); E.die(cause); };
+    const lungeNow = cause => { AFT.scream = 1.3; A.sample('sea_shriek', () => A.sample('shriek', null, 1), 1); A.sample('lunge', null, 1); E.scare(1); E.shake(1); E.die(cause); };
     function goAft() { if (AFT.on) return; AFT.on = true; gone = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== AFT.g && c !== AFT.it) c.visible = false; }); AFT.g.visible = true; E.fade = 1; E.fadeRate = 0; E.setStage('crawl'); E.say('DS-21'); }
     function aftPlay(dt, tt, st) {
       const open = input.present && !input.grasp && !input.covered;
@@ -277,6 +280,7 @@ export default {
         if (AFT.pulls >= 3 && !AFT.out) { AFT.out = true; A.sample('blow', A.sfx.rumble, 1); E.say('DS-16'); E.after(4.5, () => E.end(true)); } }
     }
     function aftDraw(dt, tt) {
+      E.danger = E.stage === 'crawl' ? (AFT.warn > 0 && !AFT.passed ? 1 : AFT.go * 0.4) : E.stage === 'room' ? Math.min(1, 0.25 + AFT.itStep * 0.15) : E.stage === 'door' ? 0.7 + Math.min(0.3, AFT.slack * 0.2) : 0.2;
       const st = E.stage, open = input.present && !input.grasp && !input.covered;
       AFT.tun.position.z = AFT.go * 26; AFT.sea.position.y = 1.25 + Math.sin(tt * 1.1) * 0.03;
       AFT.torch.position.set(HP.x, HP.y + 0.2, HP.z + 0.8); AFT.torch.intensity = st === 'room' ? (AFT.flash > 0 ? 60 : 0) : (open ? 26 : st === 'door' || st === 'trunk' ? 9 : 0.6) * (0.9 + 0.1 * Math.sin(tt * 31));
@@ -312,7 +316,7 @@ export default {
       canJump: t => ['hide', 'blow', 'valve', 'crawl', 'room', 'door', 'trunk'].includes(t), get aft() { return AFT; },
       skip() {
         const st = E.stage;
-        if (st === 'pause' && gone && !AFT.on) return goAft(); if (st === 'crawl') { AFT.go = 1; AFT.passed = true; return; } if (st === 'room') { AFT.key = true; return; } if (st === 'door') { AFT.hold = 9; return; } if (st === 'trunk') { AFT.pulls = 3; return; }
+        if (st === 'pause' && gone && !AFT.on) return goAft(); if (st === 'crawl') { AFT.go = 1.05; AFT.passed = true; return; } if (st === 'room') { AFT.key = true; return; } if (st === 'door') { AFT.hold = 9; return; } if (st === 'trunk') { AFT.pulls = 3; return; }
         if (st === 'hatch') turn = 1440;
         else if (st === 'fuses') { fuses.forEach(f => f.userData.placed = true); placed = 3; E.setStage('radio'); }
         else if (st === 'radio') { freq = TUNE; tuned = 2; }

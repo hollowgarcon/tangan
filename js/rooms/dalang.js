@@ -2,7 +2,7 @@
 // Look: ordered dither on a lamp-lit batik ramp (after Return of the Obra Dinn's post-process dithering).
 const LINES = {
   'OD-20': { v: 'semar', text: 'Lakone wis rampung, Le. Nanging sing nonton durung mulih.', sub: 'The story is finished, child. But the audience has not gone home.' },
-  'OD-21': { v: 'semar', text: 'Lungguha karo wong-wong kuwi. Tirua tangane. Aja nganti dheweke weruh kowe.', sub: 'Sit among them. Copy their hands. Do not let him see you.' },
+  'OD-21': { v: 'semar', text: 'Lungguha karo wong-wong kuwi. Melua obahe. Aja nganti dheweke weruh kowe.', sub: 'Sit among them. Lean as they lean. Do not let him see you.' },
   'OD-22': { v: 'semar', text: 'Dheweke luwe, Le. Wenehana wewayanganmu.', sub: 'He is hungry, child. Give him your shadow.' },
   'OD-23': { v: 'semar', text: 'Wis. Mulih, Le. Aja noleh.', sub: 'It is done. Go home, child. Do not look back.' },
   'OD-00': { v: 'semar', text: 'Lakone kudu rampung sadurunge subuh, Le.', sub: 'The story must be finished before dawn, child.' },
@@ -30,7 +30,7 @@ const NUDGE = {
   ogre: ['', 'Put your hand\u2019s shadow over the ogre. Pull your hand back toward the lamp to make it bigger.', 'Move over the ogre and press \u2193 until your shadow swallows it.'],
   bird: ['', 'Hold both open hands together, thumbs touching, like a bird. Fly its shadow over each note.', 'Hold B to make the bird, and fly its shadow over each note.'],
   close: ['', 'Carry the kayon back to the centre and let go.'],
-  seats: ['', 'Count the fingers the people beside you are holding up, and hold up the same. Keep them up while he is looking.', 'Count their fingers and press that number key while he looks.'],
+  seats: ['', 'They lean together: to the left, to the right, or upright. Put your hand on the same side and keep it still while he is looking.', 'Move the pointer to the side they lean and keep it still while he looks.'],
   feed: ['', 'Reach your open hand toward the cloth until its shadow falls there, and hold it. When he comes for it, close your hand and pull it back.', 'Hold the up arrow to reach in. Then press to pull away.'],
 };
 const GOAL = {
@@ -240,28 +240,51 @@ kayon.userData.drop = release;
 E.after(0.9, () => E.say('OD-10')); E.after(8.5, () => E.stage === 'lamp' && E.say('OD-11')); ['ogre', 'ogre_hit', 'wings'].forEach(n => A.sample(n, null, 0));
 const night = new THREE.Color(0x04030a), rose = new THREE.Color(0xa86a5a);
 // ───────────────────────── THE SEATS ─────────────────────────
-// The other side of the cloth, where the guests sit. The play is over and nobody has left. The ogre's shadow is still on the cloth, and it has stopped facing the story.
-// Nothing here jumps at you. You sit among them, you do what they do, and you try not to be the one thing in the room that moves wrong.
-const SE = { on: false, g: new THREE.Group(), round: 0, phase: 0, t: 3, n: 0, ok: 0, strikes: 0, ox: -2.2, look: 0, given: 0, left: false, eaten: 0, sx: 0, sy: 2 };
+// The other side of the cloth, where the guests sit. The play is over and nobody has left. They are wrapped in white and tied at the head and the feet, and they are not guests.
+// On the cloth is Buto, the ogre of the wayang, cut from leather the way a dalang would cut him. Nothing here jumps at you. You sit among them and do as they do.
+const SE = { on: false, g: new THREE.Group(), round: 0, phase: 0, t: 3, side: 0, lean: 0, ok: 0, strikes: 0, ox: -2.2, look: 0, given: 0, left: false, eaten: 0, sx: 0, sy: 2, jaw: 0, armA: 0 };
 SE.g.visible = false; scene.add(SE.g);
 const sPut = (m, x, y, z, par = SE.g) => { m.position.set(x, y, z); par.add(m); return m; }, INKM = new THREE.MeshBasicMaterial({ color: 0x0b0916 }), PALE = new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), SIT = new THREE.MeshLambertMaterial({ color: 0x3a2146 });
 SE.cloth = sPut(new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })), 0.1, 2.3, -1.6); sPut(new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.2, 0.2), SIT), 0.1, 4.1, -1.6); sPut(new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.4, 0.3), SIT), 0.1, 0.45, -1.55);
-SE.lamp = new THREE.PointLight(0xffb060, 9, 12, 1.4); SE.lamp.position.set(0.1, 2.4, 0.4); SE.g.add(SE.lamp, new THREE.HemisphereLight(0x3a2146, 0x000000, 0.25));
-// his shadow on the cloth: long, thin, the jaw too low. All black; one pale point where an eye would be.
-SE.og = E.creature({ blood: null, hair: false }); SE.og.g.traverse(o => { if (o.isMesh) o.material = INKM; if (o.isLight) o.intensity = 0; }); SE.og.g.scale.set(1.7, 1.3, 0.02); sPut(SE.og.g, -2.2, 2.75, -1.55); SE.eye = sPut(new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), PALE), 0, 0.14, 0.02 * 50, SE.og.head); SE.eye.position.set(0.17, 0.12, 30);
-// the guests. You see the backs of their heads, until one of them turns round.
-SE.folk = [-3.3, -2.2, -1.1, 1.2, 2.3, 3.4].map((x, i) => { const g = sPut(new THREE.Group(), x + 0.1, 0, 2.2 + (i % 2) * 0.35); const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.3, 0.5), SIT); body.position.y = 0.65; const head = new THREE.Group(); head.position.y = 1.62; const sk = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), SIT); head.add(sk);
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.045, 8), PALE); e.position.set(sx * 0.11, 0.03, -0.3); e.rotation.y = Math.PI; head.add(e); }   // eyes on the side that faces the cloth: you only see them if the head comes round
-  const arm = new THREE.Group(); arm.position.set(0.42, 1.15, 0); const fore = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.75, 0.13), SIT); fore.position.y = 0.37; const palm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), SIT); palm.position.y = 0.85; const fing = [0, 1, 2, 3, 4].map(k => { const f = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.06), SIT); f.position.set(-0.1 + k * 0.05, 1.08, 0); arm.add(f); return f; }); arm.add(fore, palm); g.add(body, head, arm); return { g, head, arm, fing, turn: 0, want: 0 }; });
-SE.mine = sPut(new THREE.Group(), 0, 0, -1.5); { const p = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), INKM); p.scale.set(1, 1.15, 1); SE.mine.add(p); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.5), INKM); f.position.set(-0.24 + k * 0.12, 0.5 - Math.abs(k - 2) * 0.06, 0); f.rotation.z = -(k - 2) * 0.14; SE.mine.add(f); } SE.mine.visible = false; }
-const setHands = n => { SE.n = n; SE.folk.forEach(f => f.fing.forEach((b, k) => b.visible = k < n)); A.sample('grab_dalang', null, 0.4); };
-function goSeats() { if (SE.on) return; SE.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== SE.g) c.visible = false; }); SE.g.visible = true; E.setStage('seats'); E.say('OD-21'); SE.t = 6; SE.phase = 0; setHands(0); }
+SE.lamp = new THREE.PointLight(0xffb060, 9, 12, 1.4); SE.lamp.position.set(0.1, 2.4, 0.4); SE.g.add(SE.lamp, new THREE.HemisphereLight(0x3a2146, 0x000000, 0.25)); { const moon = new THREE.PointLight(0xc8d0ff, 16, 9, 1.3); moon.position.set(0.5, 3.6, 5.2); SE.g.add(moon); }   // a little cold light from behind you, enough to see what they are wrapped in
+// BUTO. A wayang kulit ogre, drawn as the leather is cut: in profile, one round eye, a nose like a fruit, tusks, a crown that curls back on itself, a body that narrows to the horn handle,
+// and the whole of him pierced with rows of small holes so that the lamp comes through. Head, jaw and arm are separate pieces, as on a real puppet, so they can move.
+const leather = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#0b0916'; g.strokeStyle = '#0b0916'; g.lineJoin = 'round'; draw(g);
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.strokeStyle = '#000'; return { c, g, done() { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }); } }; };
+const holes = (g, pts, r = 3) => pts.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }), curl = (g, x, y, r, turns = 2.2, w = 3) => { g.lineWidth = w; g.beginPath(); for (let a = 0; a < turns * 6.283; a += 0.2) { const rr = r * (1 - a / (turns * 6.283)); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.stroke(); };
+SE.buto = sPut(new THREE.Group(), -2.2, 0.55, -1.56); SE.buto.scale.setScalar(1.18);
+{ const L = leather(512, 640, g => { g.beginPath(); g.moveTo(250, 640); g.bezierCurveTo(215, 560, 110, 520, 96, 400); g.bezierCurveTo(84, 300, 130, 250, 196, 232); g.bezierCurveTo(200, 214, 196, 200, 205, 186);        // the horn point, the swell of the belly, the back, up to the neck
+    g.bezierCurveTo(150, 150, 120, 80, 196, 40); g.bezierCurveTo(250, 6, 330, 20, 352, 74); g.bezierCurveTo(372, 80, 392, 96, 398, 120); g.bezierCurveTo(440, 122, 468, 150, 452, 182); g.bezierCurveTo(440, 204, 404, 204, 392, 196);   // back of the skull, the brow, and the great nose
+    g.bezierCurveTo(396, 210, 380, 222, 352, 220); g.bezierCurveTo(330, 232, 300, 236, 290, 250); g.bezierCurveTo(340, 262, 392, 300, 396, 372); g.bezierCurveTo(400, 470, 330, 540, 268, 640); g.closePath(); g.fill();            // upper lip, the throat, the chest, down to the point
+    g.beginPath(); g.moveTo(196, 44); g.bezierCurveTo(150, 0, 70, 10, 60, 70); g.bezierCurveTo(54, 120, 100, 150, 136, 126); g.bezierCurveTo(160, 108, 150, 76, 126, 76); g.bezierCurveTo(108, 78, 104, 100, 118, 104); g.lineTo(150, 150); g.closePath(); g.fill();   // the crown, curling back on itself
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(330 + k * 22, 214); g.lineTo(338 + k * 22, 250 + (k % 2) * 16); g.lineTo(348 + k * 22, 214); g.fill(); } });                                                                        // the upper tusks
+  const g = L.g; g.beginPath(); g.arc(318, 110, 30, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0b0916'; g.beginPath(); g.arc(326, 112, 13, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';   // one round staring eye, the pupil left standing in it
+  curl(g, 232, 84, 26); curl(g, 104, 74, 22, 1.6); curl(g, 426, 160, 14, 1.4); g.lineWidth = 4; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(250, 330 + k * 46, 120 - k * 14, 0.25, Math.PI - 0.25); g.stroke(); }          // ear, crown and nostril scrolls; the bands of his cloth
+  for (let k = 0; k < 5; k++) holes(g, Array.from({ length: 13 - k * 2 }, (_, i) => [152 + k * 12 + i * 17, 316 + k * 46]), 3.2); holes(g, Array.from({ length: 9 }, (_, i) => [214 + i * 14, 56 - Math.sin(i / 8 * 3.14) * 22]), 3); holes(g, Array.from({ length: 7 }, (_, i) => [214 + i * 16, 262]), 4);
+  SE.body = sPut(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.25), L.done()), 0, 1.6, 0, SE.buto); }
+{ const L = leather(256, 128, g => { g.beginPath(); g.moveTo(8, 30); g.bezierCurveTo(60, 20, 150, 22, 232, 44); g.bezierCurveTo(250, 60, 236, 86, 204, 90); g.bezierCurveTo(140, 110, 60, 110, 20, 80); g.closePath(); g.fill(); for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(110 + k * 26, 34); g.lineTo(120 + k * 26, 2 + (k % 2) * 10); g.lineTo(132 + k * 26, 36); g.fill(); }   // the lower jaw and its tusks
+    g.beginPath(); g.moveTo(40, 84); g.bezierCurveTo(60, 128, 120, 128, 150, 100); g.lineTo(60, 96); g.fill(); }); holes(L.g, Array.from({ length: 8 }, (_, i) => [50 + i * 20, 66]), 3);
+  SE.jawP = sPut(new THREE.Group(), 0.16, 2.06, 0.01, SE.buto); sPut(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), L.done()), 0.5, -0.12, 0, SE.jawP); }
+{ const limb = () => { const L = leather(96, 384, g => { g.beginPath(); g.moveTo(34, 6); g.bezierCurveTo(70, 6, 74, 60, 62, 190); g.bezierCurveTo(60, 300, 58, 350, 50, 378); g.lineTo(42, 378); g.bezierCurveTo(34, 350, 34, 300, 32, 190); g.bezierCurveTo(22, 60, 10, 10, 34, 6); g.fill(); g.beginPath(); g.arc(46, 372, 12, 0, 7); g.fill(); }); L.g.lineWidth = 4; for (const y of [120, 138, 300, 316]) { L.g.beginPath(); L.g.moveTo(26, y); L.g.lineTo(70, y); L.g.stroke(); } holes(L.g, [[46, 372], [46, 30]], 4); return L.done(); };
+  const handM = (() => { const L = leather(160, 200, g => { g.beginPath(); g.ellipse(80, 60, 34, 44, 0, 0, 7); g.fill(); g.lineWidth = 13; g.lineCap = 'round'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(54 + k * 13, 86); g.bezierCurveTo(40 + k * 16, 130, 30 + k * 22, 160, 44 + k * 22 + (k - 2) * 6, 190 - Math.abs(k - 2) * 8); g.stroke(); } }); return L.done(); })();   // long curved fingers, the way a wayang hand is cut
+  SE.arm = sPut(new THREE.Group(), 0.42, 2.02, 0.015, SE.buto); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), limb()), 0, -0.58, 0, SE.arm); SE.fore = sPut(new THREE.Group(), 0, -1.16, 0.005, SE.arm); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.26, 1.1), limb()), 0, -0.53, 0, SE.fore); sPut(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), handM), 0, -1.26, 0, SE.fore); }
+// THE GUESTS. Pocong: wrapped in a white shroud, tied above the head, at the neck and at the feet. You see their backs. If you move wrong, one turns round.
+const shroud = (() => { const pr = [[0.02, 0], [0.13, 0.04], [0.11, 0.12], [0.26, 0.5], [0.34, 1.0], [0.4, 1.45], [0.36, 1.62], [0.2, 1.72], [0.27, 1.88], [0.28, 2.02], [0.2, 2.16], [0.09, 2.22], [0.16, 2.3], [0.2, 2.42], [0.02, 2.44]].map(([r, y]) => new THREE.Vector2(r, y)), geo = new THREE.LatheGeometry(new THREE.SplineCurve(pr).getPoints(60), 28), P = geo.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), f = 1 + 0.05 * Math.sin(a * 7 + y * 5) * Math.min(1, y) + 0.03 * Math.sin(a * 13 - y * 9); P.setXYZ(i, x * f, y, z * f * 0.82); } geo.computeVertexNormals(); return geo; })();   // folds in the cloth
+const SHM = new THREE.MeshLambertMaterial({ color: 0xf4e8d0 }), FACE = new THREE.MeshBasicMaterial({ color: 0x1a0c08 });
+SE.folk = [-3.3, -2.2, -1.1, 1.2, 2.3, 3.4].map((x, i) => { const g = sPut(new THREE.Group(), x + 0.1, -0.62, 2.2 + (i % 2) * 0.4); const turn = new THREE.Group(); g.add(turn); turn.add(new THREE.Mesh(shroud, SHM));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), FACE); face.scale.set(0.9, 1.25, 1); face.position.set(0, 1.93, -0.235); face.rotation.y = Math.PI; turn.add(face);                                     // the face is on the side toward the cloth
+  for (const sx of [-1, 1]) { const pit = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), new THREE.MeshBasicMaterial({ color: 0x000000 })); pit.position.set(sx * 0.065, 1.97, -0.24); pit.rotation.y = Math.PI; const pin = new THREE.Mesh(new THREE.CircleGeometry(0.009, 6), PALE); pin.position.set(sx * 0.065, 1.97, -0.245); pin.rotation.y = Math.PI; turn.add(pit, pin); }
+  return { g, turn, t: 0, want: 0, ph: i * 1.3 }; });
+SE.mine = sPut(new THREE.Group(), 0, 0, -1.5); { const p = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), INKM); p.scale.set(1, 1.15, 1); SE.mine.add(p); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.42, 3, 6), INKM); f.position.set(-0.24 + k * 0.12, 0.52 - Math.abs(k - 2) * 0.06, 0); f.rotation.z = -(k - 2) * 0.14; f.scale.z = 0.05; SE.mine.add(f); } SE.mine.visible = false; }
+const setLean = n => { SE.side = n; A.sample('grab_dalang', null, 0.4); };
+function goSeats() { if (SE.on) return; SE.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== SE.g) c.visible = false; }); SE.g.visible = true; E.setStage('seats'); E.say('OD-21'); SE.t = 6; SE.phase = 0; }
 function seatsPlay(dt, stage) {
   if (stage === 'seats') { SE.t -= dt;
-    if (SE.phase === 0 && SE.t < 0) { if (SE.round >= 4) { E.setStage('feed'); E.say('OD-22'); setHands(0); return; } let n; do { n = 1 + Math.floor(Math.random() * 5); } while (n === SE.n); setHands(n); SE.phase = 1; SE.t = 3.4; }   // they change their hands; you have a few breaths to change yours
-    else if (SE.phase === 1 && SE.t < 0) { SE.phase = 2; SE.t = 3.0; SE.ok = 0; A.sample('ogre', null, 0.5); }                                                                                              // he turns
-    else if (SE.phase === 2) { const good = input.present && !input.grasp && input.fingers === SE.n; if (good) { SE.ok += dt; E.progress(); }
-      if (SE.t < 0) { SE.phase = 0; SE.t = 2.2; if (SE.ok > 1.1) { SE.round++; A.sample('saron', null, 0.6); } else { const f = SE.folk[[2, 3, 1, 4, 0, 5][SE.strikes]]; f.want = 1; SE.strikes++; A.sample('gong', null, 0.5); E.shake(0.15); if (SE.strikes >= 3) { SE.folk.forEach(q => q.want = 1); E.after(2.6, () => E.die('noticed')); SE.phase = 9; } } } }
+    if (SE.phase === 0 && SE.t < 0) { if (SE.round >= 4) { E.setStage('feed'); E.say('OD-22'); setLean(0); return; } let n; do { n = Math.floor(Math.random() * 3) - 1; } while (n === SE.side); setLean(n); SE.phase = 1; SE.t = 3.4; }   // they lean, all together; you have a few breaths to follow
+    else if (SE.phase === 1 && SE.t < 0) { SE.phase = 2; SE.t = 3.0; SE.ok = 0; A.sample('ogre', null, 0.5); }                                                                                                    // he turns to look at the seats
+    else if (SE.phase === 2) { const mine = HP.x < -0.8 ? -1 : HP.x > 0.8 ? 1 : Math.abs(HP.x) < 0.6 ? 0 : 9, still = Math.hypot(HV.x, HV.y) < 1.4, good = input.present && mine === SE.side && still; if (good) { SE.ok += dt; E.progress(); }
+      if (SE.t < 0) { SE.phase = 0; SE.t = 2.2; if (SE.ok > 1.2) { SE.round++; A.sample('saron', null, 0.6); } else { SE.folk[[2, 3, 1, 4, 0, 5][SE.strikes]].want = 1; SE.strikes++; A.sample('gong', null, 0.5); E.shake(0.12); if (SE.strikes >= 3) { SE.folk.forEach(q => q.want = 1); E.after(3, () => E.die('noticed')); SE.phase = 9; } } } }
     return; }
   if (stage === 'feed') { const reach = input.present && !input.grasp && HP.z < 0.75;
     if (!SE.left) { if (reach) { SE.sx = HP.x * 0.95; SE.sy = clamp(HP.y, 1.2, 3.4); SE.given += dt; E.progress(); if (SE.given > 3 && !SE.told) { SE.told = true; E.goal('He has seen it. Close your hand and take it away. Leave the shadow.'); A.sample('ogre', null, 0.8); } } else if (SE.given > 3 && input.present && (input.grasp || HP.z > 1.0)) { SE.left = true; A.sample('wings', null, 0.6); } else if (SE.given < 3) SE.given = Math.max(0, SE.given - dt); }
@@ -269,11 +292,14 @@ function seatsPlay(dt, stage) {
 }
 function seatsDraw(dt, tt) {
   const st = E.stage, looking = SE.phase === 2 || st === 'feed';
+  E.danger = st === 'feed' ? 0.5 + Math.min(0.5, SE.given / 6) : SE.phase === 2 ? 0.75 : 0.25 + SE.strikes * 0.15;
   SE.lamp.intensity = 9 * (0.88 + 0.08 * Math.sin(tt * 11.3) + 0.05 * Math.sin(tt * 23.7)); SE.cloth.material.color.setRGB(1, 0.88 + 0.03 * Math.sin(tt * 11.3), 0.64);
-  const tx = st === 'feed' ? (SE.given > 0.4 || SE.left ? SE.sx - 0.75 : SE.ox) : Math.sin(tt * 0.23) * 2.4; SE.ox += (tx - SE.ox) * Math.min(1, dt * (looking ? 1.2 : 0.5)); SE.og.g.position.x = SE.ox; SE.og.g.position.y = 2.75 + Math.sin(tt * 1.1) * 0.04;
-  SE.look += ((looking ? 1 : 0) - SE.look) * Math.min(1, dt * 2.5); SE.eye.visible = SE.look > 0.5; SE.og.pose(st === 'feed' && SE.left ? Math.min(1, SE.eaten * 2) : SE.look * 0.25, st === 'feed' ? Math.min(1, SE.given / 3) : 0, dt, tt); SE.og.head.rotation.y = 0;
-  SE.folk.forEach((f, i) => { f.turn += (f.want - f.turn) * Math.min(1, dt * 0.9); f.head.rotation.y = f.turn * Math.PI * (i < 3 ? 1 : -1); f.arm.rotation.z = Math.sin(tt * 0.7 + i) * 0.02; f.arm.visible = st === 'seats' && SE.n > 0; f.g.position.y = Math.sin(tt * 0.5 + i * 1.3) * 0.01; });
-  SE.mine.visible = st === 'feed' && (SE.given > 0.2 || SE.left) && SE.eaten < 1.6; if (SE.mine.visible) { if (SE.left) { SE.mine.position.x += (SE.ox + 0.2 - SE.mine.position.x) * Math.min(1, dt * 1.6); SE.mine.scale.setScalar(Math.max(0.001, 1 - SE.eaten / 1.6)); } else { SE.mine.position.set(SE.sx, SE.sy, -1.5); SE.mine.scale.setScalar(1); } }
+  const tx = st === 'feed' ? (SE.given > 0.4 || SE.left ? SE.sx - 1.5 : SE.ox) : Math.sin(tt * 0.23) * 2.0 - 0.6; SE.ox += (tx - SE.ox) * Math.min(1, dt * (looking ? 1.2 : 0.5)); SE.buto.position.x = SE.ox; SE.buto.rotation.z = Math.sin(tt * 0.9) * 0.02; SE.buto.position.y = 0.2 + Math.abs(Math.sin(tt * 1.6)) * 0.03;   // he is walked the way a dalang walks a puppet: in small dips
+  SE.look += ((looking ? 1 : 0) - SE.look) * Math.min(1, dt * 2.5); const openW = st === 'feed' && SE.left ? Math.min(1, SE.eaten * 2) * (SE.eaten < 1.8 ? 1 : 0.2) : SE.look * 0.3 + 0.05 * Math.sin(tt * 3); SE.jaw += (openW - SE.jaw) * Math.min(1, dt * 8); SE.jawP.rotation.z = -SE.jaw * 0.7;
+  const armW = st === 'feed' ? 0.5 + Math.min(1, SE.given / 3) * 1.0 : SE.look * 0.6; SE.armA += (armW - SE.armA) * Math.min(1, dt * 3); SE.arm.rotation.z = SE.armA + Math.sin(tt * 1.3) * 0.05; SE.fore.rotation.z = SE.armA * 0.55 + Math.sin(tt * 1.7) * 0.08;
+  SE.lean += (SE.side - SE.lean) * Math.min(1, dt * 1.6);
+  SE.folk.forEach((f, i) => { f.t += (f.want - f.t) * Math.min(1, dt * 0.7); f.turn.rotation.y = f.t * Math.PI * (i < 3 ? 1 : -1); f.g.rotation.z = (st === 'seats' ? -SE.lean * 0.3 : 0) + Math.sin(tt * 0.5 + f.ph) * 0.012; });
+  SE.mine.visible = st === 'feed' && (SE.given > 0.2 || SE.left) && SE.eaten < 1.6; if (SE.mine.visible) { if (SE.left) { SE.mine.position.x += (SE.ox + 1.2 - SE.mine.position.x) * Math.min(1, dt * 1.6); SE.mine.position.y += (2.5 - SE.mine.position.y) * Math.min(1, dt * 1.6); SE.mine.scale.setScalar(Math.max(0.001, 1 - SE.eaten / 1.6)); } else { SE.mine.position.set(SE.sx, SE.sy, -1.5); SE.mine.scale.setScalar(1); } }
 }
 return {
   update(dt, tt, live) {
@@ -297,7 +323,7 @@ return {
   canJump: t => ['seats', 'feed'].includes(t), jump() { goSeats(); }, get seats() { return SE; },
   skip() {
     const stage = E.stage;
-    if (stage === 'pause' && !SE.on) return goSeats(); if (stage === 'seats') { SE.round = 4; SE.phase = 0; SE.t = 0; return; } if (stage === 'feed') { SE.given = 3.1; SE.left = true; return; }
+    if (stage === 'pause' && !SE.on) return goSeats(); if (stage === 'seats') { SE.round = 4; SE.phase = 0; SE.t = -1; return; } if (stage === 'feed') { SE.given = 3.1; SE.left = true; return; }
     if (stage === 'lamp') shelter = 2;
     else if (stage === 'open') { kayon.position.x = 2; release(kayon); }
     else if (stage === 'match') PUPS.filter(p => !p.userData.locked).forEach(p => lock(p, TARGETS[p.userData.id]));

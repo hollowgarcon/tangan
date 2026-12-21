@@ -233,7 +233,7 @@ export default {
       if (input.present && !input.covered && r > 0.25 && r < 1.7 && !UP.carry) { const a = Math.atan2(dz, dx); if (UP.ang != null) { let d = a - UP.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); UP.wound = Math.min(1, UP.wound + Math.abs(d) / 16); if (Math.abs(d) > 0.01) E.progress(); } UP.ang = a; } else UP.ang = null;
       UP.wound = Math.max(0, UP.wound - dt / (UP.carry ? 11 : 17));
       if (UP.wound > 0.02) { UP.near = Math.max(0, UP.near - dt * 0.5); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.42 + (1 - UP.wound) * 0.5; A.sample('chime', A.sfx.tap, 0.35, 0.8 + 0.4 * UP.wound + ((tt * 7 | 0) % 5) * 0.1); } }
-      else { UP.near += dt / 6; if ((UP.chimeT -= dt) < 0) { UP.chimeT = 1.1 - UP.near * 0.6; A.sample('heartbeat', null, 0.6 + UP.near * 0.4); } if (UP.near >= 1) { shockNow(1.2); return E.die('upstairs'); } }   // silence: she is coming down the room at you
+      else { UP.near += dt / 6; if ((UP.chimeT -= dt) < 0) { UP.chimeT = 1.1 - UP.near * 0.6; A.sample('heartbeat', null, 0.6 + UP.near * 0.4); } if (UP.near > 0.86 && !UP.hushed) { UP.hushed = true; A.hush(900); } if (UP.near >= 1) { shockNow(1.2); return E.die('upstairs'); } }   // silence: she is coming down the room at you
       if (st === 'box') { if (UP.wound > 0.6) UP.calm += dt; if (UP.calm > 5) { E.setStage('ring'); E.say('AS-22'); UP.ringT = 7; } return; }
       if (st === 'ring') {
         if (UP.ring > 0) { UP.ring -= dt; if ((UP.peekT -= dt) < 0) { UP.peekT = 0.55; A.sample('bell', A.sfx.tap, 1); }
@@ -248,6 +248,7 @@ export default {
         if (UP.placed) { d.lerp(PILLOW, Math.min(1, dt * 5)); UP.dface.material.map = CHILD; UP.wound = 1; UP.endT += dt; if (UP.endT > 1.2 && !UP.said) { UP.said = true; E.say('AS-24'); } if (UP.endT > 7) E.end(true); } }
     }
     function upDraw(dt, tt) {
+      E.danger = Math.max(UP.near, UP.ring > 0 ? 0.8 : 0, E.stage === 'give' && UP.carry ? 0.5 : 0, UP.wound < 0.25 ? 0.4 : 0);
       UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? 13 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
       UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = E.stage !== 'stairs';
       UP.g.position.z = E.stage === 'stairs' ? -6 + UP.climb * 6 : 0;                                  // the room comes toward you as you climb
