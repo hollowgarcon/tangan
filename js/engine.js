@@ -3,12 +3,14 @@
 //   look 0  ordered dither on a 5-colour ramp      (Omah Dalang: lamp-lit batik)
 //   look 1  phosphor line-screen + scanlines       (Depth 300: a sonar tube)
 //   look 2  scratchboard cross-hatching            (Ashgrove: an engraving that moves)
-//   look 3  flat colour + ink outline, no shading  (Deepforge Vault: a bande-dessin\u00e9e panel, after Sable)
+//   look 3  flat colour + ink outline, no shading  (kept in the engine, unused)
 //   look 4  hidden-line wireframe with bloom       (kept in the engine, unused)
-//   look 6  clean white room, black tools, red threat  (Halcyon Station, after SUPERHOT)
-//   look 5  text mode: the scene redrawn in type    (Halcyon Station: the station computer's own view, after Stone Story RPG)
+//   look 6  clean white room, black tools, red threat  (kept in the engine, unused)
+//   look 5  text mode: the scene redrawn in type    (kept in the engine, unused)
+//   look 7  an infrared camera in a dark room       (the fourth box: your own room)
 import * as THREE from '../vendor/three.module.js';
 import { input, initMouse, initHands, inputFrame, endFrame } from './input.js';
+import { face, learnShut } from './face.js';
 import * as A from './audio.js';
 
 export const $ = id => document.getElementById(id);
@@ -69,6 +71,14 @@ const post = new THREE.ShaderMaterial({
         float k6 = max(lin(vUv + vec2(e6.x, 0.)) + lin(vUv - vec2(e6.x, 0.)) - 2. * z0, lin(vUv + vec2(0., e6.y)) + lin(vUv - vec2(0., e6.y)) - 2. * z0) / z0;
         s6 *= 1. - .3 * smoothstep(.008, .04, k6);
         col = mix(pal[4], s6, clamp(fade, 0., 1.)) + lift;                 // losing the light here means whiting out, not blacking out
+      } else if (mode == 7) {
+        // what a cheap camera sees with the lights off: no colour, a hot middle that falls away to nothing, noise that crawls, every other line a little late
+        float ln = mod(px.y, 2.), tw = floor(time * 24.); vec2 o7 = vec2((ln < 1. ? .6 : -.6) / res.x, 0.);
+        float g7 = dot(texture2D(t, vUv + o7).rgb, vec3(.33)); vec3 hz = vec3(0.); for (int i = 0; i < 6; i++) { float a = float(i) * 1.047; hz += texture2D(t, vUv + vec2(cos(a), sin(a)) * 5. / res).rgb; }
+        g7 = pow(clamp(g7 * .86 + max(0., dot(hz, vec3(.055)) - .45) * .7, 0., 1.), .4545);
+        float n7 = fract(sin(dot(px + vec2(tw * 7.13, tw * 3.77), vec2(12.9898, 78.233))) * 43758.5453), n8 = fract(sin(dot(floor(px / 3.) + tw, vec2(39.3, 11.1))) * 24634.63);
+        float v7 = 1. - smoothstep(.25, .78, length(q * vec2(1., .86))); g7 = g7 * (.35 + .75 * v7) * fade + lift; g7 += (n7 - .5) * (.2 - .1 * g7) + (n8 - .5) * .05; g7 *= ln < 1. ? .9 : 1.;
+        g7 += .06 * step(.994, fract(px.y / res.y * .8 + time * .13)); col = mix(pal[0], pal[4], clamp(g7, 0., 1.)); if (red > .5) col = mix(col, acc, .7 * l);
       } else if (mode == 4) {
         // lines of light: the raw image plus its own blur
         vec3 g = vec3(0.); for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 o = vec2(cos(a), sin(a)) / res; g += texture2D(t, vUv + o * 2.5).rgb + texture2D(t, vUv + o * 6.).rgb * .7 + texture2D(t, vUv + o * 12.).rgb * .4; }
@@ -191,11 +201,11 @@ function updateHand(dt) {
   HT.set((input.px / innerWidth - 0.5) * 5.4, 3.35 - (input.py / innerHeight) * 3.1, depthZ(input.depth));
   room?.mapHand?.(HT);
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
-  hand.visible = input.present && !!R;
+  hand.visible = input.present && !!R && !room?.noHand;
   // the instant a grab registers the hand tightens and flares, so you always know the game saw your fist
   if (input.grasp && !wasGrasp) pulse = 1; wasGrasp = input.grasp; pulse = Math.max(0, pulse - dt * 5); HM.emissiveIntensity = 1 + pulse * 0.9;
   // a hand the camera has lost leaves a mark where it went, so you know which way to bring it back
-  lostT = input.present || input.covered || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
+  lostT = input.present || E.eyes.hidden || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
   const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
   if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z) * (1 - pulse * 0.07));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is
@@ -203,19 +213,66 @@ function updateHand(dt) {
   if (o && R) {
     tmp2.set((o.px / innerWidth - 0.5) * 5.4, 3.35 - (o.py / innerHeight) * 3.1, depthZ(o.depth ?? input.depth)); room?.mapHand?.(tmp2);
     if (!O.on) { O.on = true; O.pos.copy(tmp2); E.scene.add(H2.g); if (o.pinned) A.sfx.tap?.(); }
-    O.pos.lerp(tmp2, 1 - Math.pow(0.0005, dt)); H2.g.visible = true;
+    O.pos.lerp(tmp2, 1 - Math.pow(0.0005, dt)); H2.g.visible = !room?.noHand;
     tmp2.set((input.gmid[0] / innerWidth - 0.5) * 5.4, 3.35 - (input.gmid[1] / innerHeight) * 3.1, depthZ((input.depth + (o.depth ?? input.depth)) / 2)); room?.mapHand?.(tmp2); E.gpos.lerp(tmp2, 1 - Math.pow(0.0005, dt));
     poseHand(H2, O.pos, input.shapes[1], !!o.grasp, 0, dt, flat, flat ? (room.handK || 1) : sizeAt(O.pos.z));
   } else if (O.on) { O.on = false; H2.g.removeFromParent(); }
 }
 
+/* ---------- the hand that shows you ---------- */
+// Nothing is explained in words if it can be shown. The first time a box needs a new movement, a hand that is not yours makes it once or twice in the right place,
+// and goes as soon as you start doing it yourself. It comes back if you have been stuck for a while. Each room says what the hand does: demo: { stage: t => ({ p: [x, y, z], g: how closed, n: fingers, ... }) }
+const GM = new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, side: THREE.DoubleSide }); GM.alphaHash = true; GM.opacity = 0;
+const G1 = makeHand(GM), G2 = makeHand(GM), dem = { t: 0, a: 0, seen: 0, done: false, wait: 0 }; for (const G of [G1, G2]) { G.style = { th: 0.95, back: true }; G.nails.forEach(m => { m.material = GM; }); G.g.traverse(m => { m.castShadow = false; }); }
+const EYES = document.createElement('div'); EYES.id = 'eyes'; EYES.innerHTML = [0, 1].map(() => '<svg viewBox="0 0 120 70"><path class="lid" d=""/><circle class="iris" cx="60" cy="35" r="13"/><path class="lash" d=""/></svg>').join(''); document.body.appendChild(EYES);
+function drawEyes(open, a) { EYES.style.opacity = a; if (a < 0.01) return; const h = 30 * open, lid = `M4 38 Q60 ${38 - h * 1.5} 116 38 Q60 ${38 + h * 1.1} 4 38Z`; EYES.querySelectorAll('.lid').forEach(e => e.setAttribute('d', lid)); EYES.querySelectorAll('.iris').forEach(e => { e.setAttribute('r', 13 * Math.min(1, open * 1.3)); e.setAttribute('cy', 36); });
+  EYES.querySelectorAll('.lash').forEach(e => e.setAttribute('d', open < 0.35 ? [22, 41, 60, 79, 98].map(x => `M${x} ${44 + 4 * Math.sin((x - 4) / 112 * Math.PI)} l${(x - 60) * 0.12} 11`).join('') : '')); }
+function demo(dt) {
+  const f = !paused && R && room.demo?.[E.stage], on = f && !dem.done && dem.wait <= 0; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
+  dem.a += ((on ? 1 : 0) - dem.a) * Math.min(1, dt * (on ? 3 : 7)); if (dem.a < 0.02 || !f) { G1.g.removeFromParent(); G2.g.removeFromParent(); drawEyes(1, 0); if (!f) dem.a = 0; return; }
+  dem.t += dt; const per = f.dur || 3.4, t = (dem.t % per) / per, d = f(t, E) || {}, end = Math.min(1, Math.min(t, 1 - t) * 8);   // each showing fades in and out by itself
+  GM.emissive.set(room.ghost || room.css?.cream || '#ffffff'); GM.opacity = 0.62 * dem.a * end;
+  const put = (G, p, g, n, rot) => { if (!p) return G.g.removeFromParent(); if (G.g.parent !== E.scene) E.scene.add(G.g); G.g.visible = true; poseHand(G, tmp2.set(...p), null, g || 0, n || 0, dt, !!room.flatHand && !d.up, d.k || (room.flatHand ? (room.handK || 1) : sizeAt(p[2])), rot); };
+  put(G1, d.p, d.g, d.n, d.rot); put(G2, d.p2, d.g2 ?? d.g, d.n2, d.rot2); drawEyes(d.eyes ?? 1, d.eyes == null ? 0 : dem.a * end * 0.9);
+}
+/* ---------- your eyes ---------- */
+// Hiding is not looking. Any honest way of not looking counts: your eyes shut, your hands over your eyes, your palm over the camera, your head turned away.
+// If the camera cannot find your face, taking your hand out of sight counts too, so nobody is ever stuck.
+let blinksSeen = 0, flickT = 5, flickOn = 0;
+function eyes(dt) {
+  const Y = E.eyes; Y.ok = face.state === 'ready' && face.seen > 0.45; Y.shut = face.shut; Y.hidden = input.covered || face.shut || face.over || (Y.ok ? face.away : !input.present); Y.t = Y.hidden ? Y.t + dt : 0; Y.open = Y.hidden ? 0 : Y.open + dt;
+  Y.blink = face.blinks !== blinksSeen; blinksSeen = face.blinks;
+  // some things move only while you blink. If your blinks cannot be seen, the light in the room does the blinking instead
+  if (E.blinky && !Y.ok && input.mode === 'hand' || E.blinky && input.mode !== 'hand' && !QS.has('noflick')) { flickT -= dt; if (flickT < 0) { flickT = 3.2 + Math.random() * 2.6; flickOn = 0.13; Y.blink = true; } } flickOn = Math.max(0, flickOn - dt);
+}
+/* ---------- your face at the worst moment ---------- */
+// One small picture, taken from the camera a moment after something comes at you, kept in this tab and nowhere else. The most frightened one is the one you are shown.
+const shots = {}; let shotAt = [];
+function snap() { const v = $('cam'), b = face.box; if (!v || v.readyState < 2 || !v.videoWidth || E.eyes.hidden) return; const c = document.createElement('canvas'); c.width = 300; c.height = 360; const x = c.getContext('2d'), W = v.videoWidth, H = v.videoHeight, d = b ? b.d * H : H * 0.2;
+  const h = Math.min(H, d * 3.6), w = h * 300 / 360, cx = b ? (1 - b.x) * W : W / 2, cy = b ? b.y * H + d * 0.35 : H / 2, sx = clamp(cx - w / 2, 0, W - w), sy = clamp(cy - h / 2, 0, H - h);
+  try { x.translate(300, 0); x.scale(-1, 1); x.filter = 'grayscale(1) contrast(1.35) brightness(1.1)'; x.drawImage(v, sx, sy, w, h, 0, 0, 300, 360); } catch { return; }
+  const s = { c, f: face.fright + (face.present ? 0.2 : 0), t: performance.now(), room: room?.id }, k = room?.id || 'x'; if (!shots[k] || s.f >= shots[k].f || s.t - shots[k].t > 4000 && s.f > shots[k].f * 0.6) shots[k] = s; }
+export const bestShot = () => Object.values(shots).sort((a, b) => b.f - a.f)[0] || null;
+/* ---------- going from one room to the next ---------- */
+// Nothing in a box is a cut. The camera is carried along a path, through something that is really there (a cloth, a mirror, a hatch), and the next room is put up while that thing fills your view.
+// If the passage has a push(), it goes at full speed only while you do that; otherwise it creeps, so it cannot get stuck.
+let trav = null; const camBase = V3(), lookBase = V3();
+function travelStep(dt) {
+  const T = trav; if (!T) return false; const go = !T.push || T.push(); T.k = Math.min(1, T.k + dt / T.dur * (go ? 1 : 0.3)); T.go = go; if (go) E.progress();
+  const e = T.k * T.k * (3 - 2 * T.k); T.cp.getPoint(e, camBase); T.cl.getPoint(e, lookBase); T.step?.(T.k, dt, go);
+  if (!T.swapped && T.k >= T.at) { T.swapped = true; T.swap?.(); }
+  if (T.dark) { const q = Math.min(1, Math.abs(T.k - T.at) / T.dark); post.uniforms.fade.value = q * q; E.fade = 1; }
+  if (T.k >= 1) { trav = null; T.done?.(); } return true;
+}
 /* ---------- what a room gets to work with ---------- */
 let resumeAt = null, hintsUsed = 0, idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
 let graspAge = 0, sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
 const load = () => { try { return { solved: {}, ...JSON.parse(localStorage.getItem('tangan3') || '{}') }; } catch { return { solved: {} }; } };
 const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } catch {} };
 export const E = {
-  THREE, V3, clamp, input, A, HP, HV, cam, hand, handMat, other: { on: false, pos: new THREE.Vector3(), cap: new THREE.Vector3(), z: 0 }, scene: null, stage: 'hub', clock: 0, fade: 1, lift: 0,
+  THREE, V3, clamp, input, A, HP, HV, cam, hand, face, learnShut, eyes: { ok: false, shut: false, hidden: false, blink: false, t: 0, open: 0 }, blinky: false, view: null, mercy: 1,
+  travel(o) { trav = { k: 0, dur: 5, at: 0.5, dark: 0, ...o, cp: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[0]))), cl: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[1]))) }; return trav; }, get travelling() { return trav; },
+  handMat, other: { on: false, pos: new THREE.Vector3(), cap: new THREE.Vector3(), z: 0 }, scene: null, stage: 'hub', clock: 0, fade: 1, lift: 0,
   mat: (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra }),
   box(w, h, d, m, x, y, z, cast = true) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; E.scene.add(o); return o; },
   // turning things: circular drag (or wrist twist) around a centre gives radians, clockwise positive
@@ -224,8 +281,8 @@ export const E = {
   wire(geo, color, x = 0, y = 0, z = 0, parent) { const g = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })); g.position.set(x, y, z);
     const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color })); g.add(l); g.userData.line = l; (parent || E.scene).add(g); return g; },
   say(id) { const l = room.lines[id]; if (l) A.say(room.voiceDir || room.id, id, l, { label: room.voices[l.v], lang: room.lang || 'en-GB', silent: l.silent }); },
-  progress() { idle = 0; $('nudge').classList.remove('on'); },
-  setStage(s) { E.stage = s; hintTier = 0; E.progress(); if (room?.goal?.[s]) lastStep = s; const g = room?.goal?.[s]; if (g !== undefined || s === 'won' || s === 'lost') { $('goal').textContent = g || ''; $('goal').classList.toggle('on', !!g); } },
+  progress() { idle = 0; if (dem.t > 0.9) dem.done = true; $('nudge').classList.remove('on'); },
+  setStage(s) { E.stage = s; hintTier = 0; E.progress(); Object.assign(dem, { t: 0, done: false, wait: 1.1 }); if (room?.goal?.[s]) lastStep = s; const g = room?.goal?.[s]; if (g !== undefined || s === 'won' || s === 'lost') { $('goal').textContent = g || ''; $('goal').classList.toggle('on', !!g); } },
   // A target you are on stays yours until you clearly leave it: in at r, out at 1.5 r. Tracking wobble at the edge of a target no longer drops it.
   stick(x, y, r, P = HP, useZ = false) { const k = (P === HP ? 'a' : 'b') + x.toFixed(2) + ',' + y.toFixed(2), d = Math.hypot(P.x - x, (useZ ? P.z : P.y) - y), on = d < (sticky[k] ? r * 1.5 : r); sticky[k] = on; return on; },
   calibrate(size) { input.calibSize = size / 0.95; try { localStorage.setItem('tangan_cal', String(input.calibSize)); } catch {} },
@@ -313,12 +370,15 @@ export const E = {
   },
   // a caption pinned to a place in the world (the station's own labels). when() decides if it shows.
   label(text, pos, when = () => true, cls = '') { const el = document.createElement('div'); el.className = 'wlabel ' + cls; el.textContent = text; $('labels').appendChild(el); labels.push({ el, pos, when }); return el; },
-  get gesture() { return input.gesture; }, gpos: new THREE.Vector3(),
+  snap, shots, get gesture() { return input.gesture; }, gpos: new THREE.Vector3(),
   // someone else's hand (the shopkeeper's): build it at the origin, then move and turn the group
   spareHand(color = 0xd8b890, emissive = 0x6a4a28) { const H = makeHand(new THREE.MeshLambertMaterial({ color, emissive, side: THREE.DoubleSide })); H.style = { th: 1.25 }; H.lean = 0; E.scene.add(H.g); const O0 = new THREE.Vector3(); return { g: H.g, pose(grasp, dt, k = 1.5) { poseHand(H, O0, null, grasp, 0, dt, false, k); } }; },
   // the opening scene is over: remember that, then go on to the box the player picked (or the shelf)
-  done() { const sv = load(); sv.tut = 1; save(sv); const nx = pending; pending = null; nx ? startRoom(nx) : hub(); },
-  scare(s = 1) { jolt = Math.max(jolt, s); flash = Math.max(flash, s * 0.9); A.sample('scare', A.sfx.scare, Math.min(1, 0.5 + s * 0.5)); },
+  done() { const sv = load(); sv.tut = 1; save(sv); const nx = pending; pending = null; nx ? openBox(nx) : hub(); },
+  // the lid of a box, seen from the shop: what it needs to know about the box it is opening
+  nextBox: null, solved: id => load().solved[id], boxLook: id => { const r = ROOMS.find(q => q.id === id) || ROOMS[0]; return { pal: r.pal, acc: r.acc, css: r.css }; }, into() { startRoom(E.nextBox, true); },
+  tint(T, k) { post.uniforms.pal.value.forEach((v, i) => { const a = new THREE.Color(room.pal[i]).lerp(new THREE.Color(T.pal[i]), k); v.set(a.r, a.g, a.b); }); },
+  scare(s = 1) { if (s >= 0.6 && input.mode === 'hand') shotAt = [0.22, 0.45, 0.8].map(q => performance.now() + q * 1000); jolt = Math.max(jolt, s); flash = Math.max(flash, s * 0.9); A.sample('scare', A.sfx.scare, Math.min(1, 0.5 + s * 0.5)); },
   shake(s = 0.5) { jolt = Math.max(jolt, s); },
   die(cause) { E.end(false, cause); },
   end(win, cause) {
@@ -329,7 +389,7 @@ export const E = {
     E.setStage(win ? 'won' : 'lost'); $('story').classList.remove('on'); E.endT = performance.now(); $('hint').hidden = true; E.drop();
     if (o.line) setTimeout(() => room && E.say(o.line), o.lineDelay ?? 400);
     const tm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, r = room, fell = lastStep, canResume = !!R?.jump && at > 1 && (!R.canJump || R.canJump(fell));
-    E.after(o.delay ?? (win ? 5 : 3.2), () => { showCard(`<h1>${o.title}</h1><p class="tag">${o.tag}</p><p class="fine">${win ? `Opened in ${tm}` : `You lasted ${tm} \u00b7 step ${at} of ${steps.length}`}</p><div class="row">${!win && canResume ? `<button data-room="${r.id}" data-at="${fell}" data-clock="${secs}">From where you fell</button><button data-room="${r.id}" class="ghost">From the start</button>` : `<button data-room="${r.id}">${win ? 'Play again' : 'Try again'}</button>`}<button data-act="hub" class="ghost">Back to the shelf</button></div>`); $('card').classList.toggle('death', !win && !o.quiet); });
+    E.after(o.delay ?? (win ? 5 : 3.2), () => { const pic = !win && !o.quiet && shots[r.id] && performance.now() - shots[r.id].t < 60000 ? shots[r.id] : null; showCard(`${pic ? `<figure class="shot"><img src="${pic.c.toDataURL('image/jpeg', 0.85)}" alt="Your face, just now"><figcaption>you, just now</figcaption></figure>` : ''}<h1>${o.title}</h1><p class="tag">${o.tag}</p><p class="fine">${win ? `Opened in ${tm}` : `You lasted ${tm} \u00b7 step ${at} of ${steps.length}`}</p><div class="row">${!win && canResume ? `<button data-room="${r.id}" data-at="${fell}" data-clock="${secs}">From where you fell</button><button data-room="${r.id}" class="ghost">From the start</button>` : `<button data-room="${r.id}">${win ? 'Play again' : 'Try again'}</button>`}<button data-act="hub" class="ghost">Back to the shelf</button></div>`); $('card').classList.toggle('death', !win && !o.quiet); });
   },
 };
 function nudge() { const n = room?.nudge[E.stage]; if (!n) return; $('nudge').textContent = (input.mode === 'mouse' && n[2]) ? n[2] : n[1]; $('nudge').classList.add('on'); }
@@ -337,14 +397,13 @@ function showCard(html) { const c = $('card'); c.innerHTML = html; c.classList.r
 
 /* ---------- rooms + hub ---------- */
 let ROOMS = [];
-const HUBTAG = 'Five boxes. Open them with your hands.';
 const HUBCSS = { uibg: 'transparent', night: '#0b0916', plum: '#3a2146', sogan: '#7a3b1e', gold: '#e2a03f', cream: '#fff0c8', fh: "'Amarante',serif", fb: "'Cormorant Garamond',serif" };
 function theme(c) { const s = document.documentElement.style; for (const k in c) s.setProperty('--' + k, c[k]); }
 const KEEPER = { 'LB-01': { text: 'Ah. A visitor, at this hour. Show me your hands. Both of them.' }, 'LB-02': { text: 'Good hands. Steady. Now close them, like you are holding something precious.' }, 'LB-03': { text: 'Every object on this shelf is a locked room. Pick one up, if you dare.' } };
 const keeper = id => A.say('lobby', id, KEEPER[id], { label: 'The Shopkeeper', silent: true });
 // The card you can keep: every box, how long it took, how many times it killed you, how many hints you asked for.
 function resultCard() {
-  const sv = load(), c = document.createElement('canvas'), W = 1200, H = 630; c.width = W; c.height = H; const x = c.getContext('2d'), list = ROOMS.filter(r => !r.intro);
+  const sv = load(), c = document.createElement('canvas'), W = 1200, H = 630; c.width = W; c.height = H; const x = c.getContext('2d'), list = ROOMS.filter(r => !r.intro && !r.lid);
   x.fillStyle = '#120d0a'; x.fillRect(0, 0, W, H); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(226,160,63,${Math.random() * 0.05})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
   x.strokeStyle = '#e2a03f'; x.lineWidth = 2; x.strokeRect(28, 28, W - 56, H - 56); x.strokeRect(38, 38, W - 76, H - 76);
   x.fillStyle = '#e2a03f'; x.font = '700 84px Georgia, serif'; x.textBaseline = 'alphabetic'; x.fillText('TANGAN', 84, 150); x.font = 'italic 26px Georgia, serif'; x.fillStyle = '#c9b48a'; x.fillText('three boxes, opened by hand', 88, 192);
@@ -365,12 +424,12 @@ function hub(first) {
   paused = false; $('exit').hidden = true; clearLabels();
   timers.forEach(clearTimeout); timers = []; A.stopMusic(); A.stopVoice(); R = null; room = null; E.stage = 'hub'; $('hint').hidden = true; $('nudge').classList.remove('on'); $('subs').classList.remove('on'); $('goal').classList.remove('on'); $('story').classList.remove('on');
   theme(HUBCSS); $('card').classList.remove('death');
-  { const sv0 = load(), mains = ROOMS.filter(r => !r.intro); if (mains.every(r => sv0.solved[r.id]) && !sv0.ended && E.stage !== 'hub') { sv0.ended = true; save(sv0); E.stage = 'hub'; return showResult(true); } }   // the first time every box is open, the game says so
-  const MAIN = ROOMS.filter(r => !r.secret && !r.intro), SECRET = ROOMS.find(r => r.secret), sv = load(), n = MAIN.filter(r => sv.solved[r.id]).length, all = n === MAIN.length, t = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  showCard(`<h1>TANGAN</h1><p class="tag">${SECRET && sv.solved[SECRET.id] ? 'Every box is open. The shop is yours.' : all ? 'The shelf is empty. The shopkeeper has put one more box on the counter.' : n ? `${n} of ${MAIN.length} boxes opened. The shopkeeper is watching your hands.` : 'A shop that is only open at night. Five boxes on a shelf. Each one is a locked room.'}</p>
+  { const sv0 = load(), mains = ROOMS.filter(r => !r.intro && !r.lid); if (mains.every(r => sv0.solved[r.id]) && !sv0.ended && E.stage !== 'hub') { sv0.ended = true; save(sv0); E.stage = 'hub'; return showResult(true); } }   // the first time every box is open, the game says so
+  const MAIN = ROOMS.filter(r => !r.secret && !r.intro && !r.lid), SECRET = ROOMS.find(r => r.secret), sv = load(), n = MAIN.filter(r => sv.solved[r.id]).length, all = n === MAIN.length, t = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  showCard(`<h1>TANGAN</h1><p class="tag">${SECRET && sv.solved[SECRET.id] ? 'Every box is open. The shop is yours.' : all ? 'The shelf is empty. The shopkeeper has put one more box on the counter.' : n ? `${n} of ${MAIN.length} boxes opened. The shopkeeper is watching your hands.` : 'A shop that is only open at night. Three boxes on a shelf. Each one is a locked room.'}</p>
     <div class="row shelf${ready() ? '' : ' nocam'}">${MAIN.map(r => `<button data-room="${r.id}" class="${sv.solved[r.id] ? 'done' : ''}">${r.title}<small>${sv.solved[r.id] ? 'opened \u00b7 ' + t(sv.solved[r.id]) : r.tag}</small></button>`).join('')}${SECRET ? (all ? `<button data-room="${SECRET.id}" class="sixth ${sv.solved[SECRET.id] ? 'done' : ''}">${SECRET.title}<small>${sv.solved[SECRET.id] ? 'opened \u00b7 ' + t(sv.solved[SECRET.id]) : SECRET.tag}</small></button>` : `<button class="locked" data-act="peek">\u00b7 \u00b7 \u00b7<small>${MAIN.length - n} to go</small></button>`) : ''}</div>
     <div class="row"><button data-act="cam" class="${ready() ? 'ghost' : 'big'}" id="camBtn">${input.mode === 'hand' ? 'Camera is on' : 'Turn on your camera'}</button>${n ? '<button data-act="card" class="ghost">Your card</button>' : ''}<button data-act="tut" class="ghost"${ready() ? '' : ' hidden'} id="tutBtn">Show me how</button></div>
-    <p class="fine" id="status">${input.mode === 'hand' ? 'Sit an arm\u2019s length from the screen and pick a box.' : MOUSE_OK ? 'Test mode: the mouse is your hand. Hold to grab, \u2191 / \u2193 to reach in, keys 1\u20135 for fingers, Space for a second hand.' : 'TANGAN is played with your hands. Turn on your camera to pick up a box. Nothing is recorded or sent anywhere.'}</p>`);
+    <p class="fine" id="status">${input.mode === 'hand' ? 'Sit an arm\u2019s length from the screen and pick a box.' : MOUSE_OK ? 'Test mode: the mouse is your hand. Hold to grab, \u2191 / \u2193 to reach in, keys 1\u20135 for fingers, Space for a second hand.' : 'TANGAN is played with your hands. Turn on your camera to pick up a box. Nothing is recorded or sent anywhere. If something frightens you it may keep one picture of your face in this tab, to show you; it is gone when you close it.'}</p>`);
   A.skin({}); ['shopbell', 'scare', 'seal'].forEach(n => A.sample(n, null, 0));
   if (!first) { A.unlock(); A.sample('shopbell', null, 0.6); A.music('shop', 0.3, 'none'); keeper('LB-03'); }
   else addEventListener('pointerdown', () => { if (E.stage === 'hub' && !R) { A.unlock(); A.music('shop', 0.3, 'none'); } }, { once: true });
@@ -396,7 +455,8 @@ function applyLook() {
   { const c = new THREE.Color(room.acc || '#ff0000'); post.uniforms.acc.value.set(c.r, c.g, c.b); }
   post.uniforms.mode.value = room.look; post.uniforms.cut.value = room.blackCut || 0; resize();
 }
-function startRoom(id, at, clock) {
+function openBox(id) { if (!ready()) return hub(true); E.nextBox = id; startRoom('lid'); }
+function startRoom(id, arrive) {
   if (!ready()) return hub(true);
   timers.forEach(clearTimeout); timers = []; A.unlock(); A.stopVoice();
   room = ROOMS.find(r => r.id === id);
@@ -405,13 +465,16 @@ function startRoom(id, at, clock) {
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
   sticky = {}; E.danger = 0; A.stopTension(); E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
-  cam.position.set(...room.cam.pos);
+  E.view = null; trav = null; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
+  camBase.set(...room.cam.pos); lookBase.set(...room.cam.look); cam.position.copy(camBase);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
   const back = resumeAt && R.jump ? resumeAt : null; resumeAt = null; if (!back) hintsUsed = 0;
   $('card').classList.add('off'); $('card').classList.remove('death'); $('hint').hidden = false; $('exit').hidden = false; paused = false; clearInterval(tutTimer); jolt = 0; flash = 0; lastStep = room.first;
-  const st = $('story'); st.innerHTML = `<b>${room.title}</b>${room.story || ''}`; st.classList.add('on'); clearTimeout(st._t); st._t = setTimeout(() => st.classList.remove('on'), 13000);
+  const st = $('story'); st.innerHTML = `<b>${room.title}</b>${room.story || ''}`; st.classList.toggle('on', !room.quietStory); clearTimeout(st._t); st._t = setTimeout(() => st.classList.remove('on'), 13000);
   A.music(room.music || room.id, 0.45, room.music || room.id);
+  // coming in from the lid: you arrive from above, going down into the box until you are sitting at it
+  if (arrive) { const [x, y, z] = room.cam.pos, l = room.cam.look, a = room.cam.from || [x * 0.6, y + 4.6, z + 3.4]; E.travel({ dur: 3.6, at: 0, path: [[a, [l[0], l[1] - 1.2, l[2]]], [[(a[0] + x) / 2, y + (a[1] - y) * 0.3, z + (a[2] - z) * 0.45], l], [[x, y, z], l]] }); }
   // going again from where you fell: the box's opening is skipped, and the clock carries on from where it stopped
   if (back) { timers.forEach(clearTimeout); timers = []; st.classList.remove('on'); E.clock = back[1]; R.jump(back[0]); lastStep = back[0]; }
 }
@@ -421,7 +484,7 @@ export function boot(rooms) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'tut') return ready() ? tutorial(null) : null;
     if (b.dataset.act === 'skiptut') return tutorial.done();
-    if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } return (!load().tut && E.stage === 'hub') ? tutorial(b.dataset.room) : startRoom(b.dataset.room); }
+    if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } if (E.stage !== 'hub') return startRoom(b.dataset.room); return load().tut ? openBox(b.dataset.room) : tutorial(b.dataset.room); }
     if (b.dataset.act === 'card') return showResult(false);
     if (b.dataset.act === 'peek') { if (TEST && ++peeks >= 3) { peeks = 0; const x = ROOMS.find(r => r.secret); if (x) startRoom(x.id); } else A.sfx.tap(); return; }
     if (b.dataset.act === 'resume') return resume();
@@ -436,26 +499,30 @@ export function boot(rooms) {
   addEventListener('keydown', e => { if (TEST && e.key === '6' && !R && E.stage === 'hub' && !document.querySelector('.lesson')) { const x = ROOMS.find(r => r.secret); if (x) { A.unlock(); startRoom(x.id); } }
     if (e.key === 'Escape') { if (R) askLeave(); else if (tutorial.done && !$('card').classList.contains('off') && document.querySelector('.lesson')) tutorial.done(); } });
   $('hint').addEventListener('click', () => { hintsUsed++; hintTier = Math.min(1, hintTier + ($('nudge').classList.contains('on') ? 1 : 0)); nudge(hintTier); idle = 0; });
-  window.T3 = { get stage() { return E.stage; }, HP, input, E, get R() { return R; }, skip: () => R?.skip(), start: startRoom };
+  window.T3 = { get stage() { return E.stage; }, HP, input, E, face, get R() { return R; }, skip: () => R?.skip(), start: startRoom };
   let last = performance.now(), seen = 0, cal = false;
-  const look = V3();
+  let leanAmt = 0;
   (function frame(now) {
     requestAnimationFrame(frame);
     const dt = paused ? 0 : Math.min(0.05, (now - last) / 1000), tt = now / 1000; last = now;
-    inputFrame(now, dt);
+    inputFrame(now, dt); eyes(dt);
+    while (shotAt.length && now > shotAt[0]) { shotAt.shift(); snap(); }
     if (input.mode === 'hand' && input.present && !cal && (seen += dt) > 1) { input.calibSize *= input.depth; cal = true; }
     if (R) {
       updateHand(dt);
       const live = E.stage !== 'won' && E.stage !== 'lost';
       if (live) { E.clock += dt; idle += dt; if (idle > 25 && !$('nudge').classList.contains('on')) nudge(); if (E.clock > room.total) E.end(false); }
-      R.update(dt, tt, live);
+      R.update(dt, tt, live); demo(live ? dt : 0);
       A.tension(room.id, live ? (E.danger || 0) : 0);
       for (const L of labels) { const v = tmp.copy(L.pos).project(cam), on = live && v.z < 1 && L.when(); L.el.style.opacity = on ? 1 : 0; if (on) L.el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - v.y) / 2 * innerHeight).toFixed(0)}px)`; }
-      const c = room.cam, zoom = E.stage === 'won' ? (c.zoom ?? 1) : 0;
-      cam.position.lerp(tmp.set(c.pos[0] + HP.x * (c.par ?? 0.3), c.pos[1] + HP.y * 0.08, c.pos[2] - zoom), Math.min(1, dt * 2.5)); cam.lookAt(look.set(...c.look));
+      const c = E.view || room.cam, zoom = E.stage === 'won' ? (c.zoom ?? 1) : 0;
+      if (!travelStep(dt)) { camBase.lerp(tmp.set(c.pos[0] + HP.x * (c.par ?? 0.3), c.pos[1] + HP.y * 0.08, c.pos[2] - zoom), Math.min(1, dt * (c.rate || 2.5))); lookBase.lerp(tmp.set(...c.look), Math.min(1, dt * (c.rate || 5))); }
+      // your head moves the camera: lean to the side and you see round things, lean in and you come closer
+      const lk = (c.lean ?? 1) * leanAmt; leanAmt += ((E.eyes.ok || input.mode === 'mouse' ? 1 : 0) - leanAmt) * Math.min(1, dt); cam.position.set(camBase.x + face.lean.x * lk * 1.25, camBase.y + face.lean.y * lk * 0.5, camBase.z - Math.max(0, face.lean.z) * lk * 0.9); cam.lookAt(lookBase);
       post.uniforms.fade.value += (E.fade - post.uniforms.fade.value) * Math.min(1, dt * (E.fadeRate || 2));
       post.uniforms.lift.value += (E.lift + flash - post.uniforms.lift.value) * Math.min(1, dt * (flash > 0.05 ? 30 : 1.5)); flash *= Math.pow(0.004, dt);
       if (jolt > 0.01) { jolt *= Math.pow(0.015, dt); cam.position.x += (Math.random() - 0.5) * 0.3 * jolt; cam.position.y += (Math.random() - 0.5) * 0.22 * jolt; cam.rotation.z += (Math.random() - 0.5) * 0.03 * jolt; }
+      if (flickOn > 0) post.uniforms.fade.value = 0.02;
       post.uniforms.time.value = tt;
       renderer.setRenderTarget(rt); renderer.render(E.scene, cam);
       renderer.setRenderTarget(null); renderer.render(postScene, postCam);
