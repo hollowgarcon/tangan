@@ -1,6 +1,8 @@
 // TANGAN — unified input: webcam hand tracking (MediaPipe) with a full mouse fallback.
 // Every puzzle reads the same `input` object, so each gesture works by hand or by mouse.
 
+import { face, faceFrame, initFace } from './face.js';
+
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
@@ -22,6 +24,10 @@ export const input = {
   depth: 1,               // hand size vs calibrated size (mouse: wheel)
   events: [],             // 'swipeL' 'swipeR' 'push'
   hands: [],              // raw landmark arrays (screen px) for the overlay
+  gap: 1,                 // how far apart thumb and first finger are, 0 (touching) to 1 (wide open). Mouse: higher on the screen is wider, pressing shuts it
+  jaws: 0,                // how many times lately the hand has opened and shut like a mouth
+  bunny: false,           // first and second fingers up, the rest down: two ears
+  real: [],               // where your hands really are in the mirrored picture, 0..1 (the last box draws on the picture itself)
   rsize: 0.18, luma: 110,   // the main hand's size in the picture, and how bright the picture is
   covered: false,         // the camera lens is covered (mouse: hold H)
   shapes: [],             // each hand in three dimensions: {p: 21 points, sigma: which face is the palm}
@@ -65,6 +71,9 @@ export function initMouse() {
   addEventListener('keyup', e => { if (e.code === 'Space') spaceHand = null; if ('bfc'.includes(e.key.toLowerCase())) gKey = null; if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') depthKey = Math.min(depthKey, 0); if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') depthKey = Math.max(depthKey, 0); });
   addEventListener('keydown', e => { if (e.code === 'KeyH') coverKey = true; });
   addEventListener('keyup', e => { if (e.code === 'KeyH') coverKey = false; });
+  // test keys for a face: N blinks, E shuts the eyes, T turns the head away, J / L lean
+  addEventListener('keydown', e => { if (input.mode !== 'mouse' || e.repeat) return; if (e.code === 'KeyN') face.blinks++; if (e.code === 'KeyE') face.shut = true; if (e.code === 'KeyT') face.away = true; if (e.code === 'KeyJ') leanKey = -1; if (e.code === 'KeyL') leanKey = 1; });
+  addEventListener('keyup', e => { if (input.mode !== 'mouse') return; if (e.code === 'KeyE') { face.shut = false; face.shutT = 0; face.blinks++; } if (e.code === 'KeyT') face.away = false; if (e.code === 'KeyJ' || e.code === 'KeyL') leanKey = 0; });
   addEventListener('keydown', e => {
     if (e.key >= '0' && e.key <= '9') { keyFingers = +e.key; keyUntil = performance.now() + 1400; }
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { depthKey = 1; e.preventDefault(); }
@@ -78,6 +87,7 @@ export function initMouse() {
 }
 
 /* ---------------- hands ---------------- */
+let leanKey = 0, jawT = [], jawWas = null;
 let landmarker = null, video = null, lastVideoT = -1, raw = [];
 export async function initHands(videoEl, onStatus = () => {}) {
   video = videoEl;
@@ -88,12 +98,13 @@ export async function initHands(videoEl, onStatus = () => {}) {
   onStatus('Loading hand tracking…');
   const vision = await import(`${MP}/vision_bundle.mjs`);
   const files = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
-  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numHands: 2,
+  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: /[?&]cpu/.test(location.search) ? 'CPU' : d }, runningMode: 'VIDEO', numHands: 2,
     minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
   try { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
   catch { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
   input.mode = 'hand';
   onStatus('Ready');
+  initFace(vision, files);                                          // not waited for: the hands are enough to start with
 }
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -186,11 +197,13 @@ function handFrame(now) {
     if (got.length > 1 && lastMain) { const d = r => Math.hypot(r.cx - lastMain[0], r.cy - lastMain[1]); if (d(got[1]) < d(got[0])) got.reverse(); }
     raw = got; raw.forEach((h, i) => settle(i, h)); for (let i = raw.length; i < 2; i++) ease[i] = null;
     lastMain = raw[0] ? [raw[0].cx, raw[0].cy] : null;
+    if (!input.covered) faceFrame(video, now, raw);
   }
   input.present = raw.length > 0;
+  input.real = raw.map(h => h.lm.map(q => [1 - q.x, q.y]));
   input.hands = raw.map(h => h.lm.map(p => mapFree(1 - p.x, p.y)));
   input.shapes = raw.map(h => h.shape);   // the hand's shape is never clamped to the screen, or its fingers stretch at the edges
-  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; return; }
+  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; input.gap += (0 - input.gap) * 0.2; input.bunny = false; input.jaws = 0; jawT = []; return; }
   if (raw[1]) { const [qx, qy] = mapPt(1 - raw[1].cx, raw[1].cy); ox = ox == null ? qx : ox + (qx - ox) * 0.35; oy = oy == null ? qy : oy + (qy - oy) * 0.35; input.other = { px: ox, py: oy, depth: raw[1].rsize / input.calibSize, grasp: raw[1].curl < 1.3 }; }
   else { input.other = null; ox = oy = null; }
   { let g = null;
@@ -207,6 +220,9 @@ function handFrame(now) {
   setGrasp(fist || pinch || now - graspAt < 170, now);   // one bad frame from the tracker does not make you drop what you are holding
   input.open = h.ext >= 4 && h.curl > 1.6;
   input.fingers = h.ext;                                             // fingers are counted on the main hand only
+  { const g = Math.max(0, Math.min(1, (h.pinchD - 0.22) / 0.85)); input.gap += (g - input.gap) * 0.45;
+    input.bunny = h.up[1] && h.up[2] && !h.up[3] && !h.up[4];
+    const shut = h.pinchD < 0.5 || h.curl < 1.25, wide = h.pinchD > 0.78 && h.curl > 1.35; if (shut && jawWas !== 0) { if (jawWas === 1) jawT.push(now); jawWas = 0; } else if (wide) jawWas = 1; while (jawT.length && now - jawT[0] > 2600) jawT.shift(); input.jaws = jawT.length; }
   input.rsize = h.rsize; input.depth = h.rsize / input.calibSize;
   // cursor: middle knuckle, mirrored, with gain toward the frame centre
   const [tx, ty] = mapPt(1 - h.cx, h.cy);
@@ -262,7 +278,9 @@ export function inputFrame(now, dt) {
     input.fingers = now < keyUntil ? keyFingers : 0;
     if (depthKey) wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + depthKey * dt * 0.45));
     input.depth = wheelDepth;
-    input.hands = []; input.shapes = []; input.covered = coverKey; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
+    if (face.shut) face.shutT += dt; face.lean.x += (leanKey - face.lean.x) * Math.min(1, dt * 5); input.gap += ((mouseDown ? 0 : Math.max(0, Math.min(1, 1.15 - input.py / innerHeight * 1.3))) - input.gap) * Math.min(1, dt * 10); input.bunny = input.fingers === 2;
+    if (input.justGrasped) jawT.push(now); while (jawT.length && now - jawT[0] > 2600) jawT.shift(); input.jaws = jawT.length;
+    input.hands = []; input.real = []; input.shapes = []; input.covered = coverKey; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
     input.other = spaceHand || (gKey ? { px: input.px + (gKey === 'frame' ? 240 : 110), py: input.py + (gKey === 'frame' ? -120 : 0), depth: wheelDepth } : null);
   }
   const [x, y] = toStage(input.px, input.py);
