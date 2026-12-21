@@ -219,15 +219,15 @@ export default {
     const CHILD = faceTex(false), GORE = faceTex(true);
     UP.doll = put(new THREE.Group(), 0, 0, 0); { const dress = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.44, 8), upMat(0xd8ccb0)), head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), upMat(0xf0e8d8)); head.position.y = 0.34; UP.dface = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.32), new THREE.MeshBasicMaterial({ map: CHILD, transparent: true })); UP.dface.position.set(0, 0.34, 0.15); UP.doll.add(dress, head, UP.dface); UP.doll.position.copy(SPOTS2[0]); }
     // what stands at the foot of the bed when the music stops, and what fills your eyes if you look
-    UP.her = put(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshBasicMaterial({ map: GORE, transparent: true, depthWrite: false })), 0.2, 2.4, -1.9); UP.her.visible = false;
-    UP.shock = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.4), new THREE.MeshBasicMaterial({ map: GORE, transparent: true, depthTest: false })); UP.shock.renderOrder = 99; UP.shock.visible = false; scene.add(UP.shock);
+    UP.cr = E.creature({ dress: 0x9a9080 }); UP.her = UP.cr.g; UP.g.add(UP.her); UP.her.visible = false;                         // the one who stands at the foot of the bed
+    UP.cr2 = E.creature({ dress: 0x9a9080 }); UP.shock = UP.cr2.g; UP.shock.visible = false; scene.add(UP.shock);                // the one that comes right up to your eyes
     UP.amb = new THREE.HemisphereLight(0x8a8aa0, 0x000000, 0.1); UP.lamp = new THREE.PointLight(0xffd8a0, 0, 7, 1.6); UP.g.add(UP.amb, UP.lamp);
     const shockNow = (dur = 0.7) => { UP.scream = dur; A.sample('shriek', null, 1); E.scare(1); E.shake(0.9); };
     function goUp() { if (UP.on) return; UP.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== UP.g && c !== UP.shock) c.visible = false; }); UP.g.visible = true; UP.doll.position.copy(SPOTS2[0]); E.setStage('stairs'); E.say('AS-20'); A.sample('thump', null, 0.8); }
     function upPlay(dt, tt, st) {
       if (st === 'stairs') { const far = HP.z < 0.4 && input.present; UP.climb = clamp(UP.climb + (far ? dt / 5 : -dt / 12), 0, 1.01); if (far) { E.progress(); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.75; A.sample('thump', null, 0.5); E.shake(0.12); } }
         if (UP.climb > 0.55 && !UP.told) { UP.told = true; shockNow(0.45); }   // halfway up, something comes down
-        if (UP.climb >= 1) { E.setStage('box'); E.say('AS-21'); UP.calm = 0; } return; }
+        if (UP.climb >= 1) { E.setStage('box'); E.say('AS-21'); UP.calm = 0; UP.wound = 0.55; } return; }   // it is still playing, faintly, when you come in
       // the music box: wind it by circling your hand round it; it runs down by itself
       const dx = HP.x - BOXP.x, dz = HP.z - BOXP.y, r = Math.hypot(dx, dz);
       if (input.present && !input.covered && r > 0.25 && r < 1.7 && !UP.carry) { const a = Math.atan2(dz, dx); if (UP.ang != null) { let d = a - UP.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); UP.wound = Math.min(1, UP.wound + Math.abs(d) / 16); if (Math.abs(d) > 0.01) E.progress(); } UP.ang = a; } else UP.ang = null;
@@ -251,9 +251,9 @@ export default {
       UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? 13 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
       UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = E.stage !== 'stairs';
       UP.g.position.z = E.stage === 'stairs' ? -6 + UP.climb * 6 : 0;                                  // the room comes toward you as you climb
-      UP.her.visible = UP.near > 0.15; if (UP.her.visible) { UP.her.position.set(0.2 + Math.sin(tt * 23) * 0.03, 2.4, -1.9 + UP.near * 4.6); UP.her.scale.setScalar(0.7 + UP.near * 1.5); }
+      UP.her.visible = UP.near > 0.12; if (UP.her.visible) { UP.her.position.set(0.2 + Math.sin(tt * 23) * 0.02 * UP.near, 3.1, -1.9 + UP.near * 5.2); UP.her.scale.setScalar(0.95); UP.cr.glow.intensity = 1.5 + UP.near * 5; UP.cr.pose(Math.max(0, UP.near * 1.6 - 0.6), UP.near, dt, tt); }
       UP.dface.lookAt(E.cam.position); if (UP.rings >= 2 && !UP.placed) UP.doll.rotation.y = Math.sin(tt * 0.7) * 0.2;
-      if (UP.scream > 0) { UP.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); UP.shock.visible = true; UP.shock.position.copy(c.position).addScaledVector(f, 1.9 + UP.scream * 0.5).add(V3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, 0)); UP.shock.quaternion.copy(c.quaternion); E.fade = 1; } else UP.shock.visible = false;
+      if (UP.scream > 0) { UP.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); UP.shock.visible = true; UP.shock.position.copy(c.position).addScaledVector(f, 1.15 + Math.min(0.6, UP.scream) * 0.8).add(V3((Math.random() - 0.5) * 0.05, 0.12 + (Math.random() - 0.5) * 0.05, 0)); UP.shock.quaternion.copy(c.quaternion); UP.cr2.glow.intensity = 7; UP.cr2.pose(1, 1, dt, tt); E.fade = 1; } else { UP.shock.visible = false; UP.cr2.pose(0, 0, dt, tt); }
     }
     return {
       update(dt, tt, live) {
@@ -279,7 +279,7 @@ export default {
         else if (st === 'name') { ni = NAME.length; E.setStage('bye'); }
         else if (st === 'bye') byeT = 7;
         else if (st === 'pause' && !UP.on) goUp();
-        else if (st === 'stairs') { UP.climb = 1; UP.told = true; E.setStage('box'); E.say('AS-21'); }
+        else if (st === 'stairs') { UP.climb = 1; UP.told = true; UP.wound = 0.55; E.setStage('box'); E.say('AS-21'); }
         else if (st === 'box') { UP.wound = 1; UP.calm = 99; }
         else if (st === 'ring') { UP.rings = 3; UP.ring = 0; E.fade = 1; E.setStage('give'); E.say('AS-23'); }
         else if (st === 'give') { UP.doll.position.copy(PILLOW); UP.carry = false; UP.placed = true; }

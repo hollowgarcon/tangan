@@ -229,6 +229,41 @@ export const E = {
   // A target you are on stays yours until you clearly leave it: in at r, out at 1.5 r. Tracking wobble at the edge of a target no longer drops it.
   stick(x, y, r, P = HP, useZ = false) { const k = (P === HP ? 'a' : 'b') + x.toFixed(2) + ',' + y.toFixed(2), d = Math.hypot(P.x - x, (useZ ? P.z : P.y) - y), on = d < (sticky[k] ? r * 1.5 : r); sticky[k] = on; return on; },
   calibrate(size) { input.calibSize = size / 0.95; try { localStorage.setItem('tangan_cal', String(input.calibSize)); } catch {} },
+  // A thing that was a person. A real sculpted head, not a picture: sunken sockets with a pinprick of light in each, a nose gone to two holes, a jaw that can drop much further than a jaw should,
+  // teeth, wet hair, a neck, shoulders, and two long arms. Every box that needs something to come at you builds one of these and lights it from below.
+  creature(o = {}) {
+    const g = new THREE.Group(), SK = new THREE.MeshLambertMaterial({ color: o.skin ?? 0xd8ccb0 }), BK = new THREE.MeshBasicMaterial({ color: 0x000000 }), RD = new THREE.MeshBasicMaterial({ color: o.blood ?? 0xb00000 }), HR = new THREE.MeshLambertMaterial({ color: o.hairCol ?? 0x14100e }), TH = new THREE.MeshLambertMaterial({ color: 0xe8e0c8 });
+    const head = new THREE.Group(); g.add(head);
+    const geo = new THREE.SphereGeometry(0.5, 36, 28), P = geo.attributes.position, dent = (x, y, z, cx, cy, cz, r, d) => { const q = ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (r * r); return d * Math.exp(-q); };
+    for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const front = Math.max(0, z);
+      x *= y < 0 ? 1 + y * 0.75 : 1 + y * 0.08; y *= 1.28; if (y < -0.2) z -= (y + 0.2) * -0.25 * front;                 // a long skull, narrowing hard to the chin
+      let push = 0; for (const sx of [-1, 1]) { push += dent(x, y, z, sx * 0.17, 0.1, 0.45, 0.115, 0.16); push += dent(x, y, z, sx * 0.25, -0.2, 0.36, 0.13, 0.09); push += dent(x, y, z, sx * 0.42, 0.18, 0.1, 0.14, 0.05); }   // sockets, hollow cheeks, temples
+      push += dent(x, y, z, 0, -0.07, 0.5, 0.05, 0.05); push -= dent(x, y, z, 0, 0.24, 0.47, 0.2, 0.035); for (const sx of [-1, 1]) push -= dent(x, y, z, sx * 0.26, -0.03, 0.4, 0.09, 0.04);   // nose cavity; brow ridge and cheekbones stand out
+      if (y < -0.2 && z > 0.05 && Math.abs(x) < 0.2) push += 0.5 * Math.min(1, (-0.2 - y) * 6);                              // the mouth is a hole straight through the lower face
+      const l = Math.hypot(x, y, z) || 1; P.setXYZ(i, x - x / l * push, y - y / l * push, z - z / l * push); }
+    geo.computeVertexNormals(); const skull = new THREE.Mesh(geo, SK); head.add(skull);
+    const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), BK); e.position.set(sx * 0.17, 0.12, 0.34); e.scale.set(1, 1.15, 0.7); const pin = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff })); pin.position.set(sx * 0.17, 0.12, 0.41); head.add(e, pin); return pin; });
+    for (const sx of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), BK); n.position.set(sx * 0.035, -0.09, 0.44); n.scale.set(1, 1.6, 0.6); head.add(n); }
+    const maw = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), BK); maw.position.set(0, -0.42, 0.2); maw.scale.set(0.85, 1, 0.8); head.add(maw);
+    const tooth = (par, x, y, z, up, k = 1) => { const t = new THREE.Mesh(new THREE.ConeGeometry(0.022 * k, 0.09 * k, 5), TH); t.position.set(x, y, z); if (!up) t.rotation.x = Math.PI; par.add(t); };
+    for (let i = -4; i <= 4; i++) tooth(head, i * 0.04, -0.3 - Math.abs(i) * 0.006, 0.38 - Math.abs(i) * 0.02, false, 1 + (i * i % 3) * 0.25);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.02); head.add(jaw);
+    { const jg = new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), j = new THREE.Mesh(jg, SK); j.scale.set(0.82, 1.1, 1.25); j.position.set(0, 0, 0.1); jaw.add(j); const in2 = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), BK); in2.rotation.x = -Math.PI / 2; in2.position.set(0, -0.14, 0.12); in2.scale.set(0.9, 1.25, 1); jaw.add(in2);
+      for (let i = -3; i <= 3; i++) tooth(jaw, i * 0.045, -0.12, 0.34 - Math.abs(i) * 0.03, true, 1 + (i * i % 2) * 0.3); }
+    const drips = []; for (const [x, y, z, len] of [[-0.19, 0.02, 0.42, 0.5], [-0.14, 0.02, 0.44, 0.24], [0.16, 0.02, 0.43, 0.62], [0.21, 0.02, 0.41, 0.3], [-0.05, -0.5, 0.36, 0.5], [0.07, -0.5, 0.36, 0.34]]) { if (o.blood === null) break; const d = new THREE.Mesh(new THREE.BoxGeometry(0.02, len, 0.012), RD); d.position.set(x, y - len / 2, z); (y < -0.3 ? jaw : head).add(d); drips.push(d); }
+    const hair = []; if (o.hair !== false) for (let i = 0; i < 34; i++) { const an = -0.35 + (i / 33) * (Math.PI + 0.7), len = 0.9 + (i * 37 % 10) * 0.08, h = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.006, len, 4), HR), r = 0.47 + (i % 3) * 0.03; h.position.set(Math.cos(an) * r * 0.95, 0.3 - len / 2, Math.sin(an) * -r * 0.5 + (i % 4 === 0 ? 0.42 : 0.0)); h.userData = { x: h.position.x, ph: i * 1.7 }; head.add(h); hair.push(h); }
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.6, 10), SK); neck.position.y = -0.85; const body = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.4, 12, 1, true), new THREE.MeshLambertMaterial({ color: o.dress ?? 0x8a8070, side: THREE.DoubleSide })); body.position.y = -2.25; g.add(neck, body);
+    const arms = [-1, 1].map(sx => { const a = new THREE.Group(); a.position.set(sx * 0.42, -1.15, 0); const up = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 1.0, 6), SK); up.position.y = -0.5; const fore = new THREE.Group(); fore.position.y = -1.0; const f = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 1.0, 6), SK); f.position.y = -0.5; fore.add(f);
+      for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.34, 4), SK); c.position.set((k - 2) * 0.035, -1.15, 0); c.rotation.z = (k - 2) * 0.16; c.rotation.x = Math.PI; fore.add(c); } a.add(up, fore); g.add(a); return { a, fore, sx }; });
+    const glow = new THREE.PointLight(o.light ?? 0xffd8a0, 0, 4, 1.4); glow.position.set(0, -0.9, 1.1); g.add(glow);
+    let open = 0, reach = 0;
+    return { g, head, jaw, glow,
+      // open: how far the jaw has dropped (0 to 1). reach: how far the arms have come up toward you (0 to 1).
+      pose(wantOpen, wantReach, dt, tt) { open += (wantOpen - open) * Math.min(1, dt * 14); reach += (wantReach - reach) * Math.min(1, dt * 6); jaw.rotation.x = open * 1.15; jaw.position.y = -0.3 - open * 0.1;
+        head.rotation.z = Math.sin(tt * 1.3) * 0.06 + open * 0.18 * Math.sin(tt * 31); head.rotation.x = -0.1 + open * 0.12; eyes.forEach(e => e.scale.setScalar(1 + open * 0.5));
+        hair.forEach(h => { h.position.x = h.userData.x + Math.sin(tt * 1.7 + h.userData.ph) * 0.012; h.rotation.z = Math.sin(tt * 1.3 + h.userData.ph) * 0.05; });
+        arms.forEach(({ a, fore, sx }) => { a.rotation.x = -reach * 1.75; a.rotation.z = sx * (0.12 + reach * 0.25); fore.rotation.x = -reach * 0.5 + Math.sin(tt * 9 + sx) * 0.04 * reach; }); } };
+  },
   goal(text) { $('goal').textContent = text; $('goal').classList.add('on'); },
   tell(tier = 1) { hintTier = tier; nudge(tier); idle = 0; },
   after(sec, fn) { const r = room; timers.push(setTimeout(() => { if (room === r && R) fn(); }, sec * 1000)); },
