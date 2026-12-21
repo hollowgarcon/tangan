@@ -20,14 +20,14 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
 const post = new THREE.ShaderMaterial({
   uniforms: { t: { value: null }, res: { value: new THREE.Vector2(1, 1) }, pal: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()) }, acc: { value: new THREE.Vector3(1, 0, 0) },
-    fade: { value: 0 }, lift: { value: 0 }, mode: { value: 0 }, time: { value: 0 }, tD: { value: null }, nf: { value: new THREE.Vector2(0.1, 80) }, tG: { value: null } },
+    fade: { value: 0 }, lift: { value: 0 }, cut: { value: 0 }, mode: { value: 0 }, time: { value: 0 }, tD: { value: null }, nf: { value: new THREE.Vector2(0.1, 80) }, tG: { value: null } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `uniform sampler2D t, tD, tG; uniform vec2 res, nf; uniform vec3 pal[5]; uniform vec3 acc; uniform float fade, lift, time; uniform int mode; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D t, tD, tG; uniform vec2 res, nf; uniform vec3 pal[5]; uniform vec3 acc; uniform float fade, lift, time, cut; uniform int mode; varying vec2 vUv;
     float b2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
     float b4(vec2 a){ return b2(.5 * a) * .25 + b2(a); }
     vec3 P(float i){ return i < .5 ? pal[0] : i < 1.5 ? pal[1] : i < 2.5 ? pal[2] : i < 3.5 ? pal[3] : pal[4]; }
     float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2. * nf.x * nf.y / (nf.y + nf.x - z * (nf.y - nf.x)); }
-    vec3 flat3(vec2 uv){ vec3 s = pow(clamp(texture2D(t, uv).rgb, 0., 1.), vec3(1. / 2.2)); float v = max(max(s.r, s.g), s.b); float qv = v < .12 ? .1 : v < .34 ? .34 : v < .62 ? .64 : 1.; return s / max(v, .001) * qv; }
+    vec3 flat3(vec2 uv){ vec3 s = pow(clamp(texture2D(t, uv).rgb, 0., 1.), vec3(1. / 2.2)); float v = max(max(s.r, s.g), s.b); if (v < cut) return vec3(.03, .025, .04);   /* a room can ask for its shadows to be solid black (the vault) */ float qv = v < .12 ? .1 : v < .34 ? .34 : v < .62 ? .64 : 1.; return s / max(v, .001) * qv; }
     void main(){
       vec2 px = floor(vUv * res);
       vec3 c = texture2D(t, (px + .5) / res).rgb;
@@ -334,7 +334,7 @@ function tutorial(then) {
 function applyLook() {
   post.uniforms.pal.value.forEach((v, i) => { const c = new THREE.Color(room.pal[i]); v.set(c.r, c.g, c.b); });
   { const c = new THREE.Color(room.acc || '#ff0000'); post.uniforms.acc.value.set(c.r, c.g, c.b); }
-  post.uniforms.mode.value = room.look; resize();
+  post.uniforms.mode.value = room.look; post.uniforms.cut.value = room.blackCut || 0; resize();
 }
 function startRoom(id, at, clock) {
   if (!ready()) return hub(true);

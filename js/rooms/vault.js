@@ -24,7 +24,7 @@ const GOAL = {
   gate: 'A chain too hot to touch. A lock cased in ice.', gauntlet: 'The walls are awake. Frost for flame. Flame for frost.', forge: 'Three teeth. White heat, then frost.', warden: 'Freeze it. Burn the lock. Both at once.',
 };
 export default {
-  handStyle: { th: 1.2, op: 1 }, id: 'vault', title: 'The Deepforge Vault', tag: 'heist', first: 'gate', total: 420, look: 3, px: 1,
+  handStyle: { th: 1.2, op: 1 }, id: 'vault', title: 'The Deepforge Vault', tag: 'heist', first: 'gate', total: 420, look: 3, px: 1, blackCut: 0.3,
   pal: ['#14121a', '#2a2c36', '#4a4e5a', '#e8b84a', '#f4ead0'], hand: [0xf4ead0, 0x6a5a40],
   css: { night: '#14121a', plum: '#2a2c36', sogan: '#b8421a', gold: '#e8b84a', cream: '#f4ead0' },
   fonts: ["'Uncial Antiqua',serif", "'IM Fell English',serif"],
@@ -42,7 +42,7 @@ export default {
     const STONE = lam(0x9a8e84), DARK = lam(0x5a524e), IRON = new THREE.MeshLambertMaterial({ color: 0xb0a8a0, emissive: 0x000000 });
     const FIRE = 0xff7a1a, HOT = 0xfff0c0, ICE = 0x6ac0f4, COLD = 0xe4f6ff, RED = 0xd8321a;
     // The hold is dark. A little cold light falls from above; everything else you see is lit by your own two hands, warm on one side and cold on the other.
-    scene.add(new THREE.HemisphereLight(0x8a9ac0, 0x1a1418, 0.32));
+    scene.add(new THREE.HemisphereLight(0x8a9ac0, 0x000000, 0.16));   // next to nothing: what your hands do not light is solid black
     const fireL = new THREE.PointLight(FIRE, 0, 9, 1.7), iceL = new THREE.PointLight(ICE, 0, 9, 1.7), emberL = new THREE.PointLight(RED, 3, 5, 1.6); fireL.castShadow = true; emberL.position.set(-3.6, 1.2, -1.2); scene.add(fireL, iceL, emberL);
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), STONE); wall.position.set(0, 3, -2.4); wall.receiveShadow = true; scene.add(wall);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), DARK); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
@@ -96,6 +96,10 @@ export default {
     const spikes = (parent, pts) => pts.map(([x, y, z, r]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 5), basic(COLD)); c.position.set(x, y, z); c.rotation.z = r; c.scale.setScalar(0.001); parent.add(c); return c; });
     const wSp = spikes(W, [[-0.8, 2.5, 0.3, 0.5], [0.8, 2.5, 0.3, -0.5], [-0.4, 3.2, 0.2, 0.2], [0.4, 3.2, 0.2, -0.2], [-1.25, 2.3, 0.2, 0.9], [1.25, 2.3, 0.2, -0.9], [-0.7, 0.7, 0.5, 2.4], [0.7, 0.7, 0.5, -2.4], [0, 3.25, 0.2, 0]]);
     const cSp = spikes(chain, [[-0.35, 0.15, 0.1, 0.6], [-0.1, -0.35, 0.1, -0.8], [0.1, -0.8, 0.1, 0.7], [0.35, -1.25, 0.1, -0.6]]);
+    const marks = Array.from({ length: 3 }, () => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xf4ead0 }), st = Array.from({ length: 11 }, (_, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.01), m); g.add(b); return b; }); g.visible = false; scene.add(g); return { g, m, st, t: 9, rot: 0 }; }); let markI = 0;
+    const hit = (x, y, col = 0xf4ead0, size = 1) => { const k = marks[markI = (markI + 1) % marks.length]; k.t = 0; k.size = size; k.rot = Math.random() * 6.28; k.m.color.setHex(col); k.g.position.set(x, y, 1.5); k.g.visible = true; };
+    const drawMarks = dt => { for (const k of marks) { if (!k.g.visible) continue; k.t += dt; const f = Math.floor(k.t / 0.055); if (f > 3) { k.g.visible = false; continue; }   // four held frames, like drawn animation, not a smooth fade
+        k.st.forEach((b, i) => { const an = k.rot + i / 11 * 6.283 + (i % 2) * 0.12, r0 = (0.32 + f * 0.2) * k.size, len = ((i % 3 ? 0.34 : 0.6) - f * 0.07) * k.size; b.visible = len > 0.05 && !(f === 3 && i % 2); b.scale.set(1 - f * 0.2, Math.max(0.01, len), 1); b.position.set(Math.cos(an) * (r0 + len / 2), Math.sin(an) * (r0 + len / 2), 0); b.rotation.z = an - 1.571; }); } };
     const colA = new THREE.Color(), colB = new THREE.Color(), tmpV = V3(); let fireAt = null, frostAt = null, fWas = false, iWas = false, fCD = 0, iCD = 0; const tmpW = V3(), LOCKP = V3(0, 2.35, 0);
     // THE GAUNTLET. Four mouths in the walls. Left mouths breathe flame (answer with frost), right mouths grow ice (answer with fire). A mouth glows before it acts.
     const TR = [[-2.75, 2.75, 'flame'], [-2.75, 1.45, 'flame'], [2.75, 2.75, 'ice'], [2.75, 1.45, 'ice']].map(([x, y, kind]) => {
@@ -125,10 +129,10 @@ export default {
         flame.lv += ((fire ? (fire.open ? 1 : 0.12) : 0) - flame.lv) * Math.min(1, dt * 9); frost.lv += ((frostH ? (frostH.open ? 1 : 0.12) : 0) - frost.lv) * Math.min(1, dt * 9);
         const aim = (S, h, t, base) => { if (h && t && Math.hypot(t.x - h.pos.x, t.y - h.pos.y) > 0.45) S.dir.lerp(tmpV.set(t.x - h.pos.x, t.y - h.pos.y, 0).normalize(), Math.min(1, dt * 6)); else S.dir.lerp(tmpV.set(0, base, 0), Math.min(1, dt * 4)); };
         aim(flame, fire, fireAt, 1); aim(frost, frostH, frostAt, 0); fireAt = frostAt = null;
-        emit(flame, fire, dt, tt, true); emit(frost, frostH, dt, tt, false);
+        emit(flame, fire, dt, tt, true); emit(frost, frostH, dt, tt, false); drawMarks(dt);
         if (live) { if (fire && fire.open && !fWas && (fCD -= 0) <= tt) { fCD = tt + 1.2; A.sample('fire', A.sfx.tap, 0.45); } if (frostH && frostH.open && !iWas && iCD <= tt) { iCD = tt + 1.2; A.sample('frost', A.sfx.tap, 0.45); } fWas = !!(fire && fire.open); iWas = !!(frostH && frostH.open); }
         if (fire) fireL.position.set(fire.pos.x, fire.pos.y + 0.3, fire.pos.z + 0.9); if (frostH) iceL.position.set(frostH.pos.x, frostH.pos.y + 0.2, frostH.pos.z + 0.9);
-        fireL.intensity = flame.lv * (17 + 3 * Math.sin(tt * 17) + 2 * Math.sin(tt * 31)); iceL.intensity = frost.lv * 15; emberL.intensity = 3 + Math.sin(tt * 3);
+        fireL.intensity = (0.1 + 0.9 * flame.lv) * (19 + 3 * Math.sin(tt * 17) + 2 * Math.sin(tt * 31)) * (fire ? 1 : 0); iceL.intensity = (0.1 + 0.9 * frost.lv) * 17 * (frostH ? 1 : 0); emberL.intensity = 2.2 + 0.8 * Math.sin(tt * 3);
         const fOn = fire && fire.open, iOn = frostH && frostH.open;
         for (const r of studs) { const df = fOn ? Math.hypot(fire.pos.x - r.position.x, fire.pos.y - r.position.y) : 9, di = iOn ? Math.hypot(frostH.pos.x - r.position.x, frostH.pos.y - r.position.y) : 9, kf = clamp(1.5 - df, 0, 1), ki = clamp(1.5 - di, 0, 1); r.material.emissive.setRGB(kf * 1.0 + ki * 0.3, kf * 0.6 + ki * 0.7, kf * 0.15 + ki * 1.0); }
         molten.forEach((m, i) => { if (i) m.scale.setScalar(1 + 0.12 * Math.sin(tt * (1.3 + i * 0.7) + i * 2)); }); bellyB.forEach((m, i) => m.scale.setScalar(1 + 0.2 * Math.sin(tt * (2.2 + i) + i)));
@@ -141,7 +145,7 @@ export default {
         if (st === 'gate') {
           for (const s of SEAL) { if (s.done) continue; const right = s.need === 'fire' ? fOn && near(fire, s.p, 0.8) : iOn && near(frostH, s.p, 0.8), wrong = s.need === 'fire' ? iOn && near(frostH, s.p, 0.8) : fOn && near(fire, s.p, 0.8);
             if (right) { if (s.need === 'fire') fireAt = s.p; else frostAt = s.p; s.t += dt / 2.2; E.progress(); if ((hissT -= dt) < 0) { hissT = 0.5; A.sample('hiss', A.sfx.tap, 0.35); } } else if (wrong) s.t = Math.max(0, s.t - dt); else s.t = Math.max(0, s.t - dt * 0.15);
-            if (s.t >= 1) { s.done = true; A.sample('clank', A.sfx.solve, 0.8); E.shake(0.3); } }
+            if (s.t >= 1) { s.done = true; A.sample('clank', A.sfx.solve, 0.8); hit(s.p.x, s.p.y, s.need === 'fire' ? 0xffd060 : COLD, 1.3); } }
           colA.setHex(RED).lerp(colB.setHex(COLD), clamp(SEAL[0].t, 0, 1)); chainM.color.copy(colA); cSp.forEach((c, i) => c.scale.setScalar(Math.max(0.001, clamp(SEAL[0].t * 1.5 - i * 0.15, 0, 1)))); if (SEAL[0].done) { chain.position.y -= dt * 4; chain.rotation.z += dt * 2; }
           ice.scale.setScalar(Math.max(0.001, 1 - SEAL[1].t)); if (SEAL[1].done) { lock.position.y -= dt * 3; lock.rotation.z += dt * 3; }
           if (SEAL[0].done && SEAL[1].done && !opened) { opened = 1; E.after(1.1, startGauntlet); }
@@ -152,7 +156,7 @@ export default {
             const flame = t.kind === 'flame', h = flame ? frostH : fire, on = h && h.open && near(h, t.p, 1.0);
             if (t.st === 1) { t.t += dt; if (t.t > 1.0) { t.st = 2; t.t = 0; A.sample(flame ? 'whoosh' : 'grind', A.sfx.tap, 0.6); } }
             else if (t.st === 2) { t.t += dt; if (on) { t.q += dt / 0.55; E.progress(); if (flame) frostAt = t.p; else fireAt = t.p; }
-              if (t.q >= 1) { t.st = 0; A.sample('hiss', A.sfx.solve, 0.7); } else if (t.t > 1.9) { t.st = 0; hits++; E.shake(0.5); E.scare(0.35); A.sample('wrong', A.sfx.wrong, 0.8); if (hits >= 3) return E.die('walls'); } }
+              if (t.q >= 1) { t.st = 0; A.sample('hiss', A.sfx.solve, 0.7); hit(t.p.x, t.p.y, flame ? COLD : 0xffd060, 1.1); } else if (t.t > 1.9) { t.st = 0; hits++; hit(t.p.x * 0.5, t.p.y, RED, 2.2); E.shake(0.5); E.scare(0.35); A.sample('wrong', A.sfx.wrong, 0.8); if (hits >= 3) return E.die('walls'); } }
             const want = t.st === 2 ? 1 - t.q * 0.9 : 0; t.lv += (want - t.lv) * Math.min(1, dt * (want > t.lv ? 9 : 6)); t.jet.scale.setScalar(Math.max(0.001, t.lv)); if (flame) t.jet.children.forEach((c, i) => { c.scale.x = (0.55 - i * 0.16) * (0.85 + 0.25 * Math.sin(tt * 23 + i * 2)); });
             t.fm.emissive.setHex(flame ? FIRE : ICE).multiplyScalar(t.st === 1 ? 0.35 + 0.35 * Math.sin(tt * 16) ** 2 : t.st === 2 ? 0.5 : 0); t.mo.material.color.setHex(t.st ? (flame ? 0xff8a2a : COLD) : 0x08060a);
           }
@@ -164,7 +168,7 @@ export default {
           else if (c && !f) { if (heat >= 1) { quench += dt / 0.9; E.progress(); } else if (heat > 0.25) { heat = 0; A.sample('wrong', A.sfx.wrong, 0.6); ruined += 0.34; E.shake(0.25); } }   // quenched before it was white: it cracks
           else heat = Math.max(0, heat - dt * 0.12);
           if (over > 1.6) { heat = 0; over = 0; quench = 0; ruined++; A.sample('wrong', A.sfx.wrong, 0.7); E.shake(0.4); if (ruined >= 3) return E.die('slag'); }   // held in the fire too long: it slumps
-          if (quench >= 1 && tooth < 3) { teeth[tooth].visible = true; gauge[tooth].material.color.setHex(0xe8b84a); tooth++; heat = 0; over = 0; quench = 0; A.sample('hiss', A.sfx.solve, 0.9); E.shake(0.2); if (tooth === 1) E.say('DV-03'); if (tooth === 3) E.after(0.9, startWarden); }
+          if (quench >= 1 && tooth < 3) { teeth[tooth].visible = true; gauge[tooth].material.color.setHex(0xe8b84a); tooth++; heat = 0; over = 0; quench = 0; A.sample('hiss', A.sfx.solve, 0.9); hit(KEYP.x, KEYP.y, 0xf4ead0, 1.5); if (tooth === 1) E.say('DV-03'); if (tooth === 3) E.after(0.9, startWarden); }
           const white = heat >= 1; colA.setHex(0x6a6660).lerp(colB.setHex(FIRE), clamp(heat * 1.4, 0, 1)); if (white) colA.lerp(colB.setHex(HOT), 0.5 + 0.5 * Math.sin(tt * 14)); if (quench > 0) colA.lerp(colB.setHex(ICE), quench); keyM.color.copy(colA);
           key.position.y = KEYP.y + Math.sin(tt * 2) * 0.03; key.rotation.z = white ? Math.sin(tt * 30) * 0.02 * (1 + over) : 0;
         }
@@ -178,10 +182,10 @@ export default {
           IRON.emissive.setHex(FIRE).multiplyScalar(clamp(burn * 1.1, 0, 1) * 0.9); door.rotation.z = burn * 1.2;
           // fire and frost brought together: steam. It drives the Warden back and costs you some of the lock.
           steamCD -= dt; const together = fOn && iOn && Math.hypot(fire.pos.x - frostH.pos.x, fire.pos.y - frostH.pos.y) < 0.95; steamT = together && steamCD < 0 ? steamT + dt : 0;
-          if (steamT > 0.3) { steamT = 0; steamCD = 7; wz = Math.max(0, wz - 0.24); frozen = 1.3; burn = Math.max(0, burn - 0.07); E.shake(0.4); A.sample('steam', A.sfx.solve, 1); const mx = (fire.pos.x + frostH.pos.x) / 2, my = (fire.pos.y + frostH.pos.y) / 2; puffs.forEach((q, i) => { const an = i / 14 * 6.283; q.age = 0; q.life = 1.3; q.x = mx; q.y = my; q.vx = Math.cos(an) * (1.5 + (i % 3) * 0.5); q.vy = Math.sin(an) * (1.2 + (i % 2) * 0.6) + 0.5; q.z = 1.2; q.o.visible = true; }); }
+          if (steamT > 0.3) { steamT = 0; steamCD = 7; wz = Math.max(0, wz - 0.24); frozen = 1.3; burn = Math.max(0, burn - 0.07); A.sample('steam', A.sfx.solve, 1); const mx = (fire.pos.x + frostH.pos.x) / 2, my = (fire.pos.y + frostH.pos.y) / 2; hit(mx, my, 0xf4f8ff, 2.4); puffs.forEach((q, i) => { const an = i / 14 * 6.283; q.age = 0; q.life = 1.3; q.x = mx; q.y = my; q.vx = Math.cos(an) * (1.5 + (i % 3) * 0.5); q.vy = Math.sin(an) * (1.2 + (i % 2) * 0.6) + 0.5; q.z = 1.2; q.o.visible = true; }); }
           if (wz > 0.55 && !steamTold) { steamTold = true; E.say('DV-24'); }
           if (wz >= 1) return E.end(false);
-          if (burn >= 1) { A.sample('gong', A.sfx.solve, 0.9); frozen = 1.4; E.end(true); }
+          if (burn >= 1) { hit(0, 2.35, 0xffd060, 2.6); A.sample('gong', A.sfx.solve, 0.9); frozen = 1.4; E.end(true); }
         }
       },
       // start the box part-way through: used when you die and choose to go again from where you fell
