@@ -200,6 +200,8 @@ function resume() { paused = false; A.duck(false); $('card').classList.add('off'
 function updateHand(dt) {
   HT.set((input.px / innerWidth - 0.5) * 5.4, 3.35 - (input.py / innerHeight) * 3.1, depthZ(input.depth));
   room?.mapHand?.(HT);
+  // while you are being carried from one room to the next your hand stays in front of your eyes, wherever they are looking
+  carryW += ((trav?.carry ? trav.carry(trav.k) : 0) - carryW) * Math.min(1, dt * 7); if (carryW > 0.01) { const nx = input.px / innerWidth - 0.5, ny = 0.5 - input.py / innerHeight, dz = 2.6 - (depthZ(input.depth) - 0.8) * 0.8; tmp2.set(nx * dz * 1.05, ny * dz * 0.62, -dz).applyQuaternion(cam.quaternion).add(cam.position); HT.lerp(tmp2, Math.min(1, carryW * 1.4)); if (carryW > 0.6) HP.lerp(HT, Math.min(1, dt * 14)); carryQ.copy(cam.quaternion).multiply(tmpQ.setFromAxisAngle(vX.set(1, 0, 0), -0.38)); }
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
   hand.visible = input.present && !!R && !room?.noHand;
   // the instant a grab registers the hand tightens and flares, so you always know the game saw your fist
@@ -207,7 +209,7 @@ function updateHand(dt) {
   // a hand the camera has lost leaves a mark where it went, so you know which way to bring it back
   lostT = input.present || E.eyes.hidden || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
   const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
-  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z) * (1 - pulse * 0.07));
+  if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else if (carryW > 0.35) poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, false, 0.62, carryQ); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z) * (1 - pulse * 0.07));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is
   const o = input.other, O = E.other;
   if (o && R) {
@@ -231,7 +233,7 @@ function demo(dt) {
   const f = !paused && R && !trav && (R.demo?.[E.stage] || room.demo?.[E.stage]), on = f && !dem.done && dem.wait <= 0; dem.wait -= dt; if (f && dem.done && idle > 11) { dem.done = false; dem.t = 0; dem.wait = 0; }
   dem.a += ((on ? 1 : 0) - dem.a) * Math.min(1, dt * (on ? 3 : 7)); if (dem.a < 0.02 || !f) { G1.g.removeFromParent(); G2.g.removeFromParent(); drawEyes(1, 0); if (!f) dem.a = 0; return; }
   dem.t += dt; const per = f.dur || 3.4, t = (dem.t % per) / per, d = f(t, E) || {}, end = Math.min(1, Math.min(t, 1 - t) * 8);   // each showing fades in and out by itself
-  GM.emissive.set(room.ghost || room.css?.cream || '#ffffff'); GM.opacity = 0.62 * dem.a * end;
+  GM.emissive.set(d.c || room.ghost || room.css?.cream || '#ffffff'); GM.opacity = 0.62 * dem.a * end;
   const put = (G, p, g, n, rot) => { if (!p) return G.g.removeFromParent(); if (G.g.parent !== E.scene) E.scene.add(G.g); G.g.visible = true; poseHand(G, tmp2.set(...p), null, g || 0, n || 0, dt, !!room.flatHand && !d.up, d.k || (room.flatHand ? (room.handK || 1) : sizeAt(p[2])), rot); };
   put(G1, d.p, d.g, d.n, d.rot); put(G2, d.p2, d.g2 ?? d.g, d.n2, d.rot2); drawEyes(d.eyes ?? 1, d.eyes == null ? 0 : dem.a * end * 0.9);
 }
@@ -266,6 +268,7 @@ function travelStep(dt) {
 }
 /* ---------- what a room gets to work with ---------- */
 let resumeAt = null, hintsUsed = 0, idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
+let carryW = 0; const carryQ = new THREE.Quaternion(), tmpQ = new THREE.Quaternion();
 let graspAge = 0, sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
 const load = () => { try { return { solved: {}, ...JSON.parse(localStorage.getItem('tangan3') || '{}') }; } catch { return { solved: {} }; } };
 const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } catch {} };
@@ -273,10 +276,12 @@ export const E = {
   THREE, V3, clamp, input, A, HP, HV, cam, hand, face, learnShut, eyes: { ok: false, shut: false, hidden: false, blink: false, t: 0, open: 0 }, blinky: false, view: null, mercy: 1,
   travel(o) { trav = { k: 0, dur: 5, at: 0.5, dark: 0, ...o, cp: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[0]))), cl: new THREE.CatmullRomCurve3(o.path.map(q => V3(...q[1]))) }; return trav; }, get travelling() { return trav; },
   // Out of one room and into the next: along one path into something dark that fills the view, then along another out of it. swap() is called in between, when there is nothing to see.
-  through(o) { E.E0 = E.stage; const F = v => { post.uniforms.fade.value = v; }; E.fade = 1; E.fadeRate = 0;
-    E.travel({ path: o.out, dur: o.dur || 4, at: 9, push: o.push, step: (k, dt, go) => { o.step?.(k, dt, go); const q = o.edge ?? 0.86; if (k > q) F(Math.max(0, 1 - (k - q) / (1 - q) * 1.25)); }, done: () => { o.swap(); F(0); E.travel({ path: o.in, dur: o.durIn || 3, at: 9, step: (k, dt) => { o.stepIn?.(k, dt); F(Math.min(1, k * 2.6)); }, done: () => { E.fade = 1; o.done?.(); } }); } }); },
+  through(o) { E.E0 = E.stage; const F = v => { if (o.white) post.uniforms.lift.value = (1 - v) * 0.98; else post.uniforms.fade.value = v; }; E.fade = 1; E.fadeRate = 0;
+    E.travel({ path: o.out, dur: o.dur || 4, at: 9, push: o.push && (() => o.push === true ? E.reaching() : o.push()), carry: k => o.quick ? 0 : clamp((k - 0.3) * 4, 0, 1), step: (k, dt, go) => { o.step?.(k, dt, go); const q = o.edge ?? 0.86; if (k > q) F(Math.max(0, 1 - (k - q) / (1 - q) * 1.25)); }, done: () => { o.swap(); F(0); E.travel({ path: o.in, dur: o.durIn || 3, at: 9, carry: k => o.quick ? 0 : clamp((0.8 - k) * 5, 0, 1), step: (k, dt) => { o.stepIn?.(k, dt); F(Math.min(1, k * 2.6)); }, done: () => { E.fade = 1; o.done?.(); } }); } }); },
   // the way your hand sits in the room (flat on a table, upright, close to the glass) can change from one part of a box to the next
   hands(o) { Object.assign(room, { flatHand: false, mapHand: null, handS: 1 }, o); H1.yaw = H2.yaw = null; }, rest() { return camBase.toArray(); },
+  // going through something: reaching toward it, or raising your hand to it, are both a way of saying forward
+  reaching: () => input.present && (depthZ(input.depth) < 0.78 || input.py < innerHeight * 0.42),
   // the demonstration again, from the start (a stage may have more than one thing to show)
   show(after = 0.3) { Object.assign(dem, { t: 0, done: false, wait: after }); },
   // how to hide: two eyes that shut, or, when the camera cannot find your face, a palm that comes up over the lens
@@ -390,9 +395,10 @@ export const E = {
   scare(s = 1) { if (s >= 0.6 && input.mode === 'hand') shotAt = [0.22, 0.45, 0.8].map(q => performance.now() + q * 1000); jolt = Math.max(jolt, s); flash = Math.max(flash, s * 0.9); A.sample('scare', A.sfx.scare, Math.min(1, 0.5 + s * 0.5)); },
   shake(s = 0.5) { jolt = Math.max(jolt, s); },
   die(cause) { E.end(false, cause); },
+  winTag(t) { E.wtag = t; },
   end(win, cause) {
     if (E.stage === 'won' || E.stage === 'lost') return;
-    const o = win ? room.win : (room.deaths?.[cause] || room.lose), secs = Math.round(E.clock), steps = Object.keys(room.goal || {}), at = Math.max(0, steps.indexOf(lastStep)) + 1;
+    const o = win ? { ...room.win, ...(E.wtag ? { tag: E.wtag } : {}) } : (room.deaths?.[cause] || room.lose), secs = Math.round(E.clock), steps = Object.keys(room.goal || {}), at = Math.max(0, steps.indexOf(lastStep)) + 1;
     { const sv = load(); sv.tries = sv.tries || {}; sv.stats = sv.stats || {}; if (win) { if (!sv.solved[room.id] || secs < sv.solved[room.id]) sv.solved[room.id] = secs; sv.stats[room.id] = { t: secs, deaths: sv.tries[room.id] || 0, hints: hintsUsed }; sv.tries[room.id] = 0; } else sv.tries[room.id] = (sv.tries[room.id] || 0) + 1; save(sv); }
     if (!win && !o.quiet) E.scare(o.scare ?? 0.7);
     E.setStage(win ? 'won' : 'lost'); $('story').classList.remove('on'); E.endT = performance.now(); $('hint').hidden = true; E.drop();
@@ -474,7 +480,7 @@ function startRoom(id, arrive) {
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
   sticky = {}; E.danger = 0; A.stopTension(); E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
-  E.view = null; trav = null; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
+  E.view = null; E.wtag = null; trav = null; carryW = 0; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
   camBase.set(...room.cam.pos); lookBase.set(...room.cam.look); cam.position.copy(camBase);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
