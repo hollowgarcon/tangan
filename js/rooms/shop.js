@@ -82,7 +82,7 @@ export default {
     const stage = s => { E.setStage(s); A.sample('chime', A.sfx.tap, 0.5); };
     const over = () => Math.hypot(HP.x - G.x, HP.y - G.y) < 0.6 && HP.z < 0.8;
     // where he is: behind the counter, until you have shut your eyes
-    let lookT = 0, lit = false; const finish = () => { if (ended) return; ended = true; E.setStage('done'); A.sample('seal', A.sfx.solve, 0.8); E.say('LB-04'); E.after(4.6, () => E.done()); };
+    let lookT = 0, lit = false; const finish = () => { if (ended) return; ended = true; E.setStage('done'); A.sample('chime', A.sfx.solve, 0.8); E.say('LB-04'); E.after(4.6, () => E.done()); };
     A.sample('step', null, 0);
     return {
       update(dt, tt, live) {
