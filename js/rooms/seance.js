@@ -3,6 +3,11 @@
 const LINES = {
   'AS-00': { v: 'varga', text: 'If the door will not open, she is not finished with you. Find out what she wants, and give it to her.' },
   'AS-01': { v: 'varga', text: 'If you are reading this, she has taken the others. Do not answer the bell.' },
+  'AS-20': { v: 'varga', text: 'The door is open. It is the wrong door. She wants you upstairs.' },
+  'AS-21': { v: 'varga', text: 'Wind the music box. While it plays, she is a child. When it stops, she is what took the others.' },
+  'AS-22': { v: 'varga', text: 'When the bell rings, cover your eyes. Do not look until it stops. Whatever you hear. Whatever touches you.' },
+  'AS-23': { v: 'varga', text: 'That is her doll. Put it back in her bed, and she will sleep.' },
+  'AS-24': { v: 'varga', text: 'I wrote that she took my circle. I did not write that I was the first of them.' },
   'AS-10': { v: 'varga', text: 'Margaret Ashgrove died in this house, a child, ringing for help that never came. Tonight I called her, and she took my circle. You are all that is left of it.' },
   'AS-11': { v: 'varga', text: 'Put your hand on the planchette and let her lead. She will tell you what she wants.' },
   'AS-12': { v: 'varga', text: 'The bell is how she takes them. Every ring left to finish puts out a light. Silence it.' },
@@ -20,10 +25,15 @@ const NUDGE = {
   search: ['', 'Where the heartbeat races, make a frame with both hands (thumbs and first fingers) and hold it over that spot.', 'Where the heartbeat races, hold F to frame that spot.'],
   name: ['', 'The name in the mirror is written backwards. Carry the planchette to each letter in turn.'],
   bye: ['', 'Hold the planchette on GOOD BYE. She will fight you. Do not let go.'],
+  stairs: ['', 'Reach forward, to the far end of the stairs, and keep your hand there.', 'Move the pointer to the top of the screen and hold it there.'],
+  box: ['', 'Circle your hand round the music box on the left to wind it. It runs down. Keep it wound.', 'Move the pointer in circles round the music box.'],
+  ring: ['', 'When the bell rings, put your palm flat over your camera until the ringing stops. Then keep the music box wound.', 'Hold H while the bell rings.'],
+  give: ['', 'Close your hand on the doll, carry it to the pillow of the bed, and let go.', 'Hold the button on the doll, drag it to the pillow, release.'],
 };
 const GOAL = {
   plan: 'She wants to speak. Let her move your hand.', bell: 'A bell is ringing for help that never came.', search: 'She hid her name where the room goes cold. She hides from open eyes.',
   name: 'Give her name back. The glass knows it.', bye: 'She will not want to leave.',
+  stairs: 'Upstairs.', box: 'Keep the music playing.', ring: 'When the bell rings, do not look.', give: 'Put it back where it belongs.',
 };
 const NAME = 'MARGARET', FIRST = 'BELL';
 export default {
@@ -37,10 +47,11 @@ export default {
   // the hand works over the table here: up the screen is away from you, depth is height above the cloth
   mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.08, 2.5 - v * 3.3); },
   win: { title: 'Margaret', tag: 'She has her name back. The door is open.', line: 'AS-06', lineDelay: 900, delay: 5.5 },
+  deaths: { upstairs: { title: 'Upstairs', tag: 'The music stopped, and you were still looking.', scare: 1, delay: 3.6 }, looked: { title: 'You looked', tag: 'She only wanted to see your eyes.', scare: 1, delay: 3.6 } },
   lose: { title: 'The last candle', tag: 'Nobody said her name. She kept you, to say it for her.', line: 'AS-05', lineDelay: 2400, scare: 1, delay: 3.4 },
   build(E) {
     E.sigil(0.3, 1.45, 3.45, -3.22, '#000000');            // scratched into the corner of the glass
-    const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box;
+    const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, PRE = new Set(scene.children);
     const BONE = mat(0xd8ccb0), WOODM = mat(0x4a3428), DARK = mat(0x1a1214), RED = new THREE.MeshBasicMaterial({ color: 0xff0000 });
     const TY = 1.0;
     const table = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.4, 0.18, 40), WOODM); table.position.set(0, TY - 0.09, 0.7); table.receiveShadow = true; scene.add(table);
@@ -126,7 +137,7 @@ export default {
     E.after(0.9, () => E.say('AS-10')); E.after(14, () => E.stage === 'plan' && E.say('AS-11'));
 
     function play(dt, tt) {
-      const st = E.stage;
+      const st = E.stage; if (UP.on) return upPlay(dt, tt, st);
       nextDie -= dt; if (nextDie < 0) { nextDie = 75; snuff(); }
       if (st === 'plan') {
         // it leads; you only have to stay with it
@@ -170,7 +181,7 @@ export default {
         const on = held && Math.hypot(plan.position.x - GB[0], plan.position.z - GB[1]) < 0.45;
         if (on) { byeT += dt; E.progress(); jolt = 0.5; } 
         if ((faceT -= dt) < 0) { faceT = 0.4; drawMirror(shown, clamp(1 - byeT / 6, 0, 1) * (on ? 1 : 0.6) + 0.15); }
-        if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.end(true); }
+        if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.setStage('pause'); E.after(3.2, goUp); }
       }
       if (st === 'name') {
         if (input.justGrasped && over(plan.position.x, plan.position.z, 0.5)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); E.progress(); }
@@ -183,9 +194,71 @@ export default {
         }
       }
     }
+    // ───────────────────────── UPSTAIRS ─────────────────────────
+    // The second room: the nursery where she died. One light (your hand), a music box that must be kept wound, a bell you must not look at, and her doll.
+    // Everything that frightens here happens while you cannot see: each time you uncover your eyes, the doll is nearer.
+    const UP = { on: false, g: new THREE.Group(), climb: 0, wound: 0, calm: 0, ang: null, rings: 0, ring: 0, ringT: 9, peekT: 0, strikes: 0, carry: false, placed: false, near: 0, scream: 0, endT: 0, chimeT: 0, told: false };
+    UP.g.visible = false; scene.add(UP.g);
+    const upMat = c => new THREE.MeshLambertMaterial({ color: c }), put = (m, x, y, z) => { m.position.set(x, y, z); UP.g.add(m); return m; }, PILLOW = V3(0.2, 1.36, -1.0), BOXP = V3(-2.1, 0.55), SPOTS2 = [V3(2.5, 2.62, -1.7), V3(1.7, 1.42, -0.2), V3(0.5, 1.4, 1.0)];
+    { const WALL = upMat(0x8a7f70), WD = upMat(0x5a4636), SHEET = upMat(0xd8ccb0);
+      put(new THREE.Mesh(new THREE.PlaneGeometry(16, 9), WALL), 0, 3.5, -2.4); const fl = put(new THREE.Mesh(new THREE.PlaneGeometry(16, 12), WD), 0, 0, 2); fl.rotation.x = -Math.PI / 2;
+      put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 3.0), SHEET), 0.2, 0.95, -0.6); put(new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.9, 0.16), WD), 0.2, 1.2, -2.15); put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.7), upMat(0xf0e8d8)), 0.2, 1.28, -1.6);   // her bed, its head, its pillow
+      for (const [x, z] of [[-1.05, 0.85], [1.45, 0.85]]) put(new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.14), WD), x, 0.75, z);
+      put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.15, 0.9), WD), -2.1, 0.58, 0.55); put(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.5), WD), 2.5, 2.3, -2.1);   // the stool for the music box; the shelf
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 0.5), WD), -3.4, 1.7, -2.0); for (let i = 0; i < 9; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 5, 0.02), WD), -6 + i * 1.5, 3.5, -2.38); }
+    UP.box = put(new THREE.Group(), -2.1, 1.22, 0.55); { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.45), upMat(0xb89a5a)), lid = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.45), upMat(0xb89a5a)); lid.position.set(0, 0.3, -0.2); lid.rotation.x = -1.0; UP.dancer = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 6), new THREE.MeshBasicMaterial({ color: 0xf4ead0 })); UP.dancer.position.y = 0.3; UP.keyW = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 10), upMat(0xd8c080)); UP.keyW.position.set(0.36, 0, 0); UP.keyW.rotation.y = 1.57; UP.box.add(b, lid, UP.dancer, UP.keyW); }
+    UP.meter = put(new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xf4ead0 })), -2.1, 1.75, 0.55);
+    // the faces. Hers, when she is a child; and what is under it.
+    const faceTex = gore => { const c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d'); g.fillStyle = '#e8dcc0'; g.beginPath(); g.ellipse(128, 150, 92, 128, 0, 0, 7); g.fill();
+      g.fillStyle = '#000'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(128 + sx * 38, 118, gore ? 26 : 15, gore ? 32 : 17, 0, 0, 7); g.fill(); }
+      if (gore) { g.beginPath(); g.ellipse(128, 222, 44, 70, 0, 0, 7); g.fill(); g.fillStyle = '#e8dcc0'; for (let i = 0; i < 7; i++) g.fillRect(92 + i * 11, 160 + (i % 2) * 5, 7, 16 + (i * 7) % 11);   // a mouth open much too far, and teeth
+        g.strokeStyle = '#ff0000'; g.fillStyle = '#ff0000'; for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) { const x = 128 + sx * (26 + k * 9), len = 60 + ((k * 37) % 70); g.fillRect(x, 140, 4 + (k % 2) * 3, len); g.beginPath(); g.arc(x + 3, 140 + len, 5, 0, 7); g.fill(); }   // what runs from the eyes
+        g.fillRect(96, 276, 64, 6); for (let k = 0; k < 5; k++) g.fillRect(100 + k * 13, 280, 5, 22 + (k * 13) % 18); g.lineWidth = 3; for (let k = 0; k < 9; k++) { g.beginPath(); g.moveTo(60 + k * 17, 30 + (k % 3) * 8); g.lineTo(52 + k * 18 + (k % 2) * 14, 120 + (k * 23) % 60); g.stroke(); } }
+      else { g.fillRect(104, 200, 48, 5); }
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (let i = 0; i < 26; i++) { g.beginPath(); g.arc((i * 97) % 256, (i * 53) % 320, 4 + (i % 4) * 3, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const CHILD = faceTex(false), GORE = faceTex(true);
+    UP.doll = put(new THREE.Group(), 0, 0, 0); { const dress = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.44, 8), upMat(0xd8ccb0)), head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), upMat(0xf0e8d8)); head.position.y = 0.34; UP.dface = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.32), new THREE.MeshBasicMaterial({ map: CHILD, transparent: true })); UP.dface.position.set(0, 0.34, 0.15); UP.doll.add(dress, head, UP.dface); UP.doll.position.copy(SPOTS2[0]); }
+    // what stands at the foot of the bed when the music stops, and what fills your eyes if you look
+    UP.her = put(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshBasicMaterial({ map: GORE, transparent: true, depthWrite: false })), 0.2, 2.4, -1.9); UP.her.visible = false;
+    UP.shock = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.4), new THREE.MeshBasicMaterial({ map: GORE, transparent: true, depthTest: false })); UP.shock.renderOrder = 99; UP.shock.visible = false; scene.add(UP.shock);
+    UP.amb = new THREE.HemisphereLight(0x8a8aa0, 0x000000, 0.1); UP.lamp = new THREE.PointLight(0xffd8a0, 0, 7, 1.6); UP.g.add(UP.amb, UP.lamp);
+    const shockNow = (dur = 0.7) => { UP.scream = dur; A.sample('shriek', null, 1); E.scare(1); E.shake(0.9); };
+    function goUp() { if (UP.on) return; UP.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== UP.g && c !== UP.shock) c.visible = false; }); UP.g.visible = true; UP.doll.position.copy(SPOTS2[0]); E.setStage('stairs'); E.say('AS-20'); A.sample('thump', null, 0.8); }
+    function upPlay(dt, tt, st) {
+      if (st === 'stairs') { const far = HP.z < 0.4 && input.present; UP.climb = clamp(UP.climb + (far ? dt / 5 : -dt / 12), 0, 1.01); if (far) { E.progress(); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.75; A.sample('thump', null, 0.5); E.shake(0.12); } }
+        if (UP.climb > 0.55 && !UP.told) { UP.told = true; shockNow(0.45); }   // halfway up, something comes down
+        if (UP.climb >= 1) { E.setStage('box'); E.say('AS-21'); UP.calm = 0; } return; }
+      // the music box: wind it by circling your hand round it; it runs down by itself
+      const dx = HP.x - BOXP.x, dz = HP.z - BOXP.y, r = Math.hypot(dx, dz);
+      if (input.present && !input.covered && r > 0.25 && r < 1.7 && !UP.carry) { const a = Math.atan2(dz, dx); if (UP.ang != null) { let d = a - UP.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); UP.wound = Math.min(1, UP.wound + Math.abs(d) / 16); if (Math.abs(d) > 0.01) E.progress(); } UP.ang = a; } else UP.ang = null;
+      UP.wound = Math.max(0, UP.wound - dt / (UP.carry ? 11 : 17));
+      if (UP.wound > 0.02) { UP.near = Math.max(0, UP.near - dt * 0.5); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.42 + (1 - UP.wound) * 0.5; A.sample('chime', A.sfx.tap, 0.35, 0.8 + 0.4 * UP.wound + ((tt * 7 | 0) % 5) * 0.1); } }
+      else { UP.near += dt / 6; if ((UP.chimeT -= dt) < 0) { UP.chimeT = 1.1 - UP.near * 0.6; A.sample('heartbeat', null, 0.6 + UP.near * 0.4); } if (UP.near >= 1) { shockNow(1.2); return E.die('upstairs'); } }   // silence: she is coming down the room at you
+      if (st === 'box') { if (UP.wound > 0.6) UP.calm += dt; if (UP.calm > 5) { E.setStage('ring'); E.say('AS-22'); UP.ringT = 7; } return; }
+      if (st === 'ring') {
+        if (UP.ring > 0) { UP.ring -= dt; if ((UP.peekT -= dt) < 0) { UP.peekT = 0.55; A.sample('bell', A.sfx.tap, 1); }
+          if (input.covered) { UP.hid = (UP.hid || 0) + dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.7) A.sample(Math.random() < 0.5 ? 'scrape' : 'knock', null, 0.7); } else { E.fade = 1; UP.open = (UP.open || 0) + dt; if (UP.open > 1.5) { UP.open = 0; UP.ring = 0; UP.strikes++; shockNow(0.9); if (UP.strikes >= 2) return E.die('looked'); } }
+          if (UP.ring <= 0) { UP.ring = 0; UP.open = 0; UP.rings++; UP.ringT = 8 + Math.random() * 4; UP.doll.position.copy(SPOTS2[Math.min(2, UP.rings)]); if (UP.rings >= 2) UP.dface.material.map = GORE;   // you could not see it move
+            E.after(0.5, () => { E.fade = 1; E.fadeRate = 0; }); if (UP.rings >= 3) { E.setStage('give'); E.say('AS-23'); } } }
+        else if ((UP.ringT -= dt) < 0) { UP.ring = 4.5 + UP.rings * 0.8; UP.open = 0; UP.peekT = 0; }
+        return; }
+      if (st === 'give') { const d = UP.doll.position;
+        if (!UP.carry && !UP.placed && input.grasp && Math.hypot(HP.x - d.x, HP.z - d.z) < 0.7) { UP.carry = true; A.sample('scrape', A.sfx.tap, 0.6); }
+        if (UP.carry) { d.set(HP.x, 1.5, HP.z); E.progress(); if (!input.grasp) { UP.carry = false; if (Math.hypot(d.x - PILLOW.x, d.z - PILLOW.z) < 0.8) UP.placed = true; else d.y = 1.4; } }
+        if (UP.placed) { d.lerp(PILLOW, Math.min(1, dt * 5)); UP.dface.material.map = CHILD; UP.wound = 1; UP.endT += dt; if (UP.endT > 1.2 && !UP.said) { UP.said = true; E.say('AS-24'); } if (UP.endT > 7) E.end(true); } }
+    }
+    function upDraw(dt, tt) {
+      UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? 13 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
+      UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = E.stage !== 'stairs';
+      UP.g.position.z = E.stage === 'stairs' ? -6 + UP.climb * 6 : 0;                                  // the room comes toward you as you climb
+      UP.her.visible = UP.near > 0.15; if (UP.her.visible) { UP.her.position.set(0.2 + Math.sin(tt * 23) * 0.03, 2.4, -1.9 + UP.near * 4.6); UP.her.scale.setScalar(0.7 + UP.near * 1.5); }
+      UP.dface.lookAt(E.cam.position); if (UP.rings >= 2 && !UP.placed) UP.doll.rotation.y = Math.sin(tt * 0.7) * 0.2;
+      if (UP.scream > 0) { UP.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); UP.shock.visible = true; UP.shock.position.copy(c.position).addScaledVector(f, 1.9 + UP.scream * 0.5).add(V3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, 0)); UP.shock.quaternion.copy(c.quaternion); E.fade = 1; } else UP.shock.visible = false;
+    }
     return {
       update(dt, tt, live) {
         if (live) play(dt, tt);
+        if (UP.on) return upDraw(dt, tt);
         const fl = 0.9 + 0.07 * Math.sin(tt * 9.7) + 0.05 * Math.sin(tt * 21.3);
         light.intensity = (6 + lit * 4.2 + flare * 30) * fl * (1 - cold * 0.6);
         if (jolt > 0.01) { jolt *= Math.pow(0.05, dt); E.cam.position.x += (Math.random() - 0.5) * 0.1 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.08 * jolt; } light.position.x = Math.sin(tt * 5.1) * 0.03; flare *= Math.pow(0.3, dt);
@@ -196,6 +269,7 @@ export default {
         if (rush) { ghost.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.5, E.cam.position.z - 2.2), Math.min(1, dt * 7)); ghost.scale.lerp(V3(0.62, 0.62, 0.62), Math.min(1, dt * 7)); ghost.lookAt(E.cam.position); }
         if (E.stage === 'lost') E.fade = rush && performance.now() - E.endT < 1400 ? 1 : 0.1;
       },
+      canJump: t => ['stairs', 'box', 'ring', 'give'].includes(t), jump() { goUp(); }, get up() { return UP; },
       snuff, get spots() { return SPOTS.map(q => [q.x, q.z, q.done]); },
       skip() {
         const st = E.stage;
@@ -204,6 +278,11 @@ export default {
         else if (st === 'search') { shown = NAME; drawMirror(NAME, 0); cold = 0; E.setStage('name'); }
         else if (st === 'name') { ni = NAME.length; E.setStage('bye'); }
         else if (st === 'bye') byeT = 7;
+        else if (st === 'pause' && !UP.on) goUp();
+        else if (st === 'stairs') UP.climb = 1;
+        else if (st === 'box') { UP.wound = 1; UP.calm = 99; }
+        else if (st === 'ring') { UP.rings = 3; UP.ring = 0; E.fade = 1; E.setStage('give'); E.say('AS-23'); }
+        else if (st === 'give') { UP.doll.position.copy(PILLOW); UP.carry = false; UP.placed = true; }
       },
 
     };
