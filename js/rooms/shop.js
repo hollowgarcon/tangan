@@ -32,7 +32,7 @@ export default {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), DARK); floor.rotation.x = -Math.PI / 2; scene.add(floor);
     box(7.5, 1.05, 1.1, WOOD, 0, 0.52, -0.2); box(7.7, 0.1, 1.3, TOP, 0, 1.08, -0.2);                       // the counter
     box(7.5, 0.1, 0.5, DARK, 0, 3.25, -2.0); { let sv = {}; try { sv = JSON.parse(localStorage.getItem('tangan3') || '{}').solved || {}; } catch {}
-      ['dalang', 'sub', 'seance', 'vault', 'halcyon', 'sixth'].forEach((id, i) => { const x = -2.6 + i * 1.04, open = !!sv[id]; box(0.5, 0.42, 0.4, BOXM, x, 3.52, -2.0);
+      ['dalang', 'sub', 'seance'].forEach((id, i) => { const x = -1.3 + i * 1.3, open = !!sv[id]; box(0.5, 0.42, 0.4, BOXM, x, 3.52, -2.0);
         const lid = box(0.54, 0.07, 0.44, open ? BOXM : TOP, x, 3.77, -2.0); if (open) { lid.position.set(x, 3.95, -2.2); lid.rotation.x = -1.1;   // an opened box stands open, and what was in it still gives off light
           const glow = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); glow.position.set(x, 4.2, -2.0); glow.rotation.x = Math.PI; scene.add(glow); glows.push(glow); const pl = new THREE.PointLight(0xffd890, 6, 3, 1.5); pl.position.set(x, 4.0, -1.7); scene.add(pl); } }); }   // the shelf, and six boxes
     E.sigil(0.36, 0, 0.55, 0.37, '#e2a03f');

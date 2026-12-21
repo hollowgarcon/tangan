@@ -1,10 +1,10 @@
 # TANGAN
 
-**Six locked boxes. You open them with your hands.**
+**Three locked boxes. You open them with your hands.**
 
 TANGAN (Indonesian for "hands") is an escape-room anthology that runs in a browser and is played with a webcam. There is no controller and no mouse: the game tracks your hands and puts them inside each room.
 
-A shop that is only open at night. A shopkeeper who wants to shake your hand before he lets you near the shelf. Five boxes, each one a different room with a different look and a different rule about what hands can do, and a sixth that only appears when the others are open.
+A shop that is only open at night. A shopkeeper who wants to shake your hand before he lets you near the shelf. Three boxes, each one a different room with a different look and a different rule about what hands can do, and a sixth that only appears when the others are open.
 
 ## The boxes
 
@@ -13,9 +13,6 @@ A shop that is only open at night. A shopkeeper who wants to shake your hand bef
 | **Omah Dalang** | A Javanese shadow-puppet stage, voiced in Javanese with English subtitles | Lamplit dither, after *Return of the Obra Dinn* | A shadow. Two hands make a bird. |
 | **Depth 300** | A sinking submarine, 1962 | Green phosphor line-screen | The only light. To hide, you cover your real camera with your palm and the screen goes black with you. |
 | **The Ashgrove Séance** | A Victorian parlour, seven candles | Scratchboard engraving | A window: frame the table with your fingers to see what is hidden. |
-| **The Deepforge Vault** | A dwarven forge | Flat colour and ink line, after *Sable* | Fire in the right hand, frost in the left. An open hand pours it out. |
-| **Halcyon Station** | An orbital station with one visitor at the airlock | White room, black tools, red threat, after *SUPERHOT* | Proof that you are alive. The thing outside has a recording of your hand, taken from your own camera. |
-| **The Sixth Box** | The shop counter | All five, one after another | Everything above. |
 
 ## Play it
 
@@ -64,10 +61,6 @@ The shelf remembers which boxes you have opened and your best time (stored in th
 - **The Ashgrove Séance**: something else moves your hand.
 - **The Deepforge Vault**: what you hold too long burns you. The ladle and the key must be let go before your hand glows white.
 - **Halcyon Station**: your hand is the proof that you are human.
-
-## The sixth box
-
-When all five are open, a sixth appears on the shelf. It has five seals, one for each rule, and the whole picture changes to that room's look as each seal breaks. The shop's mark, an open hand in a square, is hidden once in every room and sits on the lid of the sixth.
 
 ## Two hands
 
