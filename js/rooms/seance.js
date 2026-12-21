@@ -7,6 +7,11 @@ const LINES = {
   'AS-21': { v: 'varga', text: 'Wind the music box. While it plays, she is a child. When it stops, she is what took the others.' },
   'AS-22': { v: 'varga', text: 'When the bell rings, cover your eyes. Do not look until it stops. Whatever you hear. Whatever touches you.' },
   'AS-23': { v: 'varga', text: 'That is her doll. Put it back in her bed, and she will sleep.' },
+  'AS-25': { v: 'varga', text: 'The music box is broken, and she is out of her bed. Get into the wardrobe, behind the coats. You can part them with your fingers.' },
+  'AS-26': { v: 'varga', text: 'She is hiding her doll. See where. But when her footsteps stop, she is listening. And then she looks.' },
+  'AS-27': { v: 'varga', text: 'Find the doll, and put it back in her bed. And do not blink. She only moves when you blink.' },
+  'AS-28': { v: 'margaret', text: 'Where are you?' },
+  'AS-29': { v: 'margaret', text: 'I can hear you breathing.' },
   'AS-24': { v: 'varga', text: 'I wrote that she took my circle. I did not write that I was the first of them.' },
   'AS-10': { v: 'varga', text: 'Margaret Ashgrove died in this house, a child, ringing for help that never came. Tonight I called her, and she took my circle. You are all that is left of it.' },
   'AS-11': { v: 'varga', text: 'Put your hand on the planchette and let her lead. She will tell you what she wants.' },
@@ -27,13 +32,15 @@ const NUDGE = {
   bye: ['', 'Hold the planchette on GOOD BYE. She will fight you. Do not let go.'],
   stairs: ['', 'Raise your hand to the top of the stairs, at the top of the screen, and keep it there while you climb.', 'Move the pointer to the top of the screen and hold it there.'],
   box: ['', 'Circle your hand round the music box on the left to wind it. It runs down. Keep it wound.', 'Move the pointer in circles round the music box.'],
-  ring: ['', 'When the bell rings, put your palm flat over your camera (or take your hand right out of sight) until the ringing stops. Then keep the music box wound.', 'Hold H while the bell rings.'],
-  give: ['', 'Close your hand on the doll, carry it to the pillow of the bed, and let go.', 'Hold the button on the doll, drag it to the pillow, release.'],
+  glass: ['', 'Reach away from you, toward the open mirror.', 'Move the pointer to the top of the screen.'],
+  ring: ['', 'When the bell rings, shut your eyes (or put your palm flat over your camera) until the ringing stops. Then keep the music box wound.', 'Hold E while the bell rings.'],
+  ward: ['', 'Your thumb and first finger hold the coats apart. Move your hand from side to side to follow her. When her footsteps stop, pinch them shut.', 'The pointer high on the screen parts the coats, low (or pressing) shuts them.'],
+  give: ['', 'Close your hand over the place where she hid the doll. When you have it, carry it to the pillow of the bed and let go. Every time you blink she is nearer.', 'Hold the button over the place, then drag the doll to the pillow and release.'],
 };
 const GOAL = {
   plan: 'She wants to speak. Let her move your hand.', bell: 'A bell is ringing for help that never came.', search: 'She hid her name where the room goes cold. She hides from open eyes.',
   name: 'Give her name back. The glass knows it.', bye: 'She will not want to leave.',
-  stairs: 'Upstairs.', box: 'Keep the music playing.', ring: 'When the bell rings, do not look.', give: 'Put it back where it belongs.',
+  stairs: 'Upstairs.', box: 'Keep the music playing.', ring: 'When the bell rings, shut your eyes.', ward: 'Your finger and thumb hold the coats apart.', give: 'The doll. The bed. Do not blink.', glass: 'Through the glass.',
 };
 const NAME = 'MARGARET', FIRST = 'BELL';
 export default {
@@ -47,10 +54,11 @@ export default {
   // the hand works over the table here: up the screen is away from you, depth is height above the cloth
   mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.08, 2.5 - v * 3.3); },
   win: { title: 'Margaret', tag: 'She has her name back. The door is open.', line: 'AS-06', lineDelay: 900, delay: 5.5 },
-  deaths: { upstairs: { title: 'Upstairs', tag: 'The music stopped, and you were still looking.', scare: 1, delay: 3.6 }, looked: { title: 'You looked', tag: 'She only wanted to see your eyes.', scare: 1, delay: 3.6 } },
+  deaths: { upstairs: { title: 'Upstairs', tag: 'The music stopped, and you were still looking.', scare: 1, delay: 3.6 }, found: { title: 'Found you', tag: 'It was her wardrobe. She knew every way there is to hide in it.', scare: 1, delay: 3.6 }, blinked: { title: 'You blinked', tag: 'You were so close. So was she.', scare: 1, delay: 3.6 }, looked: { title: 'You looked', tag: 'She only wanted to see your eyes.', scare: 1, delay: 3.6 } },
   lose: { title: 'The last candle', tag: 'Nobody said her name. She kept you, to say it for her.', line: 'AS-05', lineDelay: 2400, scare: 1, delay: 3.4 },
   build(E) {
-    E.sigil(0.3, 1.45, 3.45, -3.22, '#000000');            // scratched into the corner of the glass
+    const TABLE = { flatHand: true, handS: 1, mapHand(T) { const v = (T.y - 0.25) / 3.1, h = T.z - 0.15; T.set(T.x * 0.95, 1.22 + h * 0.08, 2.5 - v * 3.3); } }; E.hands(TABLE);
+    const sig = E.sigil(0.3, 1.45, 3.45, -3.22, '#000000');            // scratched into the corner of the glass
     const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene, mat = E.mat, box = E.box, PRE = new Set(scene.children);
     const BONE = mat(0xd8ccb0), WOODM = mat(0x4a3428), DARK = mat(0x1a1214), RED = new THREE.MeshBasicMaterial({ color: 0xff0000 });
     const TY = 1.0;
@@ -94,14 +102,14 @@ export default {
     { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.24, 0.34, 14), mat(0xb8ac88)); b.position.y = 0.2; b.castShadow = true; bell.add(b);
       const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), BONE); k.position.y = 0.42; bell.add(k); }
     // the mirror, and who stands in it
-    box(3.8, 2.5, 0.08, mat(0x8a7a66), 0, 2.6, -3.3, false);
+    const MG = new THREE.Group(); MG.position.set(-1.9, 2.6, -3.28); scene.add(MG); { const fr = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.5, 0.08), mat(0x8a7a66)); fr.position.x = 1.9; MG.add(fr); const hole = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.3), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.set(0, 2.6, -3.34); scene.add(hole); }
     const mcv = document.createElement('canvas'); mcv.width = 512; mcv.height = 320; const mc = mcv.getContext('2d'), mtex = new THREE.CanvasTexture(mcv);
     const drawMirror = (name, face) => { mc.fillStyle = '#100c0e'; mc.fillRect(0, 0, 512, 320); mc.strokeStyle = '#e8dcc0'; mc.lineWidth = 6; mc.strokeRect(6, 6, 500, 308);
       if (face > 0) { mc.fillStyle = `rgba(232,220,192,${0.5 + face * 0.5})`; mc.beginPath(); mc.ellipse(256, 215 - face * 10, 34 + face * 26, 44 + face * 34, 0, 0, 7); mc.fill(); mc.fillStyle = '#0a0708'; for (const s of [-1, 1]) { mc.beginPath(); mc.ellipse(256 + s * (13 + face * 10), 207 - face * 10, 6 + face * 5, 4 + face * 4, 0, 0, 7); mc.fill(); } }
       if (name) { mc.save(); mc.translate(512, 0); mc.scale(-1, 1); mc.fillStyle = '#e8dcc0'; mc.font = 'bold 92px Georgia, serif'; mc.textAlign = 'center'; mc.fillText(name, 256, 96, 470); mc.restore(); }
       mtex.needsUpdate = true; };
     drawMirror('', 0);
-    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.2), new THREE.MeshBasicMaterial({ map: mtex })); mirror.position.set(0, 2.6, -3.24); scene.add(mirror);
+    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.2), new THREE.MeshBasicMaterial({ map: mtex })); mirror.position.set(1.9, 0, 0.05); MG.add(mirror); MG.add(sig); sig.position.set(3.35, 0.85, 0.06);
 
     let shown = '', found = 0, cold = 0, beatT = 0, coldT = 0, byeT = 0, faceT = 0, jolt = 0; const SPOTS = [[-1.7, 1.9], [1.3, 0.3], [0.3, 1.35], [-1.6, 0.5], [1.7, 1.8], [-0.5, 0.2]]   /* kept away from the table's edge: the point between two hands cannot reach it */.sort(() => Math.random() - 0.5).slice(0, 3).map(q => ({ x: q[0], z: q[1], done: false })), GB = [0, BZ + 1.06];
     A.sample('heartbeat', null, 0); A.sample('frost', null, 0); A.sample('reveal', null, 0);
@@ -180,8 +188,7 @@ export default {
         plan.position.x = clamp(plan.position.x, -2.2, 2.2); plan.position.z = clamp(plan.position.z, BZ - 1.0, BZ + 1.05);   // she can drag it across the board, never off it
         const on = held && Math.hypot(plan.position.x - GB[0], plan.position.z - GB[1]) < 0.45;
         if (on) { byeT += dt; E.progress(); jolt = 0.5; } 
-        if ((faceT -= dt) < 0) { faceT = 0.4; drawMirror(shown, clamp(1 - byeT / 6, 0, 1) * (on ? 1 : 0.6) + 0.15); }
-        if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.setStage('pause'); E.after(3.2, goUp); }
+        if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.setStage('pause'); E.after(2.6, throughGlass); }
       }
       if (st === 'name') {
         if (!held && input.grasp && over(plan.position.x, plan.position.z, 0.8)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); E.progress(); }
@@ -223,37 +230,93 @@ export default {
     UP.cr2 = E.creature({ dress: 0x9a9080 }); UP.shock = UP.cr2.g; UP.shock.visible = false; scene.add(UP.shock);                // the one that comes right up to your eyes
     UP.amb = new THREE.HemisphereLight(0x8a8aa0, 0x000000, 0.1); UP.lamp = new THREE.PointLight(0xffd8a0, 0, 7, 1.6); UP.g.add(UP.amb, UP.lamp);
     const shockNow = (dur = 0.7) => { UP.scream = dur; A.sample('shriek', null, 1); E.scare(1); E.shake(0.9); };
-    function goUp() { if (UP.on) return; UP.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== UP.g && c !== UP.shock) c.visible = false; }); UP.g.visible = true; UP.doll.position.copy(SPOTS2[0]); E.setStage('stairs'); E.say('AS-20'); A.sample('thump', null, 0.8); }
+    // THROUGH THE GLASS. The candles come back, and the mirror swings open like the door it always was. Behind it are the stairs she was carried down.
+    function throughGlass() { if (UP.on || UP.leaving) return; UP.leaving = true; E.setStage('glass'); E.say('AS-20'); A.sample('creak', A.sfx.grind, 0.9); const c = E.rest();
+      E.through({ dur: 4.8, edge: 0.93, push: () => input.present && HP.z < 0.7, out: [[c, [0, 1.75, 0]], [[0, 3.9, 4.2], [0, 2.5, -3.3]], [[0, 2.7, -0.8], [0, 2.6, -5]], [[0, 2.6, -2.9], [0, 2.6, -7]]], step: k => { const w = clamp(k / 0.4, 0, 1); MG.rotation.y = -w * w * (3 - 2 * w) * 1.9; }, swap: () => goUp(), in: [[[0, 2.9, 9.4], [0, 2.4, 0]], [SV.pos, SV.look]], durIn: 2.8 }); }
+    // THE STAIRS. Fourteen of them, a rail on each side, the family in their frames, and a door at the top with a light under it.
+    const SV = { pos: [0, 3.3, 6.6], look: [0, 2.9, -2], par: 0.12, rate: 3 }, STR = new THREE.Group(), RISE = 0.34, RUN = 0.62, NS = 14; STR.visible = false; scene.add(STR); STR.userData.pics = [];
+    { const WD2 = upMat(0x6a5240), RUG = upMat(0xb8a890), WL = upMat(0x5a5048), FR = upMat(0xa8987c); const sp = (m, x, y, z) => { m.position.set(x, y, z); STR.add(m); return m; };
+      for (let i = -2; i < NS; i++) { sp(new THREE.Mesh(new THREE.BoxGeometry(4.2, RISE, RUN), WD2), 0, i * RISE - RISE / 2, -i * RUN); sp(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.03, RUN), RUG), 0, i * RISE + 0.012, -i * RUN); sp(new THREE.Mesh(new THREE.BoxGeometry(1.7, RISE, 0.03), RUG), 0, i * RISE - RISE / 2, -i * RUN + RUN / 2 + 0.01);
+        for (const sx of [-1, 1]) { const b = sp(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.0, 7), RUG), sx * 1.75, i * RISE + 0.5, -i * RUN); b.scale.x = 1; } }
+      for (const sx of [-1, 1]) { const L = Math.hypot(NS * RUN, NS * RISE) + 2, rail = sp(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, L, 8), WD2), sx * 1.75, NS * RISE / 2 + 0.85, -NS * RUN / 2 + 0.3); rail.rotation.x = -Math.atan2(NS * RUN, NS * RISE); const w = sp(new THREE.Mesh(new THREE.PlaneGeometry(26, 14), WL), sx * 2.5, 4, -4); w.rotation.y = -sx * Math.PI / 2;
+        for (let k = 0; k < 5; k++) { const x = sx * 2.44, y = 2.1 + k * RISE * 2.7, z = -0.6 - k * RUN * 2.7, f = sp(new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 0.95), FR), x, y, z); f.castShadow = false; const p = sp(new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })), x - sx * 0.04, y, z); p.rotation.y = -sx * Math.PI / 2; STR.userData.pics.push(p); } }
+      const top = NS * RISE, zt = -NS * RUN; sp(new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 2.4), WD2), 0, top - 0.1, zt - 0.9); sp(new THREE.Mesh(new THREE.PlaneGeometry(6, 5), WL), 0, top + 2.4, zt - 1.5); STR.userData.gap = sp(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 3.0), new THREE.MeshBasicMaterial({ color: 0x000000 })), 0, top + 1.5, zt - 1.46); sp(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: 0xffffff })), 0, top + 0.05, zt - 1.28);
+      const dr = new THREE.Group(); dr.position.set(-0.85, top + 1.55, zt - 1.36); STR.add(dr); const dm = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.0, 0.1), upMat(0x9a8468)); dm.position.x = 0.85; dr.add(dm); for (const y of [-0.75, 0.6]) for (const x of [0.48, 1.22]) { const pn = new THREE.Mesh(new THREE.BoxGeometry(0.55, y > 0 ? 1.35 : 0.95, 0.04), upMat(0x7a6650)); pn.position.set(x, y, 0.06); dr.add(pn); } const kn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), upMat(0xf0e0b0)); kn.position.set(1.55, -0.1, 0.12); dr.add(kn); STR.userData.door = dr; }
+    function goUp(at = 'stairs') { if (UP.on) return; UP.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== UP.g && c !== UP.shock) c.visible = false; }); UP.doll.position.copy(SPOTS2[0]); STR.userData.pics.forEach(p => { p.material.map = CHILD; p.material.needsUpdate = true; });
+      E.handMat.color.setHex(0xe8dcc0); E.handMat.emissive.setHex(0x5a5448); if (at !== 'stairs') return nursery(); STR.visible = true; E.view = SV; E.hands({ handS: 0.8, mapHand(T) { T.set(T.x * 0.5, 2.05 + (T.y - 1.8) * 0.62, Math.min(3.4, E.cam.position.z - 3.2)); } }); E.setStage('stairs'); A.sample('thump', null, 0.8); }
+    function nursery() { STR.visible = false; UP.g.visible = true; UP.g.position.z = 0; E.view = null; E.hands(TABLE); UP.calm = 0; UP.wound = 0.55; E.setStage('box'); E.say('AS-21'); }
+    function intoNursery() { if (UP.enter) return; UP.enter = true; E.goal(''); A.sample('creak', A.sfx.grind, 0.9); const c = E.rest(); let w = 0; E.through({ dur: 3, out: [[c, SV.look], [[0, 3.0, 3.6], [0, 2.8, -4]], [[0, 2.7, 1.6], [0, 2.7, -6]]], step: k => { w = clamp(k / 0.6, 0, 1); STR.userData.door.rotation.y = w * w * 1.7; }, swap: nursery, in: [[[0, 4.0, 10.5], [0, 1.9, 0]], [[0, 5.1, 8.3], [0, 1.75, 0]]], durIn: 2.4 }); }
+    // THE WARDROBE. The box is smashed and she is walking about. You are standing in the dark behind two doors, and the space between your finger and thumb is the space between them.
+    // You need to see where she hides the doll. She must not see that you are looking. Her footsteps tell you when.
+    const WD = { on: false, g: 0, st: '', t: 0, q: [], x: 0, z: 0, face: 1, strikes: 0, seen: 0, stepT: 0, shut: 0, at: 0 };
+    const HIDES = [{ x: 2.5, z: -1.55, y: 2.6, n: 'shelf' }, { x: 2.75, z: 1.35, y: 1.25, n: 'chest' }, { x: -2.1, z: 0.55, y: 1.5, n: 'stool' }, { x: -2.35, z: -1.75, y: 1.6, n: 'house' }];
+    { const WOOD2 = upMat(0x5a4636), CH = put(new THREE.Group(), 2.75, 0, 1.35), CR = upMat(0x8a7458); const cb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.8), CR); cb.position.y = 0.4; CH.add(cb); WD.lid = new THREE.Group(); WD.lid.position.set(0, 0.82, -0.4); const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.22, 14, 1, false, 0, Math.PI), CR); cl.rotation.z = Math.PI / 2; cl.position.set(0, 0, 0.4); cl.scale.x = 0.6; WD.lid.add(cl); CH.add(WD.lid);   // a toy chest
+      const H = put(new THREE.Group(), -2.35, 0.55, -1.75), hw = upMat(0xb8a488); const hb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 0.7), hw); hb.position.y = 0.5; H.add(hb); const rf = new THREE.Mesh(new THREE.ConeGeometry(0.86, 0.6, 4), WOOD2); rf.rotation.y = Math.PI / 4; rf.scale.z = 0.72; rf.position.y = 1.3; H.add(rf); for (const [x, y] of [[-0.3, 0.7], [0.3, 0.7], [-0.3, 0.3]]) { const wn = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.24), new THREE.MeshBasicMaterial({ color: 0x000000 })); wn.position.set(x, y, 0.36); H.add(wn); } const st = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.9), WOOD2); st.position.y = -0.27; H.add(st);   // a dolls' house
+      // what hangs in it: two rows of old coats, black, drawn only by their folds. Your fingers part them where your hand is.
+      WD.box = new THREE.Group(); scene.add(WD.box); WD.box.visible = false; WD.ROW = 26; WD.panels = [-1, 1].map(sx => { const n = WD.ROW + 1, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); const ix = []; for (let r = 0; r < WD.ROW; r++) { const a = r * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } geo.setIndex(ix);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })); m.frustumCulled = false; WD.box.add(m); const folds = [0.004, 0.05, 0.13, 0.17, 0.3, 0.37, 0.52, 0.58, 0.78, 0.98, 1.05].map((d, k) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: k ? (k % 3 ? 0x4a4238 : 0x1e1a16) : 0xb8ac90 })); l.frustumCulled = false; WD.box.add(l); return { d, g, k }; }); return { sx, geo, folds }; });
+      WD.cloth = (cx, cy, half, tt) => { for (const P of WD.panels) { const pa = P.geo.attributes.position; for (let r = 0; r <= WD.ROW; r++) { const y = -1 + r / WD.ROW * 2, dy = (y - cy) / 0.42, e = cx * Math.exp(-dy * dy * 0.35) + P.sx * (half * Math.exp(-dy * dy) + 0.0015) + Math.sin(tt * 0.9 + y * 2.4) * 0.006, sway = Math.sin(tt * 0.8 + y * 3 + P.sx) * 0.008;
+            pa.setXYZ(r * 2, e, y, 0); pa.setXYZ(r * 2 + 1, P.sx * 2.4, y, 0); for (const f of P.folds) { const squeeze = 1 - 0.55 * Math.min(1, half * 3) * Math.exp(-dy * dy) * (f.d < 0.6 ? 1 : 0.4); f.g.attributes.position.setXYZ(r, e + P.sx * f.d * squeeze + sway * (f.k ? 1 : 0) + Math.sin(y * 5 + f.k * 2) * 0.012 * (f.k ? 1 : 0), y, 0.004); } }
+          pa.needsUpdate = true; P.folds.forEach(f => { f.g.attributes.position.needsUpdate = true; }); } }; }
+    ['step', 'creak', 'smash', 'doors', 'her_breath'].forEach(n => A.sample(n, null, 0));
+    const WV = { pos: [0, 2.9, 9.0], look: [0, 2.3, 0], par: 0, lean: 0.45, rate: 4 };
+    function toWard() { if (WD.on) return; WD.on = true; UP.broken = true; UP.ring = 0; UP.near = 0; UP.wound = 0; E.fade = 1; E.fadeRate = 0; E.setStage('hush'); E.goal(''); A.sample('smash', A.sfx.clank, 1); E.shake(0.6); UP.box.rotation.z = 1.4; UP.box.position.y = 1.32; UP.dancer.visible = false; E.say('AS-25'); UP.doll.visible = true;
+      // the last thing she hides is the doll; before that she only looks into places, to see if you are in them
+      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5); WD.at = order[2]; WD.q = [['go', order[0]], ['listen'], ['look'], ['go', order[1]], ['listen'], ['look'], ['go', order[2]], ['put'], ['listen'], ['look'], ['come'], ['leave']];
+      E.after(3.2, () => { A.sample('doors', A.sfx.thud, 0.9); WD.box.visible = true; WD.box.position.set(0, 2.72, 7.1); WD.g = 1.6; WD.shut = 0; E.view = WV; E.hands({ handS: 0.34, mapHand(T) { T.set(T.x * 0.16, 2.62 + (T.y - 1.8) * 0.16, 7.42); } }); WD.x = 0.2; WD.z = -0.9; WD.st = 'wait'; WD.t = 3.4; E.setStage('ward'); E.after(2.4, () => E.stage === 'ward' && E.say('AS-26')); }); }
+    const wardNext = () => { const a = WD.q.shift(); if (!a) return; WD.st = a[0]; WD.t = 0; WD.to = a[1]; WD.seen = 0; if (a[0] === 'listen') A.sample('bell', null, 0.22, 0.8); if (a[0] === 'look') A.sample('her_breath', null, 0.7); if (a[0] === 'put') A.sample('scrape', null, 0.7); if (a[0] === 'come') { A.hush(1200); E.after(1.6, () => E.stage === 'ward' && E.say('AS-28')); } if (a[0] === 'leave') { A.sample('step', null, 0.6); } };
+    function wardPlay(dt, tt) { const M = E.mercy; WD.t += WD.st === 'wait' ? -dt : dt;
+      const gap = input.present ? input.gap : 0; WD.want = WD.shut > 0 ? 0 : gap < 0.12 ? 0 : gap; WD.shut -= dt; if (Math.abs(gap - (WD.lg || 0)) > 0.2) { WD.lg = gap; E.progress(); }
+      if (WD.st === 'wait') { if (WD.t < 0) wardNext(); return; }
+      const T = HIDES[WD.to ?? 0], open = WD.g > 0.2;
+      if (WD.st === 'go') { const tx = clamp(T.x, -2.0, 2.0), tz = T.z + 0.55, dx = tx - WD.x, dz = tz - WD.z, d = Math.hypot(dx, dz); WD.face = Math.atan2(dx, dz); if (d > 0.06) { const v = Math.min(d, dt * 1.15); WD.x += dx / d * v; WD.z += dz / d * v; if ((WD.stepT -= dt) < 0) { WD.stepT = 0.62; A.sample('step', A.sfx.thud, 0.45 + clamp((WD.z + 2) / 6, 0, 0.4), 0.92 + Math.random() * 0.12); } } else { WD.arr = WD.to; if (WD.q[0]?.[0] === 'put' ? WD.t > 0.4 : WD.t > 0.4) wardNext(); } }
+      else if (WD.st === 'put') { WD.lidW = HIDES[WD.at].n === 'chest' && WD.t < 1.7 ? 1.1 : 0; if (WD.t > 1.4) UP.doll.visible = false; if (WD.t > 2.4) wardNext(); }   // you have a little under two seconds to see it
+      else if (WD.st === 'listen') { if (WD.t > 0.95 * M) wardNext(); }                              // her steps have stopped. This is all the warning there is
+      else if (WD.st === 'look') { WD.face = 0; if (open) { if ((WD.seen += dt) > 0.55 * M) seenYou(); } if (WD.t > 2.3) wardNext(); }
+      else if (WD.st === 'come') { WD.face = 0; const k = clamp(WD.t / 4, 0, 1); WD.x += (0 - WD.x) * dt * 1.5; WD.z += ((-1 + k * 6.6) - WD.z) * Math.min(1, dt * 2.4); if (k < 1 && (WD.stepT -= dt) < 0) { WD.stepT = 0.55; A.sample('step', A.sfx.thud, 0.6 + k * 0.4); } if (WD.t > 4.4 && !WD.said) { WD.said = true; A.sample('her_breath', null, 1); E.say('AS-29'); } if (WD.t > 2.2 && open) { if ((WD.seen += dt) > 0.5 * M) seenYou(); } if (WD.t > 7.8) wardNext(); }
+      else if (WD.st === 'leave') { WD.z -= dt * 2.2; WD.face = Math.PI; if ((WD.stepT -= dt) < 0) { WD.stepT = 0.4; A.sample('step', A.sfx.thud, Math.max(0.1, 0.6 - WD.t * 0.15)); } if (WD.t > 2.6) outOfWard(); } }
+    function seenYou() { WD.seen = 0; WD.strikes++; if (WD.strikes >= 2) { shockNow(1.2); return E.die('found'); } shockNow(0.8); A.sample('doors', A.sfx.clank, 1); WD.shut = 1.6; WD.t = Math.max(WD.t, WD.st === 'come' ? 5 : 1.6); E.goal('Pinch them shut when her footsteps stop.'); E.show(1.2); }   // the first time she only slams them on you
+    function outOfWard() { if (E.stage === 'give') return; WD.st = 'out'; A.sample('doors', A.sfx.thud, 0.6); E.view = null; E.hands(TABLE); UP.stepN = 0; UP.steps = Math.round(9 * E.mercy); UP.spot = null; UP.pick = 0; UP.shutT = 0; E.blinky = true; E.setStage('give'); E.say('AS-27'); }
+    // she is somewhere in the room with you, and does not move while you can see her. Each step is one blink.
+    const herAt = n => { const k = clamp(n / (UP.steps || 9), 0, 1), e = k * k * (3 - 2 * k), side = Math.sin(n * 2.4) * (1 - k) * 0.7; return V3(-0.6 + 0.6 * k + side, 3.1 + k * 0.75, -2.0 + e * 6.6); };
+    function givePlay(dt, tt) { const d = UP.doll.position;
+      if (!UP.placed) { let moved = E.eyes.blink; if (E.eyes.hidden && E.eyes.t > 0.5) { UP.shutT += dt; if (UP.shutT > 0.55) { UP.shutT = 0; moved = true; } } if (moved && E.clock - (UP.lastB || 0) > 0.35) { UP.lastB = E.clock; UP.stepN++; A.sample('step', A.sfx.thud, 0.35 + UP.stepN * 0.07); if (UP.stepN === UP.steps - 1) A.hush(700); if (UP.stepN >= UP.steps) { shockNow(1.2); return E.die('blinked'); } } }
+      if (!UP.carry && !UP.placed) { let b = -1, bd = 0.85; if (!UP.spot) HIDES.forEach((h, i) => { const q = Math.hypot(HP.x - clamp(h.x, -2.5, 2.5), HP.z - clamp(h.z, -0.75, 2.4)); if (q < bd) { bd = q; b = i; } }); else if (input.grasp && Math.hypot(HP.x - d.x, HP.z - d.z) < 0.75) { UP.carry = true; A.sample('scrape', A.sfx.tap, 0.6); }
+        if (!UP.spot) { if (input.grasp && b >= 0) { if (UP.pb !== b) { UP.pb = b; UP.pick = 0; } UP.pick += dt; E.progress(); if (UP.pick > 0.7) { UP.pick = 0; const h = HIDES[b]; if (h.gone) {} else if (b === WD.at) { UP.spot = h; UP.doll.visible = true; d.set(clamp(h.x, -2.5, 2.5), h.y, clamp(h.z, -0.75, 2.4)); UP.carry = true; A.sample('reveal', A.sfx.solve, 0.8); E.goal('Her bed.'); } else { h.gone = true; UP.stepN = Math.min(UP.steps - 1, UP.stepN + 2); A.sample('scrape', null, 1); E.scare(0.45); E.goal('Not there.'); } } } else UP.pick = 0; } }
+      if (UP.carry) { d.set(HP.x, 1.5, HP.z); E.progress(); if (!input.grasp) { UP.carry = false; if (Math.hypot(d.x - PILLOW.x, d.z - PILLOW.z) < 0.9) { UP.placed = true; E.blinky = false; } else d.y = 1.4; } }
+      if (UP.placed) { d.lerp(PILLOW, Math.min(1, dt * 5)); UP.dface.material.map = CHILD; UP.endT += dt; if (UP.endT > 1.2 && !UP.said) { UP.said = true; E.say('AS-24'); } if (UP.endT > 7) E.end(true); } }
     function upPlay(dt, tt, st) {
-      if (st === 'stairs') { const far = HP.z < 0.4 && input.present; UP.climb = clamp(UP.climb + (far ? dt / 5 : -dt / 12), 0, 1.01); if (far) { E.progress(); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.75; A.sample('thump', null, 0.5); E.shake(0.12); } }
-        if (UP.climb > 0.55 && !UP.told) { UP.told = true; shockNow(0.45); }   // halfway up, something comes down
-        if (UP.climb >= 1) { E.setStage('box'); E.say('AS-21'); UP.calm = 0; UP.wound = 0.55; } return; }   // it is still playing, faintly, when you come in
+      if (st === 'glass' || st === 'hush') return; if (st === 'ward') return wardPlay(dt, tt); if (st === 'give') return givePlay(dt, tt);
+      if (st === 'stairs') { if (UP.enter || E.travelling) return; const up = HP.y > 2.42 && input.present; UP.climb = clamp(UP.climb + (up ? dt / 7 : 0), 0, 1.01); if (up) { E.progress(); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.55; A.sample('step', () => A.sample('thump', null, 0.5), 0.6, 0.85 + Math.random() * 0.2); E.shake(0.08); } }
+        if (UP.climb > 0.52 && !UP.told) { UP.told = true; shockNow(0.45); STR.userData.pics.forEach(p => { p.material.map = GORE; p.material.needsUpdate = true; }); }   // halfway up, something comes down; and after that the family are not as they were
+        if (UP.climb >= 1) intoNursery(); return; }
       // the music box: wind it by circling your hand round it; it runs down by itself
       const dx = HP.x - BOXP.x, dz = HP.z - BOXP.y, r = Math.hypot(dx, dz);
       if (input.present && !input.covered && r > 0.25 && r < 1.7 && !UP.carry) { const a = Math.atan2(dz, dx); if (UP.ang != null) { let d = a - UP.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); UP.wound = Math.min(1, UP.wound + Math.abs(d) / 16); if (Math.abs(d) > 0.01) E.progress(); } UP.ang = a; } else UP.ang = null;
       UP.wound = Math.max(0, UP.wound - dt / (UP.carry ? 11 : 17));
-      if (UP.wound > 0.02) { UP.near = Math.max(0, UP.near - dt * 0.5); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.42 + (1 - UP.wound) * 0.5; A.sample('chime', A.sfx.tap, 0.35, 0.8 + 0.4 * UP.wound + ((tt * 7 | 0) % 5) * 0.1); } }
-      else { UP.near += dt / 6; if ((UP.chimeT -= dt) < 0) { UP.chimeT = 1.1 - UP.near * 0.6; A.sample('heartbeat', null, 0.6 + UP.near * 0.4); } if (UP.near > 0.86 && !UP.hushed) { UP.hushed = true; A.hush(900); } if (UP.near >= 1) { shockNow(1.2); return E.die('upstairs'); } }   // silence: she is coming down the room at you
+      if (UP.broken) return; if (UP.wound > 0.02) { UP.near = Math.max(0, UP.near - dt * 0.5); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.42 + (1 - UP.wound) * 0.5; A.sample('chime', A.sfx.tap, 0.35, 0.8 + 0.4 * UP.wound + ((tt * 7 | 0) % 5) * 0.1); } }
+      else { UP.near += dt / (6 * E.mercy); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 1.1 - UP.near * 0.6; A.sample('heartbeat', null, 0.6 + UP.near * 0.4); } if (UP.near > 0.86 && !UP.hushed) { UP.hushed = true; A.hush(900); } if (UP.near >= 1) { shockNow(1.2); return E.die('upstairs'); } }   // silence: she is coming down the room at you
       if (st === 'box') { if (UP.wound > 0.6) UP.calm += dt; if (UP.calm > 5) { E.setStage('ring'); E.say('AS-22'); UP.ringT = 7; } return; }
       if (st === 'ring') {
         if (UP.ring > 0) { UP.ring -= dt; if ((UP.peekT -= dt) < 0) { UP.peekT = 0.55; A.sample('bell', A.sfx.tap, 1); }
-          if (input.covered || !input.present) { UP.hid = (UP.hid || 0) + dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.7) A.sample(Math.random() < 0.5 ? 'scrape' : 'knock', null, 0.7); } else { E.fade = 1; UP.open = (UP.open || 0) + dt; if (UP.open > 1.5) { UP.open = 0; UP.ring = 0; UP.strikes++; shockNow(0.9); if (UP.strikes >= 2) return E.die('looked'); } }
+          if (E.eyes.hidden) { UP.hid = (UP.hid || 0) + dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.7) A.sample(Math.random() < 0.5 ? 'scrape' : 'knock', null, 0.7); } else { E.fade = 1; UP.open = (UP.open || 0) + dt; if (UP.open > 1.5 * E.mercy) { UP.open = 0; UP.ring = 0; UP.strikes++; shockNow(0.9); if (UP.strikes >= 2) return E.die('looked'); } }
           if (UP.ring <= 0) { UP.ring = 0; UP.open = 0; UP.rings++; UP.ringT = 8 + Math.random() * 4; UP.doll.position.copy(SPOTS2[Math.min(2, UP.rings)]); if (UP.rings >= 2) UP.dface.material.map = GORE;   // you could not see it move
-            E.after(0.5, () => { E.fade = 1; E.fadeRate = 0; }); if (UP.rings >= 3) { E.setStage('give'); E.say('AS-23'); } } }
+            E.after(0.5, () => { E.fade = 1; E.fadeRate = 0; }); if (UP.rings >= 3) toWard(); } }
         else if ((UP.ringT -= dt) < 0) { UP.ring = 4.5 + UP.rings * 0.8; UP.open = 0; UP.peekT = 0; }
         return; }
-      if (st === 'give') { const d = UP.doll.position;
-        if (!UP.carry && !UP.placed && input.grasp && Math.hypot(HP.x - d.x, HP.z - d.z) < 0.7) { UP.carry = true; A.sample('scrape', A.sfx.tap, 0.6); }
-        if (UP.carry) { d.set(HP.x, 1.5, HP.z); E.progress(); if (!input.grasp) { UP.carry = false; if (Math.hypot(d.x - PILLOW.x, d.z - PILLOW.z) < 0.8) UP.placed = true; else d.y = 1.4; } }
-        if (UP.placed) { d.lerp(PILLOW, Math.min(1, dt * 5)); UP.dface.material.map = CHILD; UP.wound = 1; UP.endT += dt; if (UP.endT > 1.2 && !UP.said) { UP.said = true; E.say('AS-24'); } if (UP.endT > 7) E.end(true); } }
     }
     function upDraw(dt, tt) {
-      E.danger = Math.max(UP.near, UP.ring > 0 ? 0.8 : 0, E.stage === 'give' && UP.carry ? 0.5 : 0, UP.wound < 0.25 ? 0.4 : 0);
-      UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? 13 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
-      UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = E.stage !== 'stairs';
-      UP.g.position.z = E.stage === 'stairs' ? -6 + UP.climb * 6 : 0;                                  // the room comes toward you as you climb
-      UP.her.visible = UP.near > 0.12; if (UP.her.visible) { UP.her.position.set(0.2 + Math.sin(tt * 23) * 0.02 * UP.near, 3.1, -1.9 + UP.near * 5.2); UP.her.scale.setScalar(0.95); UP.cr.glow.intensity = 1.5 + UP.near * 5; UP.cr.pose(Math.max(0, UP.near * 1.6 - 0.6), UP.near, dt, tt); }
-      UP.dface.lookAt(E.cam.position); if (UP.rings >= 2 && !UP.placed) UP.doll.rotation.y = Math.sin(tt * 0.7) * 0.2;
+      const st = E.stage; E.danger = st === 'ward' ? ({ listen: 0.75, look: 0.95, come: 1 }[WD.st] ?? 0.4) : st === 'give' ? (UP.placed ? 0 : 0.35 + 0.65 * UP.stepN / (UP.steps || 9)) : st === 'stairs' ? UP.climb * 0.5 : UP.broken ? 0.4 : Math.max(UP.near, UP.ring > 0 ? 0.8 : 0, UP.wound < 0.25 ? 0.4 : 0);
+      UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? (st === 'stairs' ? 22 : 13) : st === 'stairs' ? 4 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
+      UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = !UP.broken && UP.g.visible; if (st === 'stairs') { const k = UP.climb * (NS - 1); STR.position.set(0, -k * RISE + Math.abs(Math.sin(k * Math.PI)) * -0.05, 2.6 + k * RUN); if (!UP.lampOut) { UP.lampOut = true; scene.add(UP.lamp, UP.amb); } }
+      if (st === 'ward' || st === 'hush') { WD.g += ((WD.want ?? 1.6) - WD.g) * Math.min(1, dt * (WD.want === 0 ? 22 : 11)); if (st === 'hush' || WD.st === 'wait' && WD.t > 2.6) WD.g = 1.6; WD.cx = (WD.cx || 0) + ((input.present ? HP.x : WD.cx || 0) - (WD.cx || 0)) * Math.min(1, dt * 9); if (WD.box.visible) WD.cloth(WD.cx, HP.y - 2.72 + 0.24, WD.g * 0.27 * (WD.hit > 0 ? 0 : 1), tt);
+        const lookN = WD.st === 'look' || WD.st === 'come'; WD.fy = (WD.fy || 0) + (Math.atan2(Math.sin(WD.face - (WD.fy || 0)), Math.cos(WD.face - (WD.fy || 0)))) * Math.min(1, dt * (lookN ? 16 : 4)); UP.her.visible = st === 'ward'; UP.her.position.set(WD.x, 3.15 + Math.abs(Math.sin(tt * 5)) * (WD.st === 'go' ? 0.05 : 0), WD.z); UP.her.scale.setScalar(0.95); UP.her.rotation.y = WD.fy; UP.cr.glow.intensity = lookN ? 7 : 3.2; UP.cr.pose(WD.st === 'come' ? clamp(WD.t / 7, 0, 0.8) : lookN ? 0.35 : 0, WD.st === 'put' || WD.st === 'go' && UP.doll.visible ? 0.45 : WD.st === 'come' ? 0.7 : 0.08, dt, tt); UP.cr.head.rotation.x += WD.st === 'listen' ? 0.25 : 0; UP.cr.head.rotation.z += WD.st === 'listen' ? 0.5 : 0;
+        if (WD.st !== 'put') UP.doll.position.set(WD.x + Math.sin(WD.fy) * 0.75, 1.75, WD.z + Math.cos(WD.fy) * 0.75); else { const h = HIDES[WD.at]; UP.doll.position.lerp(V3(h.x, h.y, h.z), Math.min(1, dt * 2.6)); } WD.lid.rotation.x += (-(WD.lidW || 0) - WD.lid.rotation.x) * Math.min(1, dt * 7);
+        UP.lamp.position.set(0.4, 4.6, 2.6); UP.lamp.intensity = 26 * (0.94 + 0.06 * Math.sin(tt * 9)); UP.amb.intensity = 0.25; }
+      else if (st === 'give' || st === 'won' && UP.placed) { WD.box.visible = false; const p = herAt(UP.stepN); UP.her.visible = !UP.placed || UP.endT < 0.4; UP.her.position.copy(p); UP.her.rotation.y = clamp(-p.x * 0.1, -0.4, 0.4); const k = UP.stepN / (UP.steps || 9); UP.her.scale.setScalar(0.95); UP.cr.glow.intensity = 3 + k * 5; for (let q = 0; q < (E.eyes.blink ? 12 : 1); q++) UP.cr.pose(k * k * 0.9, k, E.eyes.blink ? 0.1 : 0, UP.stepN * 1.7); UP.amb.intensity = 0.16; UP.lamp.intensity = Math.max(UP.lamp.intensity, 7);
+        HIDES.forEach((h, i) => { if (h.ring) { h.ring.visible = !UP.spot && !h.gone; h.ring.scale.setScalar((UP.pb === i ? 1 - UP.pick * 0.6 : 1) * (1 + 0.05 * Math.sin(tt * 3 + i))); } else { h.ring = put(new THREE.Mesh(new THREE.RingGeometry(0.3, 0.34, 30), new THREE.MeshBasicMaterial({ color: 0xe8dcc0, side: THREE.DoubleSide, depthTest: false })), h.x, h.y + 0.1, h.z + 0.4); h.ring.lookAt(E.cam.position); } }); }
+      else UP.her.visible = UP.near > 0.12; if (UP.her.visible && st !== 'ward' && st !== 'give' && st !== 'won') { UP.her.position.set(0.2 + Math.sin(tt * 23) * 0.02 * UP.near, 3.1, -1.9 + UP.near * 5.2); UP.her.scale.setScalar(0.95); UP.cr.glow.intensity = 1.5 + UP.near * 5; UP.cr.pose(Math.max(0, UP.near * 1.6 - 0.6), UP.near, dt, tt); }
+      UP.dface.lookAt(E.cam.position); if (UP.rings >= 2 && !UP.placed && st === 'ring') UP.doll.rotation.y = Math.sin(tt * 0.7) * 0.2;
       if (UP.scream > 0) { UP.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); UP.shock.visible = true; UP.shock.position.copy(c.position).addScaledVector(f, 1.15 + Math.min(0.6, UP.scream) * 0.8).add(V3((Math.random() - 0.5) * 0.05, 0.12 + (Math.random() - 0.5) * 0.05, 0)); UP.shock.quaternion.copy(c.quaternion); UP.cr2.glow.intensity = 7; UP.cr2.pose(1, 1, dt, tt); E.fade = 1; } else { UP.shock.visible = false; UP.cr2.pose(0, 0, dt, tt); }
     }
     return {
@@ -270,7 +333,9 @@ export default {
         if (rush) { ghost.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.5, E.cam.position.z - 2.2), Math.min(1, dt * 7)); ghost.scale.lerp(V3(0.62, 0.62, 0.62), Math.min(1, dt * 7)); ghost.lookAt(E.cam.position); }
         if (E.stage === 'lost') E.fade = rush && performance.now() - E.endT < 1400 ? 1 : 0.1;
       },
-      canJump: t => ['stairs', 'box', 'ring', 'give'].includes(t), jump() { goUp(); }, get up() { return UP; },
+      canJump: t => ['stairs', 'box', 'ring', 'ward', 'give'].includes(t), jump(t) { if (t === 'glass') return throughGlass(); if (t === 'stairs') { goUp(); E.say('AS-20'); return; } goUp('box'); if (t === 'ward' || t === 'give') { UP.rings = 3; UP.dface.material.map = GORE; if (t === 'ward') toWard(); else { WD.on = true; UP.broken = true; UP.box.rotation.z = 1.4; UP.box.position.y = 1.32; UP.dancer.visible = false; WD.at = Math.random() * 4 | 0; UP.doll.visible = false; E.goal(''); outOfWard(); E.after(6, () => E.stage === 'give' && !UP.spot && E.goal({ shelf: 'It is on the shelf.', chest: 'It is in the toy chest.', stool: 'It is behind the music box.', house: 'It is in the dolls\u2019 house.' }[HIDES[WD.at].n])); } } },
+      demo: { plan: t => ({ p: [plan.position.x, 1.3, plan.position.z], g: t < 0.2 ? 0 : 0.8 }), glass: () => ({ p: [0, 1.4, -0.4], g: 0 }), stairs: t => ({ p: [0.5, 1.9 + Math.min(1, t * 2) * 0.95, 3.4], g: 0 }), box: t => ({ p: [BOXP.x + Math.cos(t * 12.5) * 0.7, 1.45, BOXP.y + Math.sin(t * 12.5) * 0.7], g: 0.5 }), ring: t => UP.ring > 0 ? E.shutDemo(t) : {},
+        ward: t => { const o = Math.max(0, Math.sin(t * 6.28 * 1.5 - 0.6)); return { p: [0.1, 2.5, 7.42], g: [0.55 * (1 - o), 0.5 * (1 - o), 0, 0, 0] }; }, bye: () => ({ p: [GB[0], 1.3, GB[1]], g: 0.9 }) }, get wd() { return WD; }, get up() { return UP; },
       snuff, get spots() { return SPOTS.map(q => [q.x, q.z, q.done]); },
       skip() {
         const st = E.stage;
@@ -279,11 +344,13 @@ export default {
         else if (st === 'search') { shown = NAME; drawMirror(NAME, 0); cold = 0; E.setStage('name'); }
         else if (st === 'name') { ni = NAME.length; E.setStage('bye'); }
         else if (st === 'bye') byeT = 7;
-        else if (st === 'pause' && !UP.on) goUp();
-        else if (st === 'stairs') { UP.climb = 1; UP.told = true; UP.wound = 0.55; E.setStage('box'); E.say('AS-21'); }
+        else if (st === 'pause' && !UP.on) throughGlass();
+        else if (E.travelling || st === 'glass' || st === 'hush') return;
+        else if (st === 'stairs') { UP.climb = 1; UP.told = true; }
         else if (st === 'box') { UP.wound = 1; UP.calm = 99; }
-        else if (st === 'ring') { UP.rings = 3; UP.ring = 0; E.fade = 1; E.setStage('give'); E.say('AS-23'); }
-        else if (st === 'give') { UP.doll.position.copy(PILLOW); UP.carry = false; UP.placed = true; }
+        else if (st === 'ring') { UP.rings = 3; toWard(); }
+        else if (st === 'ward') { UP.doll.visible = false; outOfWard(); }
+        else if (st === 'give') { UP.doll.visible = true; UP.spot = HIDES[WD.at]; UP.doll.position.copy(PILLOW); UP.carry = false; UP.placed = true; }
       },
 
     };

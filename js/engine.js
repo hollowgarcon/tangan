@@ -140,7 +140,7 @@ function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
   const P = H.pts, u = 0.4 * k;
   if (shape) for (let i = 0; i < 21; i++) P[i].set(shape.p[i][0], shape.p[i][1], shape.p[i][2]);
   else {
-    const gr = +grasp || 0, want = gr ? [gr * 0.6, gr, gr, gr, gr] : n ? [n < 5, n < 1, n < 2, n < 3, n < 4].map(Number) : [0, 0, 0, 0, 0];
+    const gr = +grasp || 0, want = Array.isArray(grasp) ? grasp : gr ? [gr * 0.6, gr, gr, gr, gr] : n ? [n < 5, n < 1, n < 2, n < 3, n < 4].map(Number) : [0, 0, 0, 0, 0];
     for (let f = 0; f < 5; f++) H.curl[f] += (want[f] - H.curl[f]) * Math.min(1, dt * 14);
     for (let i = 0; i < 21; i++) {
       let [x, y] = OPEN[i], z = 0;
@@ -181,7 +181,7 @@ let hstyle = { th: 1, back: true, op: 0.9, cuff: false };
 function applyStyle(st = {}) { hstyle = { th: 1, back: true, op: 0.9, cuff: false, ...st }; if (hstyle.col != null) { HM.color.setHex(hstyle.col); HM.emissive.setHex(hstyle.em || 0); } HM.opacity = hstyle.op; HM.transparent = hstyle.op < 1; for (const H of [H1, H2]) { H.back.visible = hstyle.back; H.cuff.visible = hstyle.cuff; } }
 // reaching toward the screen sends the hand INTO the room: further from the glass, so smaller. Pulling back brings it up to the glass.
 const depthZ = d => 0.15 + (1 - clamp((d - 0.7) / 0.8, 0, 1)) * 1.25;
-const sizeAt = z => room?.constHand ? 1 : 0.78 + 0.5 * clamp((z - 0.15) / 1.25, 0, 1);
+const sizeAt = z => (room?.constHand ? 1 : 0.78 + 0.5 * clamp((z - 0.15) / 1.25, 0, 1)) * (room?.handS || 1);
 const HP = V3(0, 1.6, 0.8), HT = V3(), HV = V3(), UP = V3(0, 1, 0), tmp = V3(), tmp2 = V3();
 let pending = null, paused = false, peeks = 0, labels = [];
 const QS = new URLSearchParams(location.search), TEST = QS.has('test');   // add ?test to the address to allow the sixth-box shortcut
@@ -275,6 +275,8 @@ export const E = {
   // Out of one room and into the next: along one path into something dark that fills the view, then along another out of it. swap() is called in between, when there is nothing to see.
   through(o) { E.E0 = E.stage; const F = v => { post.uniforms.fade.value = v; }; E.fade = 1; E.fadeRate = 0;
     E.travel({ path: o.out, dur: o.dur || 4, at: 9, push: o.push, step: (k, dt, go) => { o.step?.(k, dt, go); const q = o.edge ?? 0.86; if (k > q) F(Math.max(0, 1 - (k - q) / (1 - q) * 1.25)); }, done: () => { o.swap(); F(0); E.travel({ path: o.in, dur: o.durIn || 3, at: 9, step: (k, dt) => { o.stepIn?.(k, dt); F(Math.min(1, k * 2.6)); }, done: () => { E.fade = 1; o.done?.(); } }); } }); },
+  // the way your hand sits in the room (flat on a table, upright, close to the glass) can change from one part of a box to the next
+  hands(o) { Object.assign(room, { flatHand: false, mapHand: null, handS: 1 }, o); H1.yaw = H2.yaw = null; }, rest() { return camBase.toArray(); },
   // the demonstration again, from the start (a stage may have more than one thing to show)
   show(after = 0.3) { Object.assign(dem, { t: 0, done: false, wait: after }); },
   // how to hide: two eyes that shut, or, when the camera cannot find your face, a palm that comes up over the lens
