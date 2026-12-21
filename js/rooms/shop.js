@@ -26,15 +26,20 @@ export default {
   mapHand(T) { const t = Math.min(1, Math.max(0, (1.9 - T.y) / 0.4)); T.z = Math.max(T.z, t * t * (3 - 2 * t) * 1.15); },
   build(E) {
     const { THREE, V3, clamp, input, A, HP } = E, scene = E.scene, mat = E.mat, box = E.box;
+    const glows = [];
     const WOOD = mat(0xa86a34, { emissive: 0x6a3a18 }), DARK = mat(0x1a0c12, { emissive: 0x08030a }), BOXM = mat(0xe2a03f, { emissive: 0xa06a20 }), TOP = mat(0x5a3018, { emissive: 0x3a1c0c });
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), mat(0xc87a3a, { emissive: 0x8a4a1c })); wall.position.set(0, 3, -2.2); wall.receiveShadow = true; scene.add(wall);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), DARK); floor.rotation.x = -Math.PI / 2; scene.add(floor);
     box(7.5, 1.05, 1.1, WOOD, 0, 0.52, -0.2); box(7.7, 0.1, 1.3, TOP, 0, 1.08, -0.2);                       // the counter
-    box(7.5, 0.1, 0.5, DARK, 0, 3.25, -2.0); for (let i = 0; i < 6; i++) box(0.5, 0.42, 0.4, BOXM, -2.6 + i * 1.04, 3.52, -2.0);   // the shelf, and six boxes
+    box(7.5, 0.1, 0.5, DARK, 0, 3.25, -2.0); { let sv = {}; try { sv = JSON.parse(localStorage.getItem('tangan3') || '{}').solved || {}; } catch {}
+      ['dalang', 'sub', 'seance', 'vault', 'halcyon', 'sixth'].forEach((id, i) => { const x = -2.6 + i * 1.04, open = !!sv[id]; box(0.5, 0.42, 0.4, BOXM, x, 3.52, -2.0);
+        const lid = box(0.54, 0.07, 0.44, open ? BOXM : TOP, x, 3.77, -2.0); if (open) { lid.position.set(x, 3.95, -2.2); lid.rotation.x = -1.1;   // an opened box stands open, and what was in it still gives off light
+          const glow = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); glow.position.set(x, 4.2, -2.0); glow.rotation.x = Math.PI; scene.add(glow); glows.push(glow); const pl = new THREE.PointLight(0xffd890, 6, 3, 1.5); pl.position.set(x, 4.0, -1.7); scene.add(pl); } }); }   // the shelf, and six boxes
     E.sigil(0.36, 0, 0.55, 0.37, '#e2a03f');
     // the keeper: a tall dark shape with two points of light, and one hand held out over the counter
     box(1.5, 2.6, 0.5, DARK, 0.2, 2.3, -1.3); const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), DARK); head.position.set(0.2, 3.85, -1.3); scene.add(head);
     const EYE = new THREE.MeshBasicMaterial({ color: 0xffd080 }); for (const x of [-0.14, 0.14]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), EYE); e.position.set(0.2 + x, 3.9, -0.9); scene.add(e); }
+    for (const x of [-0.14, 0.14]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 18), EYE); r.position.set(0.2 + x, 3.9, -0.88); scene.add(r); } { const br = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), EYE); br.position.set(0.2, 3.92, -0.88); scene.add(br); const col = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.2, 3), mat(0xd8b890, { emissive: 0x6a4a28 })); col.position.set(0.2, 3.42, -1.02); col.rotation.x = Math.PI; scene.add(col); }   // glasses and a collar: enough of a face for the lamp to find
     scene.add(new THREE.HemisphereLight(0xffb070, 0x3a1c10, 1.6));
     const lamp = new THREE.PointLight(0xffc070, 70, 14, 1.3); lamp.position.set(-0.6, 3.6, 1.6); lamp.castShadow = true; scene.add(lamp);
     // His right hand, offered the way a hand is offered: on its side, thumb up, fingers toward you, on the end of an arm.
@@ -59,6 +64,7 @@ export default {
     return {
       update(dt, tt, live) {
         const st = E.stage, held = st === 'shake';
+        glows.forEach((g, i) => { g.material.opacity = 0.35 + 0.15 * Math.sin(tt * 1.7 + i); });
         out += (((st === 'show' || st === 'done') ? 0 : 1) - out) * Math.min(1, dt * 2.5);
         his.pose(held ? 0.62 : 0, dt, KH);
         const e = out * out * (3 - 2 * out), base = REST.clone().lerp(OUT, e);

@@ -244,6 +244,7 @@ return {
     // dawn is the only clock: the sky behind the box slowly pales
     const dawn = Math.pow(clamp(E.clock / 600, 0, 1), 2.2) + (E.stage === 'won' ? clamp((performance.now() - E.endT) / 6000, 0, 1) * 0.6 : 0);
     scene.background.copy(night).lerp(rose, clamp(dawn, 0, 1)); sky.intensity = 0.35 + dawn * 1.6;
+    if (E.stage !== 'won' && E.stage !== 'lost') E.lift = clamp(dawn, 0, 1) * 0.2;   // dawn is in the picture itself: the night thins out of it
     E.lift = E.stage === 'lost' ? 0.5 : 0;
     if (E.stage === 'won' && !this.rung) { this.rung = true; ringGong(); }
   },
