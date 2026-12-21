@@ -22,12 +22,12 @@ const LINES = {
 const NUDGE = {
   plan: ['', 'Rest your closed hand on the planchette and stay with it as it moves.', 'Hold the button on the planchette and keep the pointer on it as it moves.'],
   bell: ['', 'When the bell shakes, close your hand over it before it stops.', 'When the bell shakes, press and hold on it.'],
-  search: ['', 'Where the heartbeat races, make a frame with both hands (thumbs and first fingers) and hold it over that spot.', 'Where the heartbeat races, hold F to frame that spot.'],
-  name: ['', 'The name in the mirror is written backwards. Carry the planchette to each letter in turn.'],
+  search: ['', 'Move your hand slowly over the table. Where the heartbeat races and a mark appears, hold your hand there. Framing the spot with both hands is faster.', 'Where the heartbeat races, hold F to frame that spot.'],
+  name: ['', 'The name in the mirror is written backwards: read it right to left. Close your hand on the planchette, carry it to each letter in order, and pause on each until it chimes.'],
   bye: ['', 'Hold the planchette on GOOD BYE. She will fight you. Do not let go.'],
-  stairs: ['', 'Reach forward, to the far end of the stairs, and keep your hand there.', 'Move the pointer to the top of the screen and hold it there.'],
+  stairs: ['', 'Raise your hand to the top of the stairs, at the top of the screen, and keep it there while you climb.', 'Move the pointer to the top of the screen and hold it there.'],
   box: ['', 'Circle your hand round the music box on the left to wind it. It runs down. Keep it wound.', 'Move the pointer in circles round the music box.'],
-  ring: ['', 'When the bell rings, put your palm flat over your camera until the ringing stops. Then keep the music box wound.', 'Hold H while the bell rings.'],
+  ring: ['', 'When the bell rings, put your palm flat over your camera (or take your hand right out of sight) until the ringing stops. Then keep the music box wound.', 'Hold H while the bell rings.'],
   give: ['', 'Close your hand on the doll, carry it to the pillow of the bed, and let go.', 'Hold the button on the doll, drag it to the pillow, release.'],
 };
 const GOAL = {
@@ -141,7 +141,7 @@ export default {
       nextDie -= dt; if (nextDie < 0) { nextDie = 75; snuff(); }
       if (st === 'plan') {
         // it leads; you only have to stay with it
-        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.5)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }
+        if (!held && input.grasp && over(plan.position.x, plan.position.z, 0.8)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); }
         if (!input.grasp) held = false;
         const [tx, tz] = LP[FIRST[li]], dx = tx - plan.position.x, dz = tz - plan.position.z, d = Math.hypot(dx, dz), withIt = held && over(plan.position.x, plan.position.z, 0.75);
         if (withIt) { E.progress(); if (d > 0.03) { const s = Math.min(d, dt * 0.85); plan.position.x += dx / d * s + Math.sin(tt * 23) * 0.002; plan.position.z += dz / d * s; arrive = 0; }
@@ -160,14 +160,14 @@ export default {
         cold = clamp(1 - sp.d / 1.6, 0, 1);
         if ((beatT -= dt) < 0) { A.sample('heartbeat', A.sfx.heartbeat, 0.25 + cold * 0.75, 0.9 + cold * 0.3); beatT = 1.3 - cold * 1.0; }
         const framing = E.gesture === 'frame' && E.other.on; lens.visible = framing; if (framing) lens.position.set(E.gpos.x, TY + 0.06, E.gpos.z);
-        const fd = framing ? Math.hypot(E.gpos.x - sp.q.x, E.gpos.z - sp.q.z) : 9; SPOTS.forEach(q => { q.mark.visible = !q.done && framing && Math.hypot(E.gpos.x - q.x, E.gpos.z - q.z) < 0.85; });
-        const still = sp.d < 0.34 && HV.length() < 0.9;                            // without the window it can still be done by touch, but slowly
-        if (fd < 0.6 || still) { E.progress(); if ((coldT += dt * (fd < 0.6 ? 1 : 0.32)) > 1.0) { sp.q.mark.visible = false; A.sample('reveal', null, 0.7);
+        const fd = framing ? Math.hypot(E.gpos.x - sp.q.x, E.gpos.z - sp.q.z) : 9; SPOTS.forEach(q => { q.mark.visible = !q.done && ((framing && Math.hypot(E.gpos.x - q.x, E.gpos.z - q.z) < 1.0) || Math.hypot(HP.x - q.x, HP.z - q.z) < 0.75); });
+        const still = sp.d < 0.62 && HV.length() < 2.4;                            // without the window it can still be done by touch, but slowly
+        if (fd < 0.9 || still) { sp.q.mark.visible = true; E.progress(); if ((coldT += dt * (fd < 0.9 ? 1 : 0.7)) > 1.0) { sp.q.mark.visible = false; A.sample('reveal', null, 0.7);
           sp.q.done = true; coldT = 0; found++; A.sample('frost', A.sfx.whoosh); A.sample('chime', null, 0.5);
           const r = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xe8dcc0 })); r.rotation.x = -Math.PI / 2; r.position.set(sp.q.x, TY + 0.04, sp.q.z); scene.add(r);
           shown = NAME.slice(0, [3, 5, 8][found - 1]); drawMirror(shown, (7 - lit) / 7);
           if (found === 3) { cold = 0; E.setStage('pause'); E.after(1.2, () => E.say('AS-05')); E.after(4.4, () => { E.setStage('name'); E.say('AS-14'); }); }
-        } } else coldT = 0;
+        } } else coldT = Math.max(0, coldT - dt * 0.25);   // drifting off the place loses a little, not everything
       } else cold = 0;
       if (st !== 'search') lens.visible = false;
       if (st === 'bye') {
@@ -184,13 +184,13 @@ export default {
         if (byeT > 6) { candles.forEach(q => { q.lit = true; q.f.visible = true; }); lit = 7; flare = 1; drawMirror(NAME, 0); E.setStage('pause'); E.after(3.2, goUp); }
       }
       if (st === 'name') {
-        if (input.justGrasped && over(plan.position.x, plan.position.z, 0.5)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); E.progress(); }
+        if (!held && input.grasp && over(plan.position.x, plan.position.z, 0.8)) { held = true; A.sample('scrape', A.sfx.tap, 0.7); E.progress(); }
         if (!input.grasp) held = false;
         if (held) { plan.position.x += (HP.x - plan.position.x) * Math.min(1, dt * 12); plan.position.z += (HP.z + 0.04 - plan.position.z) * Math.min(1, dt * 12);
-          const px = plan.position.x, pz = plan.position.z - 0.04; let best = null, bd = 0.15;
+          const px = plan.position.x, pz = plan.position.z - 0.04; let best = null, bd = 0.27;
           for (const ch in LP) { const d = Math.hypot(LP[ch][0] - px, LP[ch][1] - pz); if (d < bd) { bd = d; best = ch; } }
-          if (best === NAME[ni]) { wrong = 0; if ((dwell += dt) > 0.4) { marks.push(mark(best)); A.sample('chime', () => A.sfx.bell(0.14), 0.7, 1 + ni * 0.04); ni++; dwell = 0; E.progress(); if (ni === NAME.length) { flare = 1; held = false; E.setStage('bye'); E.say('AS-15'); } } }
-          else { dwell = 0; if (best && best !== lastWrongCh && HV.length() < 0.5) { if ((wrong += dt) > 0.8) { lastWrongCh = best; wrong = 0; snuff(true); } } else wrong = 0; }
+          if (best === NAME[ni]) { wrong = 0; if ((dwell += dt) > 0.28) { marks.push(mark(best)); A.sample('chime', () => A.sfx.bell(0.14), 0.7, 1 + ni * 0.04); ni++; dwell = 0; E.progress(); if (ni === NAME.length) { flare = 1; held = false; E.setStage('bye'); E.say('AS-15'); } } }
+          else { dwell = 0; if (best && best !== lastWrongCh && HV.length() < 0.35) { if ((wrong += dt) > 1.8) { lastWrongCh = best; wrong = 0; snuff(true); } } else wrong = 0; }
         }
       }
     }
@@ -237,7 +237,7 @@ export default {
       if (st === 'box') { if (UP.wound > 0.6) UP.calm += dt; if (UP.calm > 5) { E.setStage('ring'); E.say('AS-22'); UP.ringT = 7; } return; }
       if (st === 'ring') {
         if (UP.ring > 0) { UP.ring -= dt; if ((UP.peekT -= dt) < 0) { UP.peekT = 0.55; A.sample('bell', A.sfx.tap, 1); }
-          if (input.covered) { UP.hid = (UP.hid || 0) + dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.7) A.sample(Math.random() < 0.5 ? 'scrape' : 'knock', null, 0.7); } else { E.fade = 1; UP.open = (UP.open || 0) + dt; if (UP.open > 1.5) { UP.open = 0; UP.ring = 0; UP.strikes++; shockNow(0.9); if (UP.strikes >= 2) return E.die('looked'); } }
+          if (input.covered || !input.present) { UP.hid = (UP.hid || 0) + dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.7) A.sample(Math.random() < 0.5 ? 'scrape' : 'knock', null, 0.7); } else { E.fade = 1; UP.open = (UP.open || 0) + dt; if (UP.open > 1.5) { UP.open = 0; UP.ring = 0; UP.strikes++; shockNow(0.9); if (UP.strikes >= 2) return E.die('looked'); } }
           if (UP.ring <= 0) { UP.ring = 0; UP.open = 0; UP.rings++; UP.ringT = 8 + Math.random() * 4; UP.doll.position.copy(SPOTS2[Math.min(2, UP.rings)]); if (UP.rings >= 2) UP.dface.material.map = GORE;   // you could not see it move
             E.after(0.5, () => { E.fade = 1; E.fadeRate = 0; }); if (UP.rings >= 3) { E.setStage('give'); E.say('AS-23'); } } }
         else if ((UP.ringT -= dt) < 0) { UP.ring = 4.5 + UP.rings * 0.8; UP.open = 0; UP.peekT = 0; }

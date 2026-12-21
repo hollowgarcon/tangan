@@ -30,11 +30,11 @@ const NUDGE = {
   ogre: ['', 'Put your hand\u2019s shadow over the ogre. Pull your hand back toward the lamp to make it bigger.', 'Move over the ogre and press \u2193 until your shadow swallows it.'],
   bird: ['', 'Hold both open hands together, thumbs touching, like a bird. Fly its shadow over each note.', 'Hold B to make the bird, and fly its shadow over each note.'],
   close: ['', 'Carry the kayon back to the centre and let go.'],
-  seats: ['', 'They lean together: to the left, to the right, or upright. Put your hand on the same side and keep it still while he is looking.', 'Move the pointer to the side they lean and keep it still while he looks.'],
-  feed: ['', 'Reach your open hand toward the cloth until its shadow falls there, and hold it. When he comes for it, close your hand and pull it back.', 'Hold the up arrow to reach in. Then press to pull away.'],
+  seats: ['', 'They lean together: left, right, or upright. Tilt your hand the same way (or move it to that side). The figure in front of you is you: it leans as your hand does. Hold it while he is looking.', 'Move the pointer to the side they lean and keep it still while he looks.'],
+  feed: ['', 'Hold your open hand up so its shadow falls on the cloth, and keep it there until he comes for it. Then close your hand, or take it away.', 'Hold the up arrow to reach in. Then press to pull away.'],
 };
 const GOAL = {
-  seats: 'Sit with them. Do as they do. Do not be seen.', feed: 'Give him your shadow.',
+  seats: 'Tilt your hand the way they lean. Hold it while he looks.', feed: 'Give him your shadow.',
   lamp: 'The lamp is dying. A flame likes to be held in two hands.', open: 'Open the play: move the kayon aside.', match: 'Four clowns have lost their shadows. A shadow grows as it nears the lamp.',
   ogre: 'The ogre fears only a shadow bigger than his own.', bird: 'The notes have flown. Only a bird can catch them.', close: 'End the story: plant the kayon.',
 };
@@ -277,20 +277,25 @@ SE.folk = [-3.3, -2.2, -1.1, 1.2, 2.3, 3.4].map((x, i) => { const g = sPut(new T
   for (const sx of [-1, 1]) { const pit = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), new THREE.MeshBasicMaterial({ color: 0x000000 })); pit.position.set(sx * 0.065, 1.97, -0.24); pit.rotation.y = Math.PI; const pin = new THREE.Mesh(new THREE.CircleGeometry(0.009, 6), PALE); pin.position.set(sx * 0.065, 1.97, -0.245); pin.rotation.y = Math.PI; turn.add(pit, pin); }
   return { g, turn, t: 0, want: 0, ph: i * 1.3 }; });
 SE.mine = sPut(new THREE.Group(), 0, 0, -1.5); { const p = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), INKM); p.scale.set(1, 1.15, 1); SE.mine.add(p); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.42, 3, 6), INKM); f.position.set(-0.24 + k * 0.12, 0.52 - Math.abs(k - 2) * 0.06, 0); f.rotation.z = -(k - 2) * 0.14; f.scale.z = 0.05; SE.mine.add(f); } SE.mine.visible = false; }
+SE.selfM = new THREE.MeshLambertMaterial({ color: 0xf4e8d0 }); SE.self = sPut(new THREE.Mesh(shroud, SE.selfM), 0.1, -0.95, 3.1); SE.self.scale.setScalar(1.15); SE.me = 0;   // you, in the row with them, seen from behind
 const setLean = n => { SE.side = n; A.sample('grab_dalang', null, 0.4); };
 function goSeats() { if (SE.on) return; SE.on = true; scene.children.forEach(c => { if (!PRE.has(c) && c !== SE.g) c.visible = false; }); SE.g.visible = true; E.setStage('seats'); E.say('OD-21'); SE.t = 6; SE.phase = 0; }
 function seatsPlay(dt, stage) {
   if (stage === 'seats') { SE.t -= dt;
     if (SE.phase === 0 && SE.t < 0) { if (SE.round >= 4) { E.setStage('feed'); E.say('OD-22'); setLean(0); return; } let n; do { n = Math.floor(Math.random() * 3) - 1; } while (n === SE.side); setLean(n); SE.phase = 1; SE.t = 3.4; }   // they lean, all together; you have a few breaths to follow
     else if (SE.phase === 1 && SE.t < 0) { SE.phase = 2; SE.t = 3.0; SE.ok = 0; A.sample('ogre', null, 0.5); }                                                                                                    // he turns to look at the seats
-    else if (SE.phase === 2) { const mine = HP.x < -0.8 ? -1 : HP.x > 0.8 ? 1 : Math.abs(HP.x) < 0.6 ? 0 : 9, still = Math.hypot(HV.x, HV.y) < 1.4, good = input.present && mine === SE.side && still; if (good) { SE.ok += dt; E.progress(); }
-      if (SE.t < 0) { SE.phase = 0; SE.t = 2.2; if (SE.ok > 1.2) { SE.round++; A.sample('saron', null, 0.6); } else { SE.folk[[2, 3, 1, 4, 0, 5][SE.strikes]].want = 1; SE.strikes++; A.sample('gong', null, 0.5); E.shake(0.12); if (SE.strikes >= 3) { SE.folk.forEach(q => q.want = 1); E.after(3, () => E.die('noticed')); SE.phase = 9; } } } }
+    else if (SE.phase === 2) { const good = input.present && SE.me === SE.side; if (good) { SE.ok += dt; E.progress(); }
+      if (SE.t < 0) { SE.phase = 0; SE.t = 2.2; if (SE.ok > 0.9) { SE.round++; A.sample('saron', null, 0.6); } else { SE.folk[[2, 3, 1, 4, 0, 5][SE.strikes]].want = 1; SE.strikes++; A.sample('gong', null, 0.5); E.shake(0.12); if (SE.strikes >= 3) { SE.folk.forEach(q => q.want = 1); E.after(3, () => E.die('noticed')); SE.phase = 9; } } } }
     return; }
-  if (stage === 'feed') { const reach = input.present && !input.grasp && HP.z < 0.75;
-    if (!SE.left) { if (reach) { SE.sx = HP.x * 0.95; SE.sy = clamp(HP.y, 1.2, 3.4); SE.given += dt; E.progress(); if (SE.given > 3 && !SE.told) { SE.told = true; E.goal('He has seen it. Close your hand and take it away. Leave the shadow.'); A.sample('ogre', null, 0.8); } } else if (SE.given > 3 && input.present && (input.grasp || HP.z > 1.0)) { SE.left = true; A.sample('wings', null, 0.6); } else if (SE.given < 3) SE.given = Math.max(0, SE.given - dt); }
+  if (stage === 'feed') { const reach = input.present && !input.grasp;
+    if (!SE.left) { if (reach) { SE.sx = HP.x * 0.95; SE.sy = clamp(HP.y, 1.2, 3.4); SE.given += dt; E.progress(); if (SE.given > 3 && !SE.told) { SE.told = true; E.goal('He has seen it. Close your hand and take it away. Leave the shadow.'); A.sample('ogre', null, 0.8); } } else if (SE.given > 3 && (input.grasp || !input.present)) { SE.left = true; A.sample('wings', null, 0.6); } else if (SE.given < 3) SE.given = Math.max(0, SE.given - dt); }
     else { SE.eaten += dt; if (SE.eaten > 2.2 && !SE.said) { SE.said = true; A.sample('gong', A.sfx.thud, 0.9); E.say('OD-23'); } if (SE.eaten > 6) E.end(true); } }
 }
 function seatsDraw(dt, tt) {
+  { const sh = input.shapes && input.shapes[0], tilt = sh ? -sh.p[0][0] / (Math.hypot(sh.p[0][0], sh.p[0][1]) || 1) : 0, byTilt = tilt > 0.26 ? 1 : tilt < -0.26 ? -1 : 0, byPlace = HP.x < -1.0 ? -1 : HP.x > 1.0 ? 1 : 0;
+    const want = input.present ? (byTilt || byPlace) : 0; SE.meT = SE.meWant === want ? (SE.meT || 0) + dt : 0; SE.meWant = want; if (SE.meT > 0.18) SE.me = want;   // a tilt has to hold for a moment before it counts, so a wobble does not
+    SE.meLean = (SE.meLean || 0) + ((SE.me || 0) - (SE.meLean || 0)) * Math.min(1, dt * 5); SE.self.rotation.z = -SE.meLean * 0.3; SE.self.visible = E.stage === 'seats';
+    SE.selfM.emissive.setHex(SE.phase === 2 ? (SE.me === SE.side ? 0x4a3a10 : 0x4a0c04) : 0x000000); }
   const st = E.stage, looking = SE.phase === 2 || st === 'feed';
   E.danger = st === 'feed' ? 0.5 + Math.min(0.5, SE.given / 6) : SE.phase === 2 ? 0.75 : 0.25 + SE.strikes * 0.15;
   SE.lamp.intensity = 9 * (0.88 + 0.08 * Math.sin(tt * 11.3) + 0.05 * Math.sin(tt * 23.7)); SE.cloth.material.color.setRGB(1, 0.88 + 0.03 * Math.sin(tt * 11.3), 0.64);

@@ -21,10 +21,10 @@ const LINES = {
   'DS-06': { v: 'hale', text: 'Kestrel? Kestrel, respond\u2026' },
 };
 const NUDGE = {
-  crawl: ['', 'Close your hand on the pipe, pull it down toward you, let go, and reach up again. Your hand is dark while it grips. If you hear it, cover your camera with your palm.', 'Press, drag down, release, repeat. Hold H to cover your eyes.'],
-  room: ['', 'Keep your hand closed and feel for the bodies by the pulse. Hold a closed hand on one to search it. Open your hand only to flash the torch: every flash, it comes closer.', 'Hold the button and hover over a body to search it. Release to flash the torch.'],
-  door: ['', 'Push both open palms toward the screen and keep them there.', 'Hold the up arrow to push.'],
-  trunk: ['', 'Reach up, close your hand on the wheel and pull down. Three times.', 'Press at the top and drag down. Three times.'],
+  crawl: ['', 'Close your hand, pull it toward you (down, or back from the screen), open it, reach forward and do it again. The bar at the bottom fills as you go. If you hear it, cover your camera with your palm.', 'Press, drag down, release, repeat. Hold H to cover your eyes.'],
+  room: ['', 'Five bodies lie across the room, left to right. Move a closed hand over one and hold it there to search it: the pulse quickens when you are over one. Opening your hand flashes the torch, and every flash brings it closer.', 'Hold the button and hover over a body to search it. Release to flash the torch.'],
+  door: ['', 'Hold your open palm up and push it toward the screen, as if leaning on the door. Keep it there. Two hands hold it faster.', 'Hold the up arrow to push.'],
+  trunk: ['', 'Close your hand and pull it toward you, then open it. Three pulls open the hatch: the three lights count them.', 'Press at the top and drag down. Three times.'],
   hatch: ['', 'Grab the wheel on the hatch and wind it clockwise. A closed hand gives no light. A second hand could hold one.', 'Hold the button on the wheel and drag in clockwise circles.'],
   fuses: ['', 'Sweep the torch around. Carry each fuse to the panel above the levers.'],
   radio: ['', 'Grab the radio knob and turn it until the static dies, then hold it there.', 'Hold the button on the knob and drag in slow circles until the static dies.'],
@@ -33,7 +33,7 @@ const NUDGE = {
   valve: ['', 'Grab the small wheel on the right and spin it clockwise.', 'Hold the button on the small wheel and drag in fast clockwise circles.'],
 };
 const GOAL = {
-  crawl: 'The long way aft. Hand over hand.', room: 'One of them has the key. One of them is not crew.', door: 'Hold the door.', trunk: 'Open the hatch above you.',
+  crawl: 'Close your hand. Pull toward you. Open. Reach. Again.', room: 'Closed hand: search. Open hand: light. It moves when you look.', door: 'Hold the door.', trunk: 'Close your hand and pull. Three times.',
   hatch: 'The sea is coming in through the hatch.', fuses: 'Three fuses blew out of the panel. Your open hand is the only light.', radio: 'The surface is fading into static.',
   hide: 'It is at the glass. Cover your camera with your hand. Do not look until the ping.', blow: 'It is knocking a number. It only knocks with its eyes shut.', valve: 'The tanks are primed. The red wheel. Now.',
 };
@@ -145,7 +145,7 @@ export default {
     const spin = (key, C, R) => { const d = Math.hypot(HP.x - C.x, HP.y - C.y); if (!(input.grasp && d < R)) { spins[key] = null; return 0; } const a = Math.atan2(HP.y - C.y, HP.x - C.x); let dA = spins[key] == null ? 0 : -wrap(a - spins[key]); spins[key] = a; return d < 0.1 ? 0 : dA; };
     let placed = 0, freq = 0.12, tuned = 0, stat = null, pass = 0, gone = false, vturn = 0;
     const TUNE = 0.66;
-    let faked = false, blindT = 0, spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
+    let leverAge = 0, faked = false, blindT = 0, spd = 0, warned = false, level = 0.25, turn = 0, prevA = null, lastGrind = 0, safe = 0, bad = 0, strikes = 0, passT = 0, order = [], pull = null, knockT = 3, torchOn = 1, jolt = 0, sealed = false;
     const SEQ = [[1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2]][Math.random() * 4 | 0];                                   // lever indices: two, three, one
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const knock = () => A.sample('knock', A.sfx.thud);
@@ -205,7 +205,7 @@ export default {
         eyeOpen += ((watching ? 1 : 0) - eyeOpen) * Math.min(1, dt * (watching ? 2.2 : 6));
         thing.position.x = PC.x - 0.15 + Math.sin(tt * 0.6) * 0.05; thing.userData.eye.scale.set(1.7, 0.12 + eyeOpen * 1.6, 1);
         if (eyeOpen > 0.85 && torchOn > 0.5) { lit += dt; if (lit > 0.7) { lit = 0; thing.userData.eye.material = RED; if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } warned = true; cyc = 10.8; E.scare(0.5); E.goal('It saw your light. Close your hand when its eye opens.'); E.after(1.2, () => thing.userData.eye.material = WHITE); } } else lit = Math.max(0, lit - dt);
-        if (input.justGrasped && !pull) { const l = levers.find(l => !l.down && Math.hypot(HP.x - l.x, HP.y - l.h.position.y) < 0.4); if (l) { pull = { l, y0: HP.y, h0: l.h.position.y }; A.sample('clank', A.sfx.tap, 0.25, 1.7); E.progress(); } }
+        leverAge = input.grasp ? leverAge + dt : 0; if (input.grasp && leverAge < 0.55 && !pull) { const l = levers.find(l => !l.down && Math.hypot(HP.x - l.x, HP.y - l.h.position.y) < 0.4); if (l) { pull = { l, y0: HP.y, h0: l.h.position.y }; A.sample('clank', A.sfx.tap, 0.25, 1.7); E.progress(); } }
         if (pull) {
           pull.l.h.position.y = clamp(pull.h0 + (HP.y - pull.y0), 0.62, 1.3);
           if (pull.l.h.position.y <= 0.64) {
@@ -233,6 +233,8 @@ export default {
     const aM = c => new THREE.MeshLambertMaterial({ color: c }), aB = c => new THREE.MeshBasicMaterial({ color: c }), aPut = (m, x, y, z, par = AFT.g) => { m.position.set(x, y, z); par.add(m); return m; };
     AFT.tun = aPut(new THREE.Group(), 0, 0, 0); for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.12, 6, 20), aM(0x7a9a8a)); r.position.set(0, 1.9, -i * 2.2); AFT.tun.add(r); if (i % 3 === 1) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), aM(0x6a8a7a)); j.position.set(-2.2, 2.6, -i * 2.2); AFT.tun.add(j); } }
     AFT.pipe = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 34, 8), aM(0x9abaa8)), 0, 3.05, -14, AFT.tun); AFT.pipe.rotation.x = Math.PI / 2; for (let i = 0; i < 30; i++) aPut(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 5, 10), aM(0x9abaa8)), 0, 3.05, 1 - i * 1.1, AFT.tun);
+    AFT.grab = aPut(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 14), aB(0xd6ffe6)), 0, 3.05, 1.2); AFT.grab.rotation.y = Math.PI / 2; AFT.barBg = aPut(new THREE.Mesh(new THREE.BoxGeometry(3, 0.05, 0.03), aB(0x1a4a38)), 0, 0.5, 1.5); AFT.barFg = aPut(new THREE.Mesh(new THREE.BoxGeometry(1, 0.07, 0.04), aB(0xd6ffe6)), 0, 0.5, 1.52);
+    AFT.pips = [0, 1, 2].map(i => aPut(new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), aB(0x1a4a38)), -0.4 + i * 0.4, 0.6, 1.5));
     AFT.sea = aPut(new THREE.Mesh(new THREE.PlaneGeometry(30, 60), new THREE.MeshBasicMaterial({ color: 0x0c4634, transparent: true, opacity: 0.6 })), 0, 1.25, -10); AFT.sea.rotation.x = -Math.PI / 2;
     AFT.room = aPut(new THREE.Group(), 0, 0, 0); AFT.room.visible = false; aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -3.2, AFT.room); for (const x of [-3.4, 3.4]) { aPut(new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 3.4), aM(0x6a8a7a)), x, 1.6, -1.6, AFT.room); for (let k = 0; k < 4; k++) aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 8), aM(0x8aaa98)), x, 2.95, -2.8 + k * 0.8, AFT.room); }
     // the crew. Five of them, face down in the water. One has the key.
@@ -250,44 +252,46 @@ export default {
     function aftPlay(dt, tt, st) {
       const open = input.present && !input.grasp && !input.covered;
       if (st === 'crawl') {
-        if (input.grasp && input.present) { if (AFT.grip == null) { AFT.grip = HP.y; A.sample('clank', A.sfx.tap, 0.4); } const d = AFT.grip - HP.y; if (d > 0) { AFT.go += d / 26; AFT.grip = HP.y; E.progress(); } } else { AFT.grip = null; AFT.go = Math.max(0, AFT.go - dt * 0.004); }   // let go and the current takes a little back
+        if (input.grasp && input.present) { if (AFT.grip == null) { AFT.grip = [HP.y, HP.z]; A.sample('clank', A.sfx.tap, 0.4); } const d = Math.max(0, AFT.grip[0] - HP.y) + Math.max(0, HP.z - AFT.grip[1]) * 2.2; if (d > 0) { AFT.go += d / 15; AFT.pulled = 1; E.progress(); } AFT.grip = [HP.y, HP.z]; }
+        else { AFT.grip = null; }   // nothing is lost by letting go: you only ever move forward
         if (!AFT.passed && AFT.go > 0.45) { AFT.warn += dt; if (AFT.warn < 0.1) { A.sample('knock', null, 1); A.sample('heartbeat', null, 1); E.goal('It is in the water with you. Cover your eyes.'); }
-          if (input.covered) { AFT.hidT += dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.8) A.sample(Math.random() < 0.5 ? 'scrape' : 'thump', null, 0.8); if (AFT.hidT > 5) { AFT.passed = true; A.sample('sonar', A.sfx.ping); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; }); E.goal(GOAL.crawl); } }
+          if (input.covered || !input.present) { AFT.hidT += dt; E.fadeRate = 14; E.fade = 0; if (Math.random() < dt * 0.8) A.sample(Math.random() < 0.5 ? 'scrape' : 'thump', null, 0.8); if (AFT.hidT > 5) { AFT.passed = true; A.sample('sonar', A.sfx.ping); E.after(0.4, () => { E.fade = 1; E.fadeRate = 0; }); E.goal(GOAL.crawl); } }
           else { E.fade = 1; if (AFT.warn > 3.2 + AFT.hidT) return lungeNow('taken'); } }
-        if (AFT.go >= 1) { AFT.tun.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.cool = 2; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.visible = true; }   // in the dark you can see one small light, bobbing. It is not a lamp.
+        if (AFT.go >= 1) { AFT.tun.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.cool = 2; AFT.wasOpen = true; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.visible = true; }   // in the dark you can see one small light, bobbing. It is not a lamp.
         return; }
       if (st === 'room') {
         // the torch only flashes. Every flash shows you the room, and shows it where you are.
-        AFT.cool -= dt; if (open && AFT.cool <= 0 && AFT.flash <= 0) { AFT.flash = 0.55; AFT.cool = 1.6; A.sample('fuse', A.sfx.tap, 0.7); AFT.itStep++; AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), 0.2 + AFT.itStep * 0.02); if (AFT.itStep === 3) E.scare(0.5); }
+        AFT.cool -= dt; const opened = open && AFT.wasOpen === false; if (input.present) AFT.wasOpen = open; if (opened && AFT.cool <= 0 && AFT.flash <= 0) { AFT.flash = 0.55; AFT.cool = 1.6; A.sample('fuse', A.sfx.tap, 0.7); AFT.itStep++; AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), 0.2 + AFT.itStep * 0.02); if (AFT.itStep === 3) E.scare(0.5); }
         AFT.flash = Math.max(0, AFT.flash - dt);
         if (Math.hypot(AFT.it.position.x - HP.x, AFT.it.position.z - 0.9) < 0.9 && AFT.itStep > 2) return lungeNow('taken');
-        let best = 9, bi = -1; AFT.bodies.forEach((b, i) => { const d = Math.hypot(HP.x - b.x, (HP.y - 1.3) * 0.6, 0) + (b.done ? 9 : 0); if (d < best) { best = d; bi = i; } });   // bodies are found by x, and by lowering your hand to the water
+        let best = 9, bi = -1; AFT.bodies.forEach((b, i) => { const d = Math.abs(HP.x - b.x) + (b.done ? 9 : 0); if (d < best) { best = d; bi = i; } });   // bodies are found by x, and by lowering your hand to the water
         if ((AFT.pulseT -= dt) < 0 && !open) { AFT.pulseT = 0.25 + clamp(best, 0, 2) * 0.55; A.sample('heartbeat', null, 0.35 + 0.65 * (1 - clamp(best / 2, 0, 1))); }
-        if (input.grasp && best < 0.55 && HP.y < 2.1) { if (AFT.at !== bi) { AFT.at = bi; AFT.search = 0; } AFT.search += dt; E.progress(); AFT.bodies[bi].g.rotation.z = Math.min(Math.PI, AFT.search * 2.6);
+        if (input.grasp && best < 0.8) { if (AFT.at !== bi) { AFT.at = bi; AFT.search = 0; } AFT.search += dt; E.progress(); AFT.bodies[bi].g.rotation.z = Math.min(Math.PI, AFT.search * 2.6);
           if (AFT.search > 1.2) { AFT.bodies[bi].done = true; AFT.search = 0; AFT.at = -1; if (bi === AFT.keyAt) { AFT.key = true; A.sample('plant', A.sfx.solve, 0.9); } else { A.sample('scrape', A.sfx.tap, 0.7); if (++AFT.strikes === 2) { AFT.it.position.lerp(V3(HP.x, 2.5, 0.9), 0.35); E.scare(0.6); } } } }
         else { AFT.search = 0; AFT.at = -1; }
         if (AFT.key) { AFT.room.visible = false; AFT.door.visible = true; AFT.it.visible = false; AFT.flash = 0; E.setStage('door'); E.say('DS-23'); AFT.hold = 0; }
         return; }
       if (st === 'door') {
-        const one = input.present && !input.grasp && HP.z < 0.62, two = one && E.other.on && E.other.pos.z < 0.75; AFT.pound -= dt;
+        const one = input.present && !input.grasp && (HP.z < 0.85 || E.other.on), two = one && E.other.on; AFT.pound -= dt;
         if (one) { AFT.hold += dt * (two ? 1 : 0.55); AFT.slack = Math.max(0, AFT.slack - dt * 2); E.progress(); } else { AFT.slack += dt; AFT.hold = Math.max(0, AFT.hold - dt * 0.6); }
         if (AFT.pound < 0) { AFT.pound = 0.9 - Math.min(0.5, AFT.hold * 0.05); A.sample('thump', null, 1); E.shake(0.5 + AFT.slack * 0.3); AFT.hit = 1; }
-        if (AFT.slack > 2.6) return lungeNow('taken');
+        if (AFT.slack > 4) return lungeNow('taken');
         if (AFT.hold >= 8) { AFT.door.visible = false; AFT.hatch.visible = true; A.sample('clank', A.sfx.solve, 1); E.setStage('trunk'); }
         return; }
       if (st === 'trunk') {
-        if (input.grasp && input.present) { if (AFT.pullY == null && HP.y > 2.5) { AFT.pullY = HP.y; } else if (AFT.pullY != null && AFT.pullY - HP.y > 1.0) { AFT.pullY = null; AFT.pulls++; A.sample('wheel', A.sfx.tap, 0.9); E.shake(0.3); E.progress(); } } else AFT.pullY = null;
+        if (input.grasp && input.present) { if (AFT.pullY == null) { AFT.pullY = [HP.y, HP.z]; } else if ((AFT.pullY[0] - HP.y) + (HP.z - AFT.pullY[1]) * 2.2 > 0.7 && !AFT.pullDone) { AFT.pullDone = true; AFT.pulls++; A.sample('wheel', A.sfx.tap, 0.9); E.shake(0.3); E.progress(); } } else { AFT.pullY = null; AFT.pullDone = false; }
         if (AFT.pulls >= 3 && !AFT.out) { AFT.out = true; A.sample('blow', A.sfx.rumble, 1); E.say('DS-16'); E.after(4.5, () => E.end(true)); } }
     }
     function aftDraw(dt, tt) {
       E.danger = E.stage === 'crawl' ? (AFT.warn > 0 && !AFT.passed ? 1 : AFT.go * 0.4) : E.stage === 'room' ? Math.min(1, 0.25 + AFT.itStep * 0.15) : E.stage === 'door' ? 0.7 + Math.min(0.3, AFT.slack * 0.2) : 0.2;
       const st = E.stage, open = input.present && !input.grasp && !input.covered;
-      AFT.tun.position.z = AFT.go * 26; AFT.sea.position.y = 1.25 + Math.sin(tt * 1.1) * 0.03;
+      AFT.tun.position.z += (AFT.go * 26 - AFT.tun.position.z) * Math.min(1, dt * 6); AFT.sea.position.y = 1.25 + Math.sin(tt * 1.1) * 0.03;
+      { const cr = st === 'crawl'; AFT.grab.visible = AFT.barBg.visible = AFT.barFg.visible = cr; AFT.pips.forEach(m => m.visible = st === 'trunk'); if (cr) { const g = input.grasp && input.present; AFT.grab.position.set(HP.x * 0.15, g ? HP.y + 0.1 : 3.05, 1.2); AFT.grab.scale.setScalar(g ? 0.8 : 1 + 0.12 * Math.sin(tt * 5)); AFT.barFg.scale.x = Math.max(0.001, clamp(AFT.go, 0, 1) * 3); AFT.barFg.position.x = -1.5 + AFT.barFg.scale.x / 2; } }
       AFT.torch.position.set(HP.x, HP.y + 0.2, HP.z + 0.8); AFT.torch.intensity = st === 'room' ? (AFT.flash > 0 ? 60 : 0) : (open ? 26 : st === 'door' || st === 'trunk' ? 9 : 0.6) * (0.9 + 0.1 * Math.sin(tt * 31));
       AFT.amb.intensity = st === 'room' ? (AFT.flash > 0 ? 0.5 : 0.015) : 0.06;
       if (st === 'room') { AFT.cr.glow.intensity = 2.2 + Math.sin(tt * 5.3); AFT.it.lookAt(HP.x, 2.2, 3); AFT.cr.pose(AFT.itStep > 3 ? 0.6 : 0.15, Math.min(1, AFT.itStep * 0.2), dt, tt); AFT.bodies.forEach((b, i) => { b.g.position.y = 1.32 + Math.sin(tt * 0.9 + i * 2) * 0.03; }); }
       if (st === 'door') { AFT.hit = Math.max(0, (AFT.hit || 0) - dt * 3); AFT.slab.position.z = -0.4 + AFT.hit * 0.14 + AFT.slack * 0.05; AFT.bar.scale.x = Math.max(0.001, AFT.hold / 8 * 3); AFT.it.visible = AFT.hit > 0.25; if (AFT.it.visible) { AFT.it.position.set(0, 2.75, -0.75); AFT.it.rotation.set(0, 0, 0); AFT.it.scale.setScalar(0.4); AFT.cr.glow.intensity = 3; AFT.cr.pose(1, 0, dt, tt); } }
-      if (st === 'trunk') { AFT.wheel.rotation.z += dt * (AFT.pullY != null ? 3 : 0.1); AFT.it.visible = false; }
+      if (st === 'trunk') { AFT.wheel.rotation.z += dt * (AFT.pullY != null ? 3 : 0.1); AFT.pips.forEach((m, i) => m.material.color.setHex(i < AFT.pulls ? 0xd6ffe6 : 0x1a4a38)); AFT.it.visible = false; }
       if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 0.9); AFT.cr.glow.intensity = 9; AFT.cr.pose(1, 1, dt, tt); E.fade = 1; }
       if (E.stage === 'won') E.lift = Math.min(0.5, E.lift + dt * 0.06);
     }

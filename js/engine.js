@@ -211,7 +211,7 @@ function updateHand(dt) {
 
 /* ---------- what a room gets to work with ---------- */
 let resumeAt = null, hintsUsed = 0, idle = 0, hintTier = 0, held = null, timers = [], jolt = 0, flash = 0, lastStep = '';
-let sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
+let graspAge = 0, sticky = {}, pulse = 0, wasGrasp = false, lostT = 0;
 const load = () => { try { return { solved: {}, ...JSON.parse(localStorage.getItem('tangan3') || '{}') }; } catch { return { solved: {} }; } };
 const save = v => { try { localStorage.setItem('tangan3', JSON.stringify(v)); } catch {} };
 export const E = {
@@ -295,7 +295,8 @@ export const E = {
   carry(items, dt, { yOff = 0.12, minY = 0, minZ = 0.1, reach = 0.6, grabY = 0.25 } = {}) {
     const near = items.map(p => ({ p, d: Math.hypot(p.position.x - HP.x, p.position.y + grabY - HP.y) })).sort((a, b) => a.d - b.d)[0];
     const hot = near && near.d < reach ? near.p : null;
-    if (input.justGrasped && hot && !held) { held = hot; held.userData.held = true; A.sample(room.grab || 'grab', A.sfx.tap, 0.7); E.progress(); }
+    graspAge = input.grasp ? graspAge + dt : 0;   // a grab counts for half a second after the hand closes, so closing a moment early or a little to one side still picks the thing up
+    if (input.grasp && graspAge < 0.55 && hot && !held) { held = hot; held.userData.held = true; A.sample(room.grab || 'grab', A.sfx.tap, 0.7); E.progress(); }
     if (held && !input.grasp) { const h = held; held = null; h.userData.held = false; h.userData.drop?.(h); }
     if (held) { tmp.set(HP.x, Math.max(minY, HP.y - yOff), Math.max(minZ, HP.z)); held.position.lerp(tmp, 1 - Math.pow(0.0002, dt)); held.rotation.z += (clamp(-HV.x * 0.09, -0.5, 0.5) - held.rotation.z) * Math.min(1, dt * 8); }
     return hot;
