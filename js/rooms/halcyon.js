@@ -11,6 +11,9 @@ const LINES = {
   'HS-06': { v: 'meridian', text: 'Oxygen at four percent. I am sorry, Ada.' },
   'HS-10': { v: 'meridian', text: 'I revoked your palm. Use the override on your tag instead.' },
   'HS-11': { v: 'meridian', text: 'This is my trust key, Ada. Trace it, and the escape pod is yours.' },
+  'HS-20': { v: 'meridian', text: 'Airlock 2 camera. Someone is at the outer lock, holding up a palm. Ada. It is your palm.' },
+  'HS-21': { v: 'meridian', text: 'I cannot tell you apart. Show me the number. A recording cannot answer a question.' },
+  'HS-22': { v: 'meridian', text: 'It has stopped replaying you. It is copying you now. Close your hand the moment the light turns red. Be faster than it.' },
   'HS-12': { v: 'meridian', text: 'Pod armed. Push, twist, pull. Or open the airlock for him. It is your choice.' },
 };
 const NUDGE = {
@@ -18,12 +21,14 @@ const NUDGE = {
   code: ['', 'Your tag shows four groups of dots. Hold up that many fingers for each, left to right.', 'Your tag shows four groups of dots. Press that number key for each, left to right.'],
   grid: ['', 'Pinch a tile to turn it. Join the left socket to the right socket.', 'Click a tile to turn it. Join the left socket to the right socket.'],
   scan: ['', 'Hold your open hand inside the ring, in the air, and keep it there. Do not rest it on anything.', 'Keep the pointer inside the ring without pressing. Pressing counts as resting your hand.'],
+  cam: ['', 'Count the bars between the two screens and hold up that many fingers. The copy on the right cannot.', 'Count the bars between the two screens and press that number key.'],
+  live: ['', 'Keep your hand open. The instant the round light turns red, close it.', 'Keep the button up. The instant the round light turns red, press.'],
   glyph: ['', 'Close your hand and pass it through each bright node in turn without letting go.', 'Hold the button and drag through each bright node in turn.'],
   choice: ['', 'Pod on the right: press ARM, twist the dial a quarter turn, then keep one hand on ARM while the other pulls the lever. Or pull the red airlock lever on the left.', 'Pod on the right: press ARM, twist the dial a quarter turn, then hold Space over ARM and pull the lever with the mouse. Or pull the red airlock lever on the left.'],
 };
 const GOAL = {
   palm: 'The bay is sealed. The door wants a hand.', code: 'The override is printed on your tag.', grid: 'Comms has no power. Every tile must carry it.',
-  scan: 'Telemetry reads whoever holds a hand in the ring.', glyph: 'Accept MERIDIAN\u2019s trust key.', choice: 'Two voices, one lever each. Only one of those levers needs a human.',
+  scan: 'Telemetry reads whoever holds a hand in the ring.', cam: 'Two of you on two screens. Only one can answer.', live: 'It copies you a moment late. Be the one who moves first.', glyph: 'Accept MERIDIAN\u2019s trust key.', choice: 'Two voices, one lever each. Only one of those levers needs a human.',
 };
 export default {
   handStyle: { th: 1.05, op: 1 }, id: 'halcyon', title: 'Halcyon Station', tag: 'sci-fi thriller', first: 'palm', total: 600, look: 6, px: 1,
@@ -33,10 +38,10 @@ export default {
   voices: { meridian: 'MERIDIAN', vos: 'Cmdr. Vos \u2014 comm' }, lines: LINES, nudge: NUDGE, goal: GOAL,
   story: 'Year 2189, in orbit over Europa. You are Tech-3 Ada Rook, sealed in a maintenance bay. The station AI says it is keeping you alive. The commander says it has gone rogue. One of them is lying.',
   cam: { pos: [0.3, 2.1, 7.8], look: [0, 1.8, 0], par: 0.45, zoom: 1.2 },
-  win: { title: 'Pod away', tag: 'Europa falls behind you.', line: 'HS-05', lineDelay: 1500, delay: 6 },
-  lose: { title: 'Oxygen: 0%', tag: 'You waited too long to choose. Halcyon Station is silent.', line: 'HS-06', lineDelay: 300, scare: 0.5, delay: 4.2 },
+  win: { title: 'Airlock 2 sealed', tag: 'Whatever it was, all it ever had was a recording of you.', line: 'HS-05', lineDelay: 1500, delay: 6 },
+  lose: { title: 'Oxygen: 0%', tag: 'You waited too long. Halcyon Station is silent.', line: 'HS-06', lineDelay: 300, scare: 0.5, delay: 4.2 },
   sfx: { beep: 'h_beep', ping: 'h_ping', rumble: 'h_rumble', solve: 'h_solve', wrong: 'h_wrong' },
-  deaths: { airlock: { title: 'Airlock 2', tag: 'There was no shuttle. There had been no Commander Vos for six days. Something else was using his voice.', scare: 1, delay: 3.2 } },
+  deaths: { airlock: { title: 'Airlock 2', tag: 'The lock read a palm it knew, and opened. It was your palm. It was not you.', scare: 1, delay: 3.2 } },
   build(E) {
     E.sigil(0.34, -2.95, 0.62, 0.3, '#ffffff');
     const { THREE, V3, clamp, input, A, HP, HV } = E, scene = E.scene;
@@ -124,6 +129,33 @@ export default {
       const win = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16), pm); win.rotation.x = Math.PI / 2; win.position.set(1.9, 1.15, -0.6); cho.add(win); }
 
     A.sample('airlock', null, 0); A.sample('flatline', null, 0); let breach = 0; const maw = W(new THREE.SphereGeometry(1.1, 10, 8), CO, -1.9, 1.7, -0.6); maw.visible = false;
+    // THE FINALE. Two screens: on the left the bay camera, which is your own webcam, live. On the right the airlock camera, where something is holding up your hand:
+    // first a recording of you from earlier in this room, then, when that fails, a copy of you a moment late.
+    const camEl = document.getElementById('cam'), FW = 160, FH = 120;
+    const mkC = () => { const c = document.createElement('canvas'); c.width = FW; c.height = FH; return c; };
+    const snap = cx => {   // the camera as you are now, mirrored; without a camera, a drawn hand that shows what yours is doing
+      if (camEl && camEl.readyState >= 2 && camEl.videoWidth) { const vw = camEl.videoWidth, vh = camEl.videoHeight, sc = Math.max(FW / vw, FH / vh); cx.save(); cx.translate(FW, 0); cx.scale(-1, 1); cx.filter = 'grayscale(1) contrast(1.25)'; cx.drawImage(camEl, (FW - vw * sc) / 2, (FH - vh * sc) / 2, vw * sc, vh * sc); cx.restore(); cx.filter = 'none'; }
+      else { cx.fillStyle = '#9a9a98'; cx.fillRect(0, 0, FW, FH); cx.fillStyle = '#2a2a2a'; const n = input.grasp ? 0 : (input.fingers || 5), hx = FW / 2 + (HP.x / 2.7) * 50, hy = 78; cx.beginPath(); cx.arc(hx, hy, 20, 0, 7); cx.fill(); for (let i = 0; i < n; i++) cx.fillRect(hx - 19 + i * 8.5, hy - 46, 5, 34); } };
+    const screen = (x, frameCol) => { const c = mkC(), cx = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const g = new THREE.Group(); const fr = new THREE.Mesh(B(2.3, 1.78, 0.1), new THREE.MeshBasicMaterial({ color: frameCol })), pic = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.575), new THREE.MeshBasicMaterial({ map: tex })); pic.position.z = 0.06; g.add(fr, pic); g.position.set(x, 2.55, -0.6); g.visible = false; scene.add(g); return { g, c, cx, tex, fr }; };
+    const SL = screen(-1.35, WH), SR = screen(1.35, CO);
+    const barBg = new THREE.Mesh(B(2.3, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: DIM })), barM = new THREE.Mesh(B(1, 0.14, 0.1), new THREE.MeshBasicMaterial({ color: CO })); barBg.position.set(1.35, 1.52, -0.6); barM.position.set(1.35, 1.52, -0.58); barBg.visible = barM.visible = false; scene.add(barBg, barM);
+    const ask = [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(B(0.11, 0.5, 0.08), new THREE.MeshBasicMaterial({ color: WH })); m.position.set(-0.36 + i * 0.18, 1.0, 0.2); m.visible = false; scene.add(m); return m; });
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), new THREE.MeshBasicMaterial({ color: DIM })); lamp.position.set(0, 1.05, 0.2); lamp.visible = false; scene.add(lamp);
+    const REC = [], LAG = []; let recT = 0, scrT = 0, recI = 0, breachT = 0, want = 0, wins = 0, askT = 0, glitch = 0, lampT = 0, lampOn = 0, wasOpen = false, lastWant = 0;
+    const pick = () => { do { want = 1 + Math.floor(Math.random() * 5); } while (want === lastWant); lastWant = want; askT = 0; ask.forEach((m, i) => m.visible = i < want); };
+    const startCam = () => { if (SL.g.visible) return; TL.g.visible = false; nodes.forEach(n => n.visible = false); SL.g.visible = SR.g.visible = barBg.visible = barM.visible = true; breachT = 0.12; E.setStage('cam'); E.say('HS-20'); E.after(7, () => { if (E.stage === 'cam') { E.say('HS-21'); pick(); } }); };
+    const startLive = () => { ask.forEach(m => m.visible = false); lamp.visible = true; lampT = 3; lampOn = 0; wins = 0; flash = 0.8; E.setStage('live'); E.say('HS-22'); };
+    const feeds = (dt, st) => {
+      if (st === 'palm' || st === 'code' || st === 'scan' || st === 'pause') { if ((recT -= dt) < 0) { recT = 0.14; const c = REC.length < 44 ? mkC() : REC.shift(); snap(c.getContext('2d')); REC.push(c); } }   // it is watching you from the start
+      if (st !== 'cam' && st !== 'live') return;
+      if ((scrT -= dt) > 0) return; scrT = 0.07;
+      snap(SL.cx); SL.tex.needsUpdate = true;
+      const c = mkC(); c.getContext('2d').drawImage(SL.c, 0, 0); LAG.push(c); if (LAG.length > 17) LAG.shift();
+      const src = st === 'live' ? LAG[0] : REC.length ? REC[(recI = (recI + (glitch > 0 ? 7 : 1)) % REC.length)] : SL.c, x = SR.cx;
+      x.drawImage(src, glitch > 0 ? (Math.random() - 0.5) * 30 : 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#ff9a8a'; x.fillRect(0, 0, FW, FH); x.globalCompositeOperation = 'source-over';
+      if (glitch > 0) { x.fillStyle = '#ff2a1a'; for (let i = 0; i < 5; i++) x.fillRect(0, Math.random() * FH, FW, 2 + Math.random() * 5); }
+      SR.tex.needsUpdate = true;
+    };
     let palmT = 0, ci = 0, dwell = 0, wrongT = 0, alignT = 0, gi = 0, step = 0, dialA = 0, pull = null, flash = 0;
     E.after(0.9, () => E.say('HS-00'));
     function play(dt, tt) {
@@ -136,7 +168,7 @@ export default {
       if (st === 'code') {
         const want = CODE[ci], n = input.present ? input.fingers : 0;
         tagDots.forEach((g, i) => g.forEach(d => { setCol(d, i < ci ? DIM : i === ci ? WH : CY); d.scale.y = i === ci ? 1 + 0.2 * Math.sin(tt * 7) : 1; }));   // spent groups go dim, the one being asked for is white and pulsing, the rest wait
-        if (n === want) { wrongT = 0; if ((dwell += dt) > 0.55) { A.sfx.beep(); ci++; dwell = 0; E.progress(); if (ci === 4) { A.sfx.solve(); setCol(plate, WH); palmG.material.color.set(WH); E.setStage('pause'); E.say('HS-02'); E.after(7.5, () => { plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); board.visible = true; E.setStage('grid'); }); } } }
+        if (n === want) { wrongT = 0; if ((dwell += dt) > 0.55) { A.sfx.beep(); ci++; dwell = 0; E.progress(); if (ci === 4) { A.sfx.solve(); setCol(plate, WH); palmG.material.color.set(WH); E.setStage('pause'); E.say('HS-02'); E.after(7.5, () => { plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); TL.g.visible = true; E.setStage('scan'); E.say('HS-03'); }); } } }
         else { dwell = 0; if (n > 0 && n < 6) { if ((wrongT += dt) > 1.4) { wrongT = 0; ci = 0; A.sfx.wrong(); flash = 0.6; } } else wrongT = 0; }
       }
       if (st === 'grid') {
@@ -154,9 +186,27 @@ export default {
         if (inRing && sp < 2.2) { held += dt; E.progress(); steady = tremor < 0.006 ? steady + dt : 0; } else { held = Math.max(0, held - dt * 2); steady = 0; }
         if (steady > 2.2) { steady = 0; held = 0; flagged = 1.6; A.sfx.wrong(); E.shake(0.2); E.goal('Too steady. It has stopped believing you are alive. Hold your hand in the air.'); }
         TL.ring.scale.setScalar(1 + 0.08 * Math.sin(tt * 5) * (inRing ? 1 : 0));
-        if (held > 5 || held > 50) { A.sfx.ping(); E.setStage('pause'); hisN = 0.001; A.sample('flatline', null, 0.6); E.goal('Nothing alive is that steady.'); E.after(2.6, () => E.say('HS-04')); E.after(10, () => { TL.g.visible = false; nodes.forEach(n => n.visible = true); E.setStage('glyph'); E.say('HS-11'); }); }
+        if (held > 5 || held > 50) { A.sfx.ping(); E.setStage('pause'); hisN = 0.001; A.sample('flatline', null, 0.6); E.goal('Nothing alive is that steady.'); E.after(2.6, () => E.say('HS-04')); E.after(10, startCam); }
       }
       if (hisN > 0 && TL.g.visible) { hisN = Math.min(TL.N, hisN + dt * 16); TL.his.forEach((m, i) => m.visible = i < hisN); }   // his trace draws itself in: a dead straight line
+      feeds(dt, st); glitch = Math.max(0, glitch - dt);
+      if (st === 'cam' || st === 'live') {
+        breachT += dt / (st === 'cam' ? 45 : 70); barM.scale.x = Math.max(0.001, 2.3 * clamp(breachT, 0, 1)); barM.position.x = 1.35 - 1.15 + barM.scale.x / 2;
+        if (breachT >= 1) { breach = true; A.sample('airlock', A.sfx.rumble, 1); return E.die('airlock'); }
+      }
+      if (st === 'cam' && want) {
+        const n = input.grasp ? 0 : input.fingers;
+        if (n === want) { E.progress(); if ((askT += dt) > 0.6) { wins++; breachT = Math.max(0, breachT - 0.16); glitch = 0.7; flash = 0.5; A.sfx.beep(); if (wins >= 4) { want = 0; A.sfx.solve(); E.after(1.2, startLive); } else pick(); } } else askT = Math.max(0, askT - dt * 2);
+        ask.forEach((m, i) => { m.scale.y = i < want ? 1 + 0.5 * clamp(askT / 0.6, 0, 1) : 1; });
+      }
+      if (st === 'live') {
+        const open = !input.grasp;
+        if (lampOn > 0) { lampOn += dt; if (input.grasp) { if (lampOn < 0.95) { wins++; breachT = Math.max(0, breachT - 0.1); flash = 0.6; A.sfx.beep(); E.progress(); if (wins >= 3) { A.sfx.solve(); SR.fr.material.color.set(DIM); barM.visible = false; return E.end(true); } } lampOn = 0; lampT = 1.6 + Math.random() * 2.4; }
+          else if (lampOn > 1.6) { lampOn = 0; lampT = 1.4 + Math.random() * 2; breachT += 0.12; A.sfx.wrong(); } }   // too slow: the copy got there with you
+        else if (open && (lampT -= dt) < 0) { lampOn = 0.001; A.sfx.ping?.(); }
+        else if (!open) lampT = Math.max(lampT, 1.2);                                    // a hand held shut proves nothing: the light waits for an open one
+        lamp.material.color.set(lampOn > 0 ? CO : DIM); lamp.scale.setScalar(lampOn > 0 ? 1.25 : 1);
+      }
       if (st === 'glyph') {
         nodes.forEach((n, i) => { const k = ORDER.indexOf(i); setCol(n, k < gi ? WH : k === gi ? CY : DIM); n.rotation.y = k === gi ? tt * 4 : 0; n.scale.setScalar(k === gi ? 1.3 + 0.2 * Math.sin(tt * 7) : 1); });
         if (!input.grasp && gi > 0) { gi = 0; trail.forEach(l => scene.remove(l)); trail = []; }
@@ -173,6 +223,7 @@ export default {
       }
     }
     return {
+      get want() { return want; }, get lampOn() { return lampOn; }, get breach() { return breachT; }, get wins() { return wins; },
       update(dt, tt, live) {
         if (live) play(dt, tt);
         if (breach) { maw.visible = true; maw.position.lerp(V3(E.cam.position.x, 2.0, 4.8), Math.min(1, dt * 6)); maw.scale.lerp(V3(4, 4, 4), Math.min(1, dt * 6)); }
@@ -186,6 +237,9 @@ export default {
         else if (st === 'code') { ci = 3; dwell = 1; input.fingers = CODE[3]; plate.visible = palmG.visible = tag.visible = scanBar.visible = false; tagDots.flat().forEach(d => d.visible = false); board.visible = true; E.setStage('grid'); }
         else if (st === 'grid') tiles.forEach(t => { const k = (4 - (t.turns % 4)) % 4; for (let i = 0; i < k; i++) { t.bits = rot(t.bits); t.turns++; } });
         else if (st === 'scan') { TL.g.visible = true; held = 99; }
+        else if (st === 'pause' && TL.g.visible && !SL.g.visible) startCam();
+        else if (st === 'cam') { want = 0; startLive(); }
+        else if (st === 'live') { barM.visible = false; E.end(true); }
         else if (st === 'glyph') { nodes.forEach(n => n.visible = false); cho.visible = door.visible = true; E.setStage('choice'); }
         else if (st === 'choice') { A.sfx.rumble(); E.end(true); }
       },

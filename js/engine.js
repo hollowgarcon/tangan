@@ -167,7 +167,7 @@ function poseHand(H, C, shape, grasp, n, dt, flat, k, rot) {
 }
 // every box dresses your hand differently: th = thickness, back = solid back of the hand, op = opacity, cuff = a glove's cuff
 let hstyle = { th: 1, back: true, op: 0.9, cuff: false };
-function applyStyle(st = {}) { hstyle = { th: 1, back: true, op: 0.9, cuff: false, col: 0xffe2a8, em: 0xb07a30, ...st }; HM.color.setHex(hstyle.col); HM.emissive.setHex(hstyle.em); HM.opacity = hstyle.op; HM.transparent = hstyle.op < 1; for (const H of [H1, H2]) { H.back.visible = hstyle.back; H.cuff.visible = hstyle.cuff; } }
+function applyStyle(st = {}) { hstyle = { th: 1, back: true, op: 0.9, cuff: false, ...st }; if (hstyle.col != null) { HM.color.setHex(hstyle.col); HM.emissive.setHex(hstyle.em || 0); } HM.opacity = hstyle.op; HM.transparent = hstyle.op < 1; for (const H of [H1, H2]) { H.back.visible = hstyle.back; H.cuff.visible = hstyle.cuff; } }
 // reaching toward the screen sends the hand INTO the room: further from the glass, so smaller. Pulling back brings it up to the glass.
 const depthZ = d => 0.15 + (1 - clamp((d - 0.7) / 0.8, 0, 1)) * 1.25;
 const sizeAt = z => room?.constHand ? 1 : 0.78 + 0.5 * clamp((z - 0.15) / 1.25, 0, 1);

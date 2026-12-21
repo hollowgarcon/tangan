@@ -102,7 +102,7 @@ export default {
           else if (c && !f) { if (heat >= 1) { quench += dt / 0.9; E.progress(); } else if (heat > 0.25) { heat = 0; A.sample('wrong', A.sfx.wrong, 0.6); ruined += 0.34; E.shake(0.25); } }   // quenched before it was white: it cracks
           else heat = Math.max(0, heat - dt * 0.12);
           if (over > 1.6) { heat = 0; over = 0; quench = 0; ruined++; A.sample('wrong', A.sfx.wrong, 0.7); E.shake(0.4); if (ruined >= 3) return E.die('slag'); }   // held in the fire too long: it slumps
-          if (quench >= 1) { teeth[tooth].visible = true; gauge[tooth].material.color.setHex(0xe8b84a); tooth++; heat = 0; over = 0; quench = 0; A.sample('hiss', A.sfx.solve, 0.9); E.shake(0.2); if (tooth === 1) E.say('DV-03'); if (tooth === 3) E.after(0.9, startWarden); }
+          if (quench >= 1 && tooth < 3) { teeth[tooth].visible = true; gauge[tooth].material.color.setHex(0xe8b84a); tooth++; heat = 0; over = 0; quench = 0; A.sample('hiss', A.sfx.solve, 0.9); E.shake(0.2); if (tooth === 1) E.say('DV-03'); if (tooth === 3) E.after(0.9, startWarden); }
           const white = heat >= 1; colA.setHex(0x4a4e5a).lerp(colB.setHex(FIRE), clamp(heat * 1.4, 0, 1)); if (white) colA.lerp(colB.setHex(HOT), 0.5 + 0.5 * Math.sin(tt * 14)); if (quench > 0) colA.lerp(colB.setHex(ICE), quench); keyM.color.copy(colA);
           key.position.y = KEYP.y + Math.sin(tt * 2) * 0.03; key.rotation.z = white ? Math.sin(tt * 30) * 0.02 * (1 + over) : 0;
         }
@@ -117,7 +117,7 @@ export default {
           if (burn >= 1) { A.sample('gong', A.sfx.solve, 0.9); frozen = 1.4; E.end(true); }
         }
       },
-      skip() { const st = E.stage; if (st === 'gate') SEAL.forEach(s => { s.t = 1; }); else if (st === 'forge') { while (tooth < 2) { teeth[tooth].visible = true; tooth++; } heat = 1; quench = 1; } else if (st === 'warden') burn = 1; },
+      skip() { const st = E.stage; if (st === 'gate') SEAL.forEach(s => { s.t = 1; s.done = true; }); else if (st === 'forge' && tooth < 3) { while (tooth < 2) { teeth[tooth].visible = true; tooth++; } heat = 1; quench = 1; } else if (st === 'warden') burn = 1; },
     };
   },
 };

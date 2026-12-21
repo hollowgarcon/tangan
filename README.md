@@ -11,10 +11,10 @@ A shop that is only open at night. A shopkeeper who wants to shake your hand bef
 | Box | Setting | Look | What your hand is |
 |---|---|---|---|
 | **Omah Dalang** | A Javanese shadow-puppet stage, voiced in Javanese with English subtitles | Lamplit dither, after *Return of the Obra Dinn* | A shadow. Two hands make a bird. |
-| **Depth 300** | A sinking submarine, 1962 | Green phosphor line-screen | The only light. A closed hand is dark. |
+| **Depth 300** | A sinking submarine, 1962 | Green phosphor line-screen | The only light. To hide, you cover your real camera with your palm and the screen goes black with you. |
 | **The Ashgrove Séance** | A Victorian parlour, seven candles | Scratchboard engraving | A window: frame the table with your fingers to see what is hidden. |
-| **The Deepforge Vault** | A dwarven forge | Flat colour and ink line, after *Sable* | Something that burns if it holds on too long. |
-| **Halcyon Station** | An orbital station with one visitor at the airlock | White room, black tools, red threat, after *SUPERHOT* | Proof that you are alive: a living hand is never perfectly still. |
+| **The Deepforge Vault** | A dwarven forge | Flat colour and ink line, after *Sable* | Fire in the right hand, frost in the left. An open hand pours it out. |
+| **Halcyon Station** | An orbital station with one visitor at the airlock | White room, black tools, red threat, after *SUPERHOT* | Proof that you are alive. The thing outside has a recording of your hand, taken from your own camera. |
 | **The Sixth Box** | The shop counter | All five, one after another | Everything above. |
 
 ## Play it
