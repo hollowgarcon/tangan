@@ -1,5 +1,6 @@
 // Room — Depth 300. October 1962, three hundred metres down. Your hand holds the only torch.
 // Look: green phosphor line-screen with scanlines, like watching through a sonar tube. One accent: emergency red.
+import { bloodEye } from '../hale.js';
 const LINES = {
   'DS-01': { v: 'hale', text: 'Kestrel, Kestrel, this is Seahawk. Do you read? We have you at three hundred metres.' },
   'DS-02': { v: 'hale', text: 'Get that hatch sealed. Every turn buys you time.' },
@@ -51,7 +52,7 @@ export default {
   win: { title: 'The surface', tag: 'There was never a Hale. Something talked you all the way up.', line: 'DS-24', lineDelay: 1500, delay: 13 },
   lose: { title: 'Flooded', tag: 'The sea reached the lamp before you reached the surface.', line: 'DS-06', delay: 4 },
   deaths: {
-    taken: { title: 'In the water with you', tag: 'It did not need light to find you. It only needed you to look.', scare: 1, delay: 3.4 },
+    taken: { title: 'Lieutenant Hale', tag: 'He said he would talk you up, one step at a time. He never said who to.', scare: 1, delay: 3.4 },
     seen: { title: 'It saw you', tag: 'You looked before it had gone. It was looking back.', line: 'DS-06', lineDelay: 2200, scare: 1, delay: 3 },
     crush: { title: 'Crush depth', tag: 'Wrong tanks, twice. The Kestrel folded like paper.', line: 'DS-06', lineDelay: 1800, scare: 0.9, delay: 3.2 },
   },
@@ -105,11 +106,8 @@ export default {
     const thing = new THREE.Group(); thing.position.set(PC.x - 1.6, PC.y, 0.07); scene.add(thing);
     // One eye, as big as the window. Shut, the glass is simply black. Open, it is wet and white and full of blood, and it is looking for you.
     const eye = new THREE.Object3D(); eye.material = null; thing.userData.eye = eye;
-    const EYE = (() => { const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), C = S / 2; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      let q = g.createRadialGradient(C, C, 60, C, C, C); q.addColorStop(0, '#e6fff0'); q.addColorStop(0.62, '#c4f4d8'); q.addColorStop(0.86, '#5aa884'); q.addColorStop(1, '#1c5a42'); g.fillStyle = q; g.fillRect(0, 0, S, S);
-      g.strokeStyle = '#ff0000'; g.lineCap = 'round'; const vein = (x, y, a, w, n) => { for (let k = 0; k < n; k++) { const d = Math.hypot(x - C, y - C); if (d < 196) return; const to = Math.atan2(C - y, C - x); a += (rnd() - 0.5) * 1.1; a += Math.atan2(Math.sin(to - a), Math.cos(to - a)) * 0.3; const nx = x + Math.cos(a) * 26, ny = y + Math.sin(a) * 26; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; w = Math.max(8, w * 0.9); if (rnd() < 0.3) vein(x, y, a + (rnd() < 0.5 ? -0.8 : 0.8), w * 0.75, n - k - 2); } };
-      for (let k = 0; k < 17; k++) { const a = k / 17 * 6.283 + rnd() * 0.25; vein(C + Math.cos(a) * 500, C + Math.sin(a) * 500, a + Math.PI, 22 + rnd() * 12, 9 + (rnd() * 6 | 0)); }
-      const t = new THREE.CanvasTexture(cv); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    const EYE = (() => {
+      const t = new THREE.CanvasTexture(bloodEye()); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
       const u = { v: { value: t }, open: { value: 0 }, mad: { value: 0 }, pup: { value: 0.5 }, off: { value: new THREE.Vector2(9, 0) }, look: { value: new THREE.Vector2() }, t: { value: 0 } };
       const m = new THREE.Mesh(new THREE.CircleGeometry(0.78, 44), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 p; void main(){ p = position.xy / .78; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform sampler2D v; uniform float open, mad, pup, t; uniform vec2 off, look; varying vec2 p;
@@ -262,7 +260,7 @@ export default {
       for (const sx of [-1, 1]) { cap(0.075, 0.5, sx * 0.42, -0.03, -0.45 + (i % 2) * 0.2, Math.PI / 2, 0, sx * (0.5 + (i % 3) * 0.3)); cap(0.06, 0.45, sx * (0.6 + (i % 2) * 0.1), -0.06, -0.85, Math.PI / 2, 0, sx * -0.4); cap(0.1, 0.6, sx * 0.16, -0.04, 0.75, Math.PI / 2, 0, sx * 0.12); }
       g.rotation.y = i * 1.3; return { g, x, z, done: false }; });
     AFT.keyAt = Math.floor(Math.random() * 5);
-    AFT.cr = E.seaThing({ skin: 0x7ab8a0, light: 0xb8ffe0 }); AFT.it = AFT.cr.g; AFT.it.visible = false; scene.add(AFT.it);
+    AFT.cr = E.hale(); AFT.it = AFT.cr.g; AFT.it.visible = false; scene.add(AFT.it);
     AFT.door = aPut(new THREE.Group(), 0, 0, 0); AFT.door.visible = false; { aPut(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), aM(0x5a7a6a)), 0, 3, -0.6, AFT.door); AFT.slab = aPut(new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.25), aM(0x9abaa8)), 0, 2.0, -0.4, AFT.door); AFT.port = aPut(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), aB(0x020807)), 0, 2.75, -0.26, AFT.door); aPut(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 6, 20), aM(0xb8d8c8)), 0, 2.75, -0.25, AFT.door); AFT.bar = aPut(new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), aB(0xd6ffe6)), 0, 0.45, 0.6, AFT.door);
       const rv = new THREE.SphereGeometry(0.05, 8, 6), RM = aM(0xd8f0e4), DK = aM(0x3a5a4c); for (let k = 0; k < 9; k++) for (const x of [-1.15, 1.15]) aPut(new THREE.Mesh(rv, RM), x, -1.6 + k * 0.4, 0.14, AFT.slab); for (let k = 0; k < 6; k++) for (const y of [-1.65, 1.65]) aPut(new THREE.Mesh(rv, RM), -0.95 + k * 0.38, y, 0.14, AFT.slab);
       for (const y of [-0.55, -1.1]) aPut(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 0.1), DK), 0, y, 0.15, AFT.slab); for (const y of [1.1, -0.2, -1.4]) { const h = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 10), DK), -1.36, y, 0.05, AFT.slab); h.castShadow = false; aPut(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.1), DK), -1.1, y, 0.16, AFT.slab); }
@@ -272,7 +270,7 @@ export default {
       for (const sx of [-1, 1]) aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 8), aM(0xb8d8c8)), sx * 0.45, 1.8, -1.2, AFT.hatch); for (let k = 0; k < 8; k++) { const r = aPut(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 8), aM(0xb8d8c8)), 0, 0.2 + k * 0.42, -1.2, AFT.hatch); r.rotation.z = Math.PI / 2; } for (let k = 0; k < 4; k++) { const r = aPut(new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.06, 6, 34), aM(0x9abaa8)), 0, 0.5 + k * 1.1, 0, AFT.hatch); r.rotation.x = Math.PI / 2; }
       const lid = aPut(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.18, 26), aM(0xa8c8b8)), 0, 3.3, 0.12, AFT.hatch); lid.rotation.x = Math.PI / 2; for (let k = 0; k < 14; k++) aPut(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), aM(0xd8f0e4)), Math.cos(k / 14 * 6.283) * 0.95, 3.3 + Math.sin(k / 14 * 6.283) * 0.95, 0.22, AFT.hatch); }
     AFT.amb = new THREE.HemisphereLight(0x3fd08a, 0x000000, 0.05); AFT.torch = new THREE.PointLight(0xd6ffe6, 0, 9, 1.5); AFT.g.add(AFT.amb, AFT.torch);
-    const lungeNow = cause => { AFT.scream = 1.3; A.sample('sea_shriek', () => A.sample('shriek', null, 1), 1); A.sample('lunge', null, 1); E.scare(1); E.shake(1); E.die(cause); };
+    const lungeNow = cause => { AFT.scream = 1.9; A.sample('sea_shriek', () => A.sample('shriek', null, 1), 1); A.sample('lunge', null, 1); E.scare(1); E.shake(1); E.die(cause); };
     // OUT THROUGH THE HATCH. The wheel you wound shut turns back by itself, the lid swings, and behind it there is no light at all.
     const hole = new THREE.Group(); hole.position.set(HC.x, HC.y, 0.2); hole.visible = false; scene.add(hole); { const h = new THREE.Mesh(new THREE.CircleGeometry(0.95, 30), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.add(h); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.09, 8, 34), BRASS); rim.position.z = 0.03; hole.add(rim);
       hole.userData.lid = new THREE.Group(); hole.userData.lid.position.set(-0.95, 0, 0.05); hole.add(hole.userData.lid); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.14, 26), STEEL); l.rotation.x = Math.PI / 2; l.position.x = 0.95; hole.userData.lid.add(l); }
@@ -339,13 +337,13 @@ export default {
       { const fed = FL.st === 'fed', n = Math.floor(FL.p * NH + 0.001), held = fed && PL.on && !FL.bad; FL.flash = Math.max(0, (FL.flash || 0) - dt * 4); FL.rush = Math.max(0, (FL.rush || 0) - dt * 2.5); FL.holds.forEach((h, k) => { h.g.visible = (fed || FL.st === 'past') && k >= n - (PL.on ? 1 : 0) && k < NH; const z = 0.35 - k * STEP + FL.S - FL.i * D; h.g.position.set(-FL.side * PX, 1.95, z); const now = k === n; h.g.scale.setScalar(now ? (held ? 1.12 + FL.flash * 0.3 : 1.15 + 0.22 * Math.sin(tt * 7)) : 0.8); h.m.color.setHex(now ? 0xffffff : 0x3fd08a); if (z > 6) h.g.visible = false; });
         FL.streaks.forEach(m => { m.userData.z = (m.userData.z + dt * 16) % 9; m.position.z = m.userData.z - 3; m.material.opacity = FL.rush * 0.7; m.visible = FL.rush > 0.03; });
         E.view = E.stage === 'crawl' && FL.st !== 'done' ? { pos: [0.5 - (fed ? FL.side * 0.35 : 0), 2.0 - FL.rush * 0.08, 7.4 - FL.rush * 0.55], look: [0, 1.75, 0], par: 0.35, rate: 6 } : null; FL.mad = Math.max(0, (FL.mad || 0) - dt); }
-      const feed = FL.st === 'fed', mad = FL.mad > 0 || FL.st === 'angry' || (FL.st === 'held' && FL.near > 0.6); AFT.it.position.set(FL.x, 1.95 + Math.sin(tt * 0.9) * 0.15, FL.z); AFT.it.scale.setScalar(0.95); if (feed && !(FL.mad > 0)) AFT.it.lookAt(FL.f.position.x, FL.f.position.y, FL.f.position.z + 0.4); else AFT.it.lookAt(HP.x * 0.4, 1.9, 7); AFT.cr.glow.intensity = 2.4; AFT.cr.pose(feed ? 0.55 + 0.35 * Math.sin(tt * 9) : mad ? 0.8 : 0.12, feed ? 0.9 : mad ? 0.8 : 0.1, dt, tt);
+      const feed = FL.st === 'fed', mad = FL.mad > 0 || FL.st === 'angry' || (FL.st === 'held' && FL.near > 0.6); AFT.it.position.set(FL.x, 1.95 + Math.sin(tt * 0.9) * 0.15, FL.z); AFT.it.scale.setScalar(1.25); if (feed && !(FL.mad > 0)) AFT.it.lookAt(FL.f.position.x, FL.f.position.y, FL.f.position.z + 0.4); else AFT.it.lookAt(HP.x * 0.4, 1.9, 7); AFT.cr.glow.intensity = 5; AFT.cr.pose(feed ? 0.55 + 0.35 * Math.sin(tt * 9) : mad ? 0.8 : 0.12, feed ? 0.9 : mad ? 0.8 : 0.1, dt, tt);
     }
     // from the passage into the engine room, through the bulkhead door at the end of it
     AFT.frame = aPut(new THREE.Group(), 0, 1.9, -9); AFT.frame.visible = false; { const w = new THREE.Shape(); w.moveTo(-4, -3); w.lineTo(4, -3); w.lineTo(4, 3.4); w.lineTo(-4, 3.4); w.lineTo(-4, -3); const h = new THREE.Path(); h.absellipse(0, 0, 1.0, 1.45, 0, 6.3, true); w.holes.push(h); const pl = new THREE.Mesh(new THREE.ShapeGeometry(w, 30), aM(0x7a9a8a)); const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 8, 34), aM(0xb8d8c8)); rim.scale.set(1.03, 1.48, 1); const dk = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), aB(0x000000)); dk.position.z = -0.6; AFT.frame.add(pl, rim, dk); }
     function toEngine() { AFT.frame.visible = true; AFT.it.visible = false; A.sample('creak', A.sfx.grind, 0.8, 0.8); const c = E.cam.position;
       E.after(1.2, () => E.through({ dur: 4.6, push: () => input.present && (input.grasp || E.reaching()), out: [[[c.x, c.y, c.z], [0, 1.75, 0]], [[0.2, 1.9, 1], [0, 1.9, -9]], [[0, 1.9, -5.5], [0, 1.9, -12]], [[0, 1.9, -8.6], [0, 1.9, -14]]],
-        swap: () => { AFT.tun.visible = false; AFT.frame.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.strikes = 0; AFT.cool = 2; AFT.wasOpen = true; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.scale.setScalar(1); AFT.it.visible = true; }, in: [[[0, 2.3, 11], [0, 1.9, 0]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]], durIn: 2.6 })); }   // in the dark you can see one small light, bobbing. It is not a lamp.
+        swap: () => { AFT.tun.visible = false; AFT.frame.visible = false; AFT.room.visible = true; E.setStage('room'); E.say('DS-22'); AFT.strikes = 0; AFT.cool = 2; AFT.wasOpen = true; AFT.it.position.set(3.0, 2.5, -2.6); AFT.it.scale.setScalar(1.2); AFT.it.visible = true; }, in: [[[0, 2.3, 11], [0, 1.9, 0]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]], durIn: 2.6 })); }   // in the dark you can see one small light, bobbing. It is not a lamp.
     // turning round, fast, because of what you heard
     const turnTo = (dir, swap) => E.through({ quick: true, dur: 0.75, edge: 0.55, durIn: 0.9, out: [[[0.5, 2.0, 7.4], [0, 1.75, 0]], [[0.5, 2.0, 7.4], [dir * 9, 1.9, 5]]], swap, in: [[[0.5, 2.0, 7.4], [-dir * 9, 1.9, 5]], [[0.5, 2.0, 7.4], [0, 1.75, 0]]] });
     function aftPlay(dt, tt, st) {
@@ -384,13 +382,13 @@ export default {
       { const cr = false; AFT.grab.visible = AFT.barBg.visible = AFT.barFg.visible = cr; AFT.pips.forEach(m => m.visible = st === 'trunk'); if (cr) { const g = input.grasp && input.present; AFT.grab.position.set(HP.x * 0.15, g ? HP.y + 0.1 : 3.05, 1.2); AFT.grab.scale.setScalar(g ? 0.8 : 1 + 0.12 * Math.sin(tt * 5)); AFT.barFg.scale.x = Math.max(0.001, clamp(AFT.go, 0, 1) * 3); AFT.barFg.position.x = -1.5 + AFT.barFg.scale.x / 2; } }
       if (E.travelling && st !== 'crawl' || FL.st === 'done' && st === 'crawl') AFT.torch.position.set(E.cam.position.x, E.cam.position.y + 0.3, E.cam.position.z - 1.5); else AFT.torch.position.set(HP.x, HP.y + 0.2, HP.z + 0.8); AFT.torch.intensity = st === 'room' || st === 'key' ? (AFT.flash > 0 ? 60 : 0) : (st === 'crawl' ? (FL.st === 'done' ? 24 : 5) : open ? 26 : st === 'door' || st === 'trunk' ? 9 : 0.6) * (0.9 + 0.1 * Math.sin(tt * 31));
       AFT.amb.intensity = st === 'room' ? (AFT.flash > 0 ? 0.5 : 0.015) : 0.06;
-      if (st === 'room') { AFT.cr.glow.intensity = 2.2 + Math.sin(tt * 5.3); AFT.it.lookAt(HP.x, 2.2, 3); AFT.cr.pose(AFT.itStep > 3 ? 0.6 : 0.15, Math.min(1, AFT.itStep * 0.2), dt, tt); AFT.bodies.forEach((b, i) => { b.g.position.y = 1.32 + Math.sin(tt * 0.9 + i * 2) * 0.03; }); }
+      if (st === 'room') { AFT.cr.glow.intensity = AFT.itStep > 2 ? 1.6 : 0.5; AFT.it.lookAt(HP.x, 2.2, 3); AFT.cr.pose(AFT.itStep > 3 ? 0.6 : 0.15, Math.min(1, AFT.itStep * 0.2), dt, tt); AFT.bodies.forEach((b, i) => { b.g.position.y = 1.32 + Math.sin(tt * 0.9 + i * 2) * 0.03; }); }
       if (st === 'door') { AFT.hit = Math.max(0, (AFT.hit || 0) - dt * 3); AFT.slab.position.z = -0.4 + AFT.hit * 0.14 + AFT.slack * 0.05; AFT.bar.scale.x = Math.max(0.001, AFT.hold / 8 * 3); AFT.it.visible = AFT.hit > 0.25; AFT.dogs.rotation.z = 0.5 + AFT.hit * 0.5; if (AFT.it.visible) { AFT.it.position.set(0, 2.75, -0.75); AFT.it.rotation.set(0, 0, 0); AFT.it.scale.setScalar(0.4); AFT.cr.glow.intensity = 3; AFT.cr.pose(1, 0, dt, tt); } }
       if (st === 'trunk') { AFT.wheel.rotation.z += ((AFT.haul || 0) * 2.1 - AFT.wheel.rotation.z) * Math.min(1, dt * 12); AFT.pips.forEach((m, i) => m.material.color.setHex(i < AFT.pulls ? 0xd6ffe6 : 0x1a4a38)); AFT.it.visible = false; }
       screamDraw(dt, tt);
       if (E.stage === 'won') E.lift = Math.min(0.5, E.lift + dt * 0.06);
     }
-    function screamDraw(dt, tt) { if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 0.9); AFT.cr.glow.intensity = 9; AFT.cr.pose(1, 1, dt, tt); E.fade = 1; } }
+    function screamDraw(dt, tt) { if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 1.15); AFT.sT = (AFT.sT || 0) + dt; AFT.cr.glow.intensity = 9; AFT.cr.pose(AFT.sT < 0.45 ? 0.38 : 1, 1, dt, tt); E.fade = 1; } }
     function eyeDraw(dt, tt) { const u = EYE.u, mad = eye.material === RED, st = E.stage, lerp = (a, b, k) => a + (b - a) * Math.min(1, dt * k); EYE.sc = Math.max(0, (EYE.sc ?? 2) - dt); if (EYE.sc <= 0) { EYE.sc = 0.4 + Math.random() * 1.5; EYE.lx = (Math.random() - 0.5) * 0.8; EYE.ly = (Math.random() - 0.5) * 0.5; }
       u.t.value = tt; u.off.value.set((thing.position.x - PC.x + 0.15) / 0.78, 0); u.open.value = lunge ? 0 : st === 'blow' ? clamp(eyeOpen * 1.05 - 0.05, 0, 1) : lerp(u.open.value, 1, 6); u.mad.value = mad ? 1 : 0;
       const seek = mad || torchOn > 0.5 && st !== 'fuses'; u.look.value.set(lerp(u.look.value.x, seek ? clamp((HP.x - PC.x) * 0.35, -0.6, 0.6) : EYE.lx || 0, seek ? 7 : 16) + (mad ? (Math.random() - 0.5) * 0.06 : 0), lerp(u.look.value.y, seek ? clamp((HP.y - PC.y) * 0.3, -0.45, 0.4) : EYE.ly || 0, seek ? 7 : 16)); u.pup.value = lerp(u.pup.value, mad ? 0 : torchOn > 0.5 ? 0.25 : 1, 5); }   // it follows your light; in the dark it looks about, and its pupil opens
@@ -401,7 +399,7 @@ export default {
         if (gone) thing.position.x += dt * 0.7;
         if (E.stage === 'won') { level = Math.max(0, level - dt * 0.5); E.lift = Math.min(0.45, E.lift + dt * 0.05); }
         if (dart > 0) { dart -= dt * 2.2; thing.position.x = PC.x - 1.6 + (1 - dart) * 3.2; if (dart <= 0) thing.position.x = PC.x - 1.7; }
-        eyeDraw(dt, tt); if (lunge) { if (!AFT.seen) { AFT.seen = true; AFT.scream = 1.3; A.sample('sea_shriek', null, 1); E.shake(1); } torchOn = 1; screamDraw(dt, tt); }
+        eyeDraw(dt, tt); if (lunge) { if (!AFT.seen) { AFT.seen = true; AFT.scream = 1.9; A.sample('sea_shriek', null, 1); E.shake(1); } torchOn = 1; screamDraw(dt, tt); }
         if (E.stage === 'lost') { if (!lunge) level += dt * 0.9; E.fade = lunge ? Math.max(0.05, E.fade - dt * 0.5) : 0.25; }
         water.position.y = level + Math.sin(tt * 1.3) * 0.015;
         const leak = sealed ? 0 : 1 - turn / 1080;

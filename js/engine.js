@@ -9,6 +9,7 @@
 //   look 5  text mode: the scene redrawn in type    (kept in the engine, unused)
 //   look 7  an infrared camera in a dark room       (the fourth box: your own room)
 import * as THREE from '../vendor/three.module.js';
+import { makeHale } from './hale.js';
 import { input, initMouse, initHands, inputFrame, endFrame } from './input.js';
 import { face, learnShut } from './face.js';
 import * as A from './audio.js';
@@ -336,7 +337,7 @@ export const E = {
     const hair = []; if (o.hair !== false) for (let i = 0; i < (o.long ? 0 : 34); i++) { const an = -0.35 + (i / 33) * (Math.PI + 0.7), len = 0.9 + (i * 37 % 10) * 0.08, h = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.006, len, 4), HR), r = 0.47 + (i % 3) * 0.03; h.position.set(Math.cos(an) * r * 0.95, 0.3 - len / 2, Math.sin(an) * -r * 0.5 + (i % 4 === 0 ? 0.42 : 0.0)); h.userData = { x: h.position.x, ph: i * 1.7 }; head.add(h); hair.push(h); }
     // hair to the waist: a solid fall of it down the back, and loose lengths in front that cover most of the face
     if (o.long) { const fall = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.72, 2.7, 26, 6, true, Math.PI * 0.42, Math.PI * 1.16), new THREE.MeshLambertMaterial({ color: o.hairCol ?? 0x14100e, side: THREE.DoubleSide })); fall.position.set(0, -0.95, -0.06); { const P2 = fall.geometry.attributes.position; for (let i = 0; i < P2.count; i++) { const a = Math.atan2(P2.getX(i), P2.getZ(i)), f = 1 + 0.045 * Math.sin(a * 23) + 0.03 * Math.sin(a * 41 + P2.getY(i) * 3); P2.setX(i, P2.getX(i) * f); P2.setZ(i, P2.getZ(i) * f * 0.8); } fall.geometry.computeVertexNormals(); } head.add(fall);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.53, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.4), HR); cap.scale.set(1, 1.28, 1.02); cap.position.set(0, 0.035, -0.03); head.add(cap);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.53, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.4), new THREE.MeshBasicMaterial({ color: 0x050405 })); cap.scale.set(1, 1.28, 1.02); cap.position.set(0, 0.035, -0.03); head.add(cap);
       for (let i = 0; i < 46; i++) { const u = i / 45 * 2 - 1, ab = Math.abs(u), len = 1.9 + ((i * 29) % 17) * 0.05, bare = u > 0.02 && u < 0.4; if (bare && i % 4) continue; const h = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.007, len, 4), HR); h.position.set(u * 0.5, 0.36 - ab * 0.14 - len / 2, 0.47 - ab * ab * 0.42 + (i % 3) * 0.012); h.userData = { x: h.position.x, ph: i * 1.3 }; head.add(h); hair.push(h); } }
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.6, 10), SK); neck.position.y = -0.85; const body = new THREE.Mesh(o.long ? new THREE.CylinderGeometry(0.16, 1.15, 5.2, 34, 12, true) : new THREE.ConeGeometry(0.75, 2.4, 12, 1, true), new THREE.MeshLambertMaterial({ color: o.dress ?? 0x8a8070, side: THREE.DoubleSide })); body.position.y = o.long ? -3.55 : -2.25; if (o.long) { const P3 = body.geometry.attributes.position; for (let i = 0; i < P3.count; i++) { const a = Math.atan2(P3.getX(i), P3.getZ(i)), dn = clamp((2.6 - P3.getY(i)) / 5.2, 0, 1), sh = Math.max(0, 1 - Math.abs(dn - 0.07) * 9) * 0.34, f = 1 + (0.09 * Math.sin(a * 9) + 0.05 * Math.sin(a * 17 + 1)) * dn; P3.setX(i, P3.getX(i) * f + Math.sin(a) * sh); P3.setZ(i, P3.getZ(i) * f * 0.8); } body.geometry.computeVertexNormals(); }   /* a long gown in folds, with shoulders under it */ g.add(neck, body);
     const arms = [-1, 1].map(sx => { const a = new THREE.Group(); a.position.set(sx * 0.42, -1.15, 0); const up = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 1.0, 6), SK); up.position.y = -0.5; const fore = new THREE.Group(); fore.position.y = -1.0; const f = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 1.0, 6), SK); f.position.y = -0.5; fore.add(f);
@@ -348,32 +349,10 @@ export const E = {
       // open: how far the jaw has dropped (0 to 1). reach: how far the arms have come up toward you (0 to 1).
       pose(wantOpen, wantReach, dt, tt) { open += (wantOpen - open) * Math.min(1, dt * 14); reach += (wantReach - reach) * Math.min(1, dt * 6); jaw.rotation.x = open * 1.15; jaw.position.y = -0.3 - open * 0.1;
         head.rotation.z = Math.sin(tt * 1.3) * 0.06 + open * 0.18 * Math.sin(tt * 31); head.rotation.x = -0.1 + open * 0.12; eyes.forEach(e => e.scale.setScalar(1 + open * 0.5));
-        hair.forEach(h => { h.position.x = h.userData.x + Math.sin(tt * 1.7 + h.userData.ph) * 0.012; h.rotation.z = Math.sin(tt * 1.3 + h.userData.ph) * 0.05; });
+        hair.forEach(h => { h.position.x = h.userData.x * (1 + (o.long ? open * 0.42 : 0)) + Math.sin(tt * 1.7 + h.userData.ph) * 0.012; h.rotation.z = Math.sin(tt * 1.3 + h.userData.ph) * 0.05; });
         arms.forEach(({ a, fore, sx }) => { a.rotation.x = -reach * 1.75; a.rotation.z = sx * (0.12 + reach * 0.25); fore.rotation.x = -reach * 0.5 + Math.sin(tt * 9 + sx) * 0.04 * reach; }); } };
   },
-  // What lives at three hundred metres. Nothing about it is a person: a long blind head that is mostly mouth, needle teeth that do not fit inside it, clusters of dead white eyes,
-  // a lure on a stalk that is the only light it gives off, and arms that are not arms. Same handles as creature(): pose(open, reach, dt, tt).
-  seaThing(o = {}) {
-    const g = new THREE.Group(), SK = new THREE.MeshLambertMaterial({ color: o.skin ?? 0x6a9a88 }), BK = new THREE.MeshBasicMaterial({ color: 0x000000 }), TH = new THREE.MeshLambertMaterial({ color: 0xe8fff0 }), EY = new THREE.MeshBasicMaterial({ color: 0xd6ffe6 }), LU = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const head = new THREE.Group(); g.add(head);
-    const shape = (geo, top) => { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const f = Math.max(0, z); x *= 1 + f * 0.9; z *= 1.9; y *= top ? 0.55 + f * 0.5 : 0.4 + f * 0.7; y += Math.sin(z * 9 + x * 5) * 0.018 + Math.sin(x * 17) * 0.012; P.setXYZ(i, x, y, z); } geo.computeVertexNormals(); return geo; };   // a wedge that widens toward the mouth, ridged like something grown, not built
-    const upper = new THREE.Mesh(shape(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2), true), SK); head.add(upper);
-    const jaw = new THREE.Group(); jaw.position.set(0, -0.02, -0.55); head.add(jaw); const lower = new THREE.Mesh(shape(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), false), SK); lower.position.z = 0.55; jaw.add(lower);
-    const gullet = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), BK); gullet.scale.set(1.5, 0.5, 1.6); gullet.position.set(0, -0.02, 0.2); head.add(gullet);
-    const fang = (par, an, up, k) => { const r = 0.74, t = new THREE.Mesh(new THREE.ConeGeometry(0.016 + k * 0.006, 0.2 + k * 0.22, 5), TH); t.position.set(Math.sin(an) * r, up ? -0.02 : 0.02, Math.cos(an) * r * 1.05 - (par === jaw ? -0.55 : 0)); t.rotation.x = up ? Math.PI : 0; t.rotation.z = Math.sin(an * 7) * 0.25; t.position.y += (up ? -1 : 1) * (0.1 + k * 0.11); par.add(t); };
-    for (let i = 0; i < 19; i++) { const an = -1.15 + i / 18 * 2.3; fang(head, an, true, (i * 7 % 5) / 4); fang(jaw, an + 0.06, false, (i * 5 % 4) / 3); }
-    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.02 + (k % 3) * 0.012, 6, 5), EY); e.position.set(sx * (0.3 + k * 0.06), 0.2 - k * 0.012 + (k % 2) * 0.05, 0.2 - k * 0.14); head.add(e); }   // too many eyes, and none of them looking
-    const stalk = []; let par = head, prev = null; for (let k = 0; k < 6; k++) { const sgm = new THREE.Group(); sgm.position.set(0, k ? 0.22 : 0.24, k ? 0 : 0.1); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.22, 4), SK); c.position.y = 0.11; sgm.add(c); par.add(sgm); par = sgm; stalk.push(sgm); }
-    const lure = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), LU); lure.position.y = 0.25; par.add(lure); const lureL = new THREE.PointLight(o.light ?? 0x9affd0, 0, 5, 1.5); lure.add(lureL);
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.62, 3.2, 12), SK); body.rotation.x = -Math.PI / 2; body.position.set(0, -0.05, -2.2); body.scale.set(1.2, 1, 0.8); g.add(body);
-    const tent = []; for (let i = 0; i < 6; i++) { const root = new THREE.Group(), sx = i < 3 ? -1 : 1, row = i % 3; root.position.set(sx * (0.5 + row * 0.08), -0.25 - row * 0.1, -0.6 - row * 0.35); g.add(root); let p2 = root; const segs = []; for (let k = 0; k < 7; k++) { const sgm = new THREE.Group(); sgm.position.z = k ? 0.32 : 0; const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03 - k * 0.0035, 0.036 - k * 0.0035, 0.32, 5), SK); c.rotation.x = Math.PI / 2; c.position.z = 0.16; sgm.add(c); p2.add(sgm); p2 = sgm; segs.push(sgm); } tent.push({ root, segs, sx, row, ph: i * 1.9 }); }
-    let open = 0, reach = 0;
-    return { g, head, jaw, glow: lureL, lure,
-      pose(wantOpen, wantReach, dt, tt) { open += (wantOpen - open) * Math.min(1, dt * 12); reach += (wantReach - reach) * Math.min(1, dt * 5);
-        jaw.rotation.x = 0.12 + open * 1.0; upper.rotation.x = -open * 0.35; head.rotation.z = Math.sin(tt * 0.9) * 0.08 + open * 0.1 * Math.sin(tt * 37); head.rotation.y = Math.sin(tt * 0.6) * 0.12 * (1 - open);
-        stalk.forEach((sgm, k) => { sgm.rotation.x = 0.42 + Math.sin(tt * 1.4 + k * 0.7) * 0.1; sgm.rotation.z = Math.sin(tt * 1.1 + k) * 0.08; }); lure.scale.setScalar(1 + 0.25 * Math.sin(tt * 5.3));
-        tent.forEach(t => { t.root.rotation.y = t.sx * (0.9 - reach * 0.75); t.root.rotation.x = -0.1 - t.row * 0.12 + reach * 0.2; t.segs.forEach((sgm, k) => { sgm.rotation.y = Math.sin(tt * 1.7 + t.ph + k * 0.8) * (0.22 - reach * 0.1) - t.sx * reach * 0.1; sgm.rotation.x = Math.cos(tt * 1.3 + t.ph + k * 0.6) * 0.16; }); }); } };
-  },
+  hale: o => makeHale(THREE, o),   // what lives at three hundred metres. Same handles as creature(): pose(open, reach, dt, tt)
   goal(text) { $('goal').textContent = text; $('goal').classList.add('on'); },
   tell(tier = 1) { hintTier = tier; nudge(tier); idle = 0; },
   after(sec, fn) { const r = room; timers.push(setTimeout(() => { if (room === r && R) fn(); }, sec * 1000)); },
@@ -414,10 +393,15 @@ export const E = {
   shake(s = 0.5) { jolt = Math.max(jolt, s); },
   die(cause) { E.end(false, cause); },
   winTag(t) { E.wtag = t; },
+  // the win is kept from here on, whatever happens next
+  bank() { if (E.banked) return; E.banked = true; const secs = Math.round(E.clock), sv = load(); sv.tries = sv.tries || {}; sv.stats = sv.stats || {}; if (!sv.solved[room.id] || secs < sv.solved[room.id]) sv.solved[room.id] = secs; sv.stats[room.id] = { t: secs, deaths: sv.tries[room.id] || 0, hints: hintsUsed }; sv.tries[room.id] = 0; save(sv); },
+  // a last card that is not the last card. Touching it, or waiting, does the same thing.
+  fakeWin(cb) { E.bank(); E.fakeCb = cb; const s = Math.round(E.clock); $('hint').hidden = true; showCard(`<h1>${room.win.title}</h1><p class="tag">${room.win.tag}</p><p class="fine">Opened in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</p><div class="row"><button data-act="fake">Play again</button><button data-act="fake" class="ghost">Back to the shelf</button></div>`); $('card').classList.remove('death'); },
+  unfake() { E.fakeCb = null; $('card').classList.add('off'); $('card').innerHTML = ''; },
   end(win, cause) {
     if (E.stage === 'won' || E.stage === 'lost') return;
     const o = win ? { ...room.win, ...(E.wtag ? { tag: E.wtag } : {}) } : (room.deaths?.[cause] || room.lose), secs = Math.round(E.clock), steps = Object.keys(room.goal || {}), at = Math.max(0, steps.indexOf(lastStep)) + 1;
-    { const sv = load(); sv.tries = sv.tries || {}; sv.stats = sv.stats || {}; if (win) { if (!sv.solved[room.id] || secs < sv.solved[room.id]) sv.solved[room.id] = secs; sv.stats[room.id] = { t: secs, deaths: sv.tries[room.id] || 0, hints: hintsUsed }; sv.tries[room.id] = 0; } else sv.tries[room.id] = (sv.tries[room.id] || 0) + 1; save(sv); }
+    if (win) E.bank(); else { const sv = load(); sv.tries = sv.tries || {}; sv.stats = sv.stats || {}; sv.tries[room.id] = (sv.tries[room.id] || 0) + 1; save(sv); }
     if (!win && !o.quiet) E.scare(o.scare ?? 0.7);
     E.setStage(win ? 'won' : 'lost'); $('story').classList.remove('on'); E.endT = performance.now(); $('hint').hidden = true; E.drop();
     if (o.line) setTimeout(() => room && E.say(o.line), o.lineDelay ?? 400);
@@ -500,7 +484,7 @@ function startRoom(id, arrive) {
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
   sticky = {}; E.danger = 0; A.stopTension(); E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
-  E.view = null; E.wtag = null; E.snapTo = null; E.shade(true); trav = null; carryW = 0; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
+  E.view = null; E.wtag = null; E.banked = false; E.fakeCb = null; E.snapTo = null; E.shade(true); trav = null; carryW = 0; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
   camBase.set(...room.cam.pos); lookBase.set(...room.cam.look); cam.position.copy(camBase);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
@@ -517,6 +501,7 @@ export function boot(rooms) {
   ROOMS = rooms; initMouse(); resize(); hub(true);
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'fake') return E.fakeCb?.();
     if (b.dataset.act === 'tut') return ready() ? tutorial(null) : null;
     if (b.dataset.act === 'skiptut') return tutorial.done();
     if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } if (E.stage !== 'hub') return startRoom(b.dataset.room); return load().tut ? openBox(b.dataset.room) : tutorial(b.dataset.room); }

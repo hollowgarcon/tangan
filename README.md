@@ -47,6 +47,7 @@ The picture is processed in your browser and is never uploaded. When something f
 - Plain HTML, CSS and JavaScript modules. No build step, no server code.
 - [three.js](https://threejs.org) for the rooms (vendored in `vendor/`).
 - [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/guide) for hands, face and, in the fourth box, for telling you apart from your own room. The library and the hand model load from a CDN when the camera is turned on; the face and person models are in `models/` (Apache 2.0).
+- What lives in the submarine is built in code too (`js/hale.js`).
 - One full-screen shader pass gives every box its look (`js/engine.js`).
 - One file per room in `js/rooms/`.
 - Voices, music and sound effects were generated with ElevenLabs.

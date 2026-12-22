@@ -105,6 +105,7 @@ function tts(text, v) {
   if (pick) u.voice = pick;
   speechSynthesis.speak(u);
 }
+export const speaking = () => !!current && !current.paused && !current.ended && current.currentTime > 0;
 export function stopVoice() {
   if (current) { current.pause(); current = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
