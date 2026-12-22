@@ -17,7 +17,7 @@ A shop that is only open at night. A shopkeeper who wants to shake your hand bef
 
 | Box | Setting | Look | What your hands do there |
 |---|---|---|---|
-| **Omah Dalang** | A Javanese shadow theatre, voiced in Javanese with English subtitles. Eerie, never loud. | Lamplit ordered dither | They cast shadows. Two hands are a bird, two fingers a mouse-deer, an opening hand a crocodile. |
+| **Omah Dalang** | A Javanese shadow theatre, voiced in Javanese with English subtitles. Eerie, never loud. | Lamplit ordered dither | They cast shadows. One hand is enough: wave it for a bird, two fingers for a mouse-deer, open and shut for a crocodile. |
 | **Depth 300** | A sinking submarine, 1962 | Green phosphor and red flare light | They are the torch, and later they throw flares, because what is in the passage goes to light. |
 | **The Ashgrove Séance** | A Victorian parlour, and what is upstairs | Scratchboard engraving | They move the planchette, and part the coats in the wardrobe you are hiding in. |
 | **The fourth box** | Opens when the other three have | | |

@@ -26,6 +26,8 @@ export const input = {
   hands: [],              // raw landmark arrays (screen px) for the overlay
   gap: 1,                 // how far apart thumb and first finger are, 0 (touching) to 1 (wide open). Mouse: higher on the screen is wider, pressing shuts it
   jaws: 0,                // how many times lately the hand has opened and shut like a mouth
+  flat: false,            // a hand held open (either one)
+  wave: 0,                // how much the hand has been moving lately, 0 to 1
   bunny: false,           // first and second fingers up, the rest down: two ears
   real: [],               // where your hands really are in the mirrored picture, 0..1 (the last box draws on the picture itself)
   rsize: 0.18, luma: 110,   // the main hand's size in the picture, and how bright the picture is
@@ -87,7 +89,7 @@ export function initMouse() {
 }
 
 /* ---------------- hands ---------------- */
-let leanKey = 0, jawT = [], jawWas = null;
+let lastC = [], leanKey = 0, jawT = [], jawWas = null;
 let landmarker = null, video = null, lastVideoT = -1, raw = [];
 export async function initHands(videoEl, onStatus = () => {}) {
   video = videoEl;
@@ -203,7 +205,7 @@ function handFrame(now) {
   input.real = raw.map(h => h.lm.map(q => [1 - q.x, q.y]));
   input.hands = raw.map(h => h.lm.map(p => mapFree(1 - p.x, p.y)));
   input.shapes = raw.map(h => h.shape);   // the hand's shape is never clamped to the screen, or its fingers stretch at the edges
-  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; input.gap += (0 - input.gap) * 0.2; input.bunny = false; input.jaws = 0; jawT = []; return; }
+  if (!raw.length) { setGrasp(false, now); input.twistDelta = 0; prevAng = null; prevTwoAng = null; input.fingers = 0; input.other = null; input.gap += (0 - input.gap) * 0.2; input.bunny = input.flat = false; input.jaws = 0; jawT = []; return; }
   if (raw[1]) { const [qx, qy] = mapPt(1 - raw[1].cx, raw[1].cy); ox = ox == null ? qx : ox + (qx - ox) * 0.35; oy = oy == null ? qy : oy + (qy - oy) * 0.35; input.other = { px: ox, py: oy, depth: raw[1].rsize / input.calibSize, grasp: raw[1].curl < 1.3 }; }
   else { input.other = null; ox = oy = null; }
   { let g = null;
@@ -221,8 +223,9 @@ function handFrame(now) {
   input.open = h.ext >= 4 && h.curl > 1.6;
   input.fingers = h.ext;                                             // fingers are counted on the main hand only
   { const g = Math.max(0, Math.min(1, (h.pinchD - 0.22) / 0.85)); input.gap += (g - input.gap) * 0.45;
-    input.bunny = h.up[1] && h.up[2] && !h.up[3] && !h.up[4];
-    const shut = h.pinchD < 0.5 || h.curl < 1.25, wide = h.pinchD > 0.78 && h.curl > 1.35; if (shut && jawWas !== 0) { if (jawWas === 1) jawT.push(now); jawWas = 0; } else if (wide) jawWas = 1; while (jawT.length && now - jawT[0] > 2600) jawT.shift(); input.jaws = jawT.length; }
+    const ears = q => q.up[1] && q.up[2] && !(q.up[3] && q.up[4]) && q.curl < 2.02; input.bunny = raw.some(ears);          // either hand will do, and one stray finger is forgiven
+    input.flat = raw.some(q => q.ext >= 4 && q.curl > 1.55); input.wave = Math.min(1, input.wave * 0.94 + Math.min(0.12, Math.hypot(h.cx - (lastC[0] ?? h.cx), h.cy - (lastC[1] ?? h.cy)) * 3)); lastC = [h.cx, h.cy];
+    const shut = h.pinchD < 0.55 || h.curl < 1.25, wide = h.pinchD > 0.7 && h.curl > 1.3; if (shut && jawWas !== 0) { if (jawWas === 1) jawT.push(now); jawWas = 0; } else if (wide) jawWas = 1; while (jawT.length && now - jawT[0] > 2600) jawT.shift(); input.jaws = jawT.length; }
   input.rsize = h.rsize; input.depth = h.rsize / input.calibSize;
   // cursor: middle knuckle, mirrored, with gain toward the frame centre
   const [tx, ty] = mapPt(1 - h.cx, h.cy);
@@ -278,7 +281,7 @@ export function inputFrame(now, dt) {
     input.fingers = now < keyUntil ? keyFingers : 0;
     if (depthKey) wheelDepth = Math.min(1.6, Math.max(0.5, wheelDepth + depthKey * dt * 0.45));
     input.depth = wheelDepth;
-    if (face.shut) face.shutT += dt; face.lean.x += (leanKey - face.lean.x) * Math.min(1, dt * 5); input.gap += ((mouseDown ? 0 : Math.max(0, Math.min(1, 1.15 - input.py / innerHeight * 1.3))) - input.gap) * Math.min(1, dt * 10); input.bunny = input.fingers === 2;
+    if (face.shut) face.shutT += dt; face.lean.x += (leanKey - face.lean.x) * Math.min(1, dt * 5); input.gap += ((mouseDown ? 0 : Math.max(0, Math.min(1, 1.15 - input.py / innerHeight * 1.3))) - input.gap) * Math.min(1, dt * 10); input.bunny = input.fingers === 2; input.flat = !mouseDown && !input.fingers; input.wave = Math.min(1, input.wave * 0.94 + Math.min(0.12, Math.hypot(input.px - (lastC[0] ?? input.px), input.py - (lastC[1] ?? input.py)) / 300)); lastC = [input.px, input.py];
     if (input.justGrasped) jawT.push(now); while (jawT.length && now - jawT[0] > 2600) jawT.shift(); input.jaws = jawT.length;
     input.hands = []; input.real = []; input.shapes = []; input.covered = coverKey; input.gesture = gKey; input.gmid = [input.px + (gKey ? 55 : 0), input.py];
     input.other = spaceHand || (gKey ? { px: input.px + (gKey === 'frame' ? 240 : 110), py: input.py + (gKey === 'frame' ? -120 : 0), depth: wheelDepth } : null);
