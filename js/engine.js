@@ -208,7 +208,7 @@ function updateHand(dt) {
   // the instant a grab registers the hand tightens and flares, so you always know the game saw your fist
   if (input.grasp && !wasGrasp) pulse = 1; wasGrasp = input.grasp; pulse = Math.max(0, pulse - dt * 5); HM.emissiveIntensity = 1 + pulse * 0.9;
   // a hand the camera has lost leaves a mark where it went, so you know which way to bring it back
-  lostT = input.present || E.eyes.hidden || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
+  lostT = input.present || E.eyes.hidden || !R || paused ? 0 : lostT + dt; const lm = $('lost'); if (lm) { const on = lostT > 0.35 && input.mode === 'hand' && E.stage !== 'stairs'; lm.classList.toggle('on', on); if (on) { lm.style.left = Math.min(innerWidth - 46, Math.max(46, input.px)) + 'px'; lm.style.top = Math.min(innerHeight - 46, Math.max(46, input.py)) + 'px'; } }
   const pin = E.pin;   // a room may take your hand and hold it in a pose of its own (a handshake)
   if (pin) poseHand(H1, pin.pos, null, pin.curl || 1, 0, dt, false, pin.k || 1, pin.quat); else if (carryW > 0.35) poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, false, 0.62, carryQ); else poseHand(H1, HP, input.shapes[0], input.grasp, input.fingers, dt, flat, flat ? (room.handK || 1) : sizeAt(HP.z) * (1 - pulse * 0.07));
   // the other hand: tracked for real on camera; with a mouse, Space leaves one where yours is

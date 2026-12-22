@@ -30,7 +30,6 @@ const NUDGE = {
   search: ['', 'Move your hand slowly over the table. Where the heartbeat races and a mark appears, hold your hand there. Framing the spot with both hands is faster.', 'Where the heartbeat races, hold F to frame that spot.'],
   name: ['', 'The name in the mirror is written backwards: read it right to left. Close your hand on the planchette, carry it to each letter in order, and pause on each until it chimes.'],
   bye: ['', 'Hold the planchette on GOOD BYE. She will fight you. Do not let go.'],
-  stairs: ['', 'Raise your hand to the top of the stairs, at the top of the screen, and keep it there while you climb.', 'Move the pointer to the top of the screen and hold it there.'],
   box: ['', 'Circle your hand round the music box on the left to wind it. It runs down. Keep it wound.', 'Move the pointer in circles round the music box.'],
   glass: ['', 'Reach away from you, toward the open mirror.', 'Move the pointer to the top of the screen.'],
   ring: ['', 'When the bell rings, shut your eyes (or put your palm flat over your camera) until the ringing stops. Then keep the music box wound.', 'Hold E while the bell rings.'],
@@ -127,25 +126,24 @@ export default {
     let ringSnd = null; ['scrape', 'chime', 'bell', 'muffle', 'snuff', 'mirror', 'scare', 'shriek'].forEach(n => A.sample(n, null, 0));
     let lit = 7, nextDie = 75, li = 0, arrive = 0, held = false, rings = 0, ringT = 3.5, ringing = 0, caught = false, ni = 0, dwell = 0, wrong = 0, lastWrongCh = '', flare = 0;
     const marks = [];
-    // her face: in the glass at first, and across the table at the end
-    const gcv = document.createElement('canvas'); gcv.width = 256; gcv.height = 320; { const g = gcv.getContext('2d'); g.fillStyle = '#e8dcc0'; g.beginPath(); g.ellipse(128, 160, 96, 140, 0, 0, 7); g.fill(); g.fillStyle = '#000'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(128 + sx * 40, 130, 24, 17, sx * 0.2, 0, 7); g.fill(); } g.beginPath(); g.ellipse(128, 238, 30, 46, 0, 0, 7); g.fill(); }
     // each candle that has died leaves a thread of smoke standing in the room: the more of it, the less time you have
     const SMK = new THREE.MeshBasicMaterial({ color: 0xe8dcc0 }), smoke = candles.map(q => Array.from({ length: 9 }, (_, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.17, 0.02), SMK); m.visible = false; scene.add(m); return m; }));
     const smokeUp = tt => candles.forEach((q, i) => smoke[i].forEach((m, k) => { m.visible = !q.lit; if (q.lit) return; const y = k * 0.19 + ((tt * 0.22 + i * 0.13) % 0.19), w = Math.sin(tt * 1.1 + i * 2 + y * 3.2) * 0.07 * (0.4 + y); m.position.set(q.f.position.x + w, q.f.position.y + 0.05 + y, q.f.position.z); m.rotation.z = Math.cos(tt * 1.1 + i * 2 + y * 3.2) * 0.35; m.scale.y = 1 - k * 0.07; }));
-    // she is not faded in. She is cut into the picture, stroke by stroke, in the same marks the room is made of.
-    const gsrc = document.createElement('canvas'); gsrc.width = 256; gsrc.height = 320; let cutT = 9;
-    const cutIn = dt => { if (cutT > 0.34) return; const first = cutT === 0, g = gcv.getContext('2d'); if (first) { gsrc.getContext('2d').clearRect(0, 0, 256, 320); gsrc.getContext('2d').drawImage(gcv, 0, 0); g.clearRect(0, 0, 256, 320); gsrc.kept = true; } cutT += dt;
-      g.save(); g.beginPath(); for (let i = 0; i < 26; i++) { const x = Math.random() * 300 - 40, y = Math.random() * 320; g.moveTo(x, y); g.lineTo(x + 70, y - 70); g.lineTo(x + 76, y - 64); g.lineTo(x + 6, y + 6); } g.clip(); g.drawImage(gsrc, 0, 0); g.restore(); if (cutT > 0.34) { g.drawImage(gsrc, 0, 0); } ghost.material.map.needsUpdate = true; };
-    const ghost = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gcv), transparent: true, alphaTest: 0.5 })); ghost.visible = false; scene.add(ghost);
-    let rush = 0, peek = 0;
-    const snuff = (mistake) => { const cd = candles.filter(q => q.lit).pop(); if (!cd) return; cd.lit = false; cd.f.visible = false; lit--; A.sample('snuff', () => A.sfx.hiss(0.3)); drawMirror(shown, (7 - lit) / 7);
-      if (lit <= 0) { A.sample('shriek', null, 1); rush = 1; ghost.visible = true; ghost.position.set(0, 2.6, -3.0); return E.die(); }
-      if (lit === 4 || lit === 2 || (mistake && lit < 6)) { peek = lit === 2 ? 0.55 : 0.35; ghost.visible = true; cutT = 0; ghost.position.set((Math.random() - 0.5) * 3, 2.3, -1.6); ghost.scale.setScalar(lit === 2 ? 1.3 : 0.9); E.scare(lit === 2 ? 0.7 : 0.45); } };
+    // A MISTAKE. The candles go out one after another, it is quiet for a moment, somebody is standing across the table, and then she is not across the table.
+    let rush = 0, bad = 0; const HA = { on: false, t: 0, n: 0, gap: 0, at: 0 };
+    const dieOne = () => { const cd = candles.filter(q => q.lit).pop(); if (!cd) return; cd.lit = false; cd.f.visible = false; lit--; A.sample('snuff', () => A.sfx.hiss(0.3), 1, 0.9 + Math.random() * 0.25); drawMirror(shown, (7 - lit) / 7); };
+    const snuff = (mistake, n = 1) => { if (HA.on || lit <= 0) return; n = Math.min(n, lit); if (!mistake && lit - n > 0 && ![4, 2].includes(lit - n)) return dieOne(); held = false; HA.on = true; HA.t = 0; HA.n = n; HA.gap = 0; HA.at = 0; HA.hush = HA.hit = false; };
+    function haunt(dt) { HA.t += dt;
+      if (HA.n > 0) { if ((HA.gap -= dt) < 0) { HA.gap = 0.24; HA.n--; dieOne(); HA.at = HA.t; } return; }
+      const k = HA.t - HA.at; if (!HA.hush) { HA.hush = true; A.hush(900); A.sample('her_breath', null, 0.9); }
+      if (k > 1.0 && !HA.hit) { HA.hit = true; shockNow(lit > 0 ? 0.95 : 1.5); if (lit <= 0) { rush = 1; return E.die(); } }
+      if (k > 2.4) { HA.on = false; if (E.stage === 'name') E.goal(GOAL.name); } }
     const over = (x, z, r) => E.stick(x, z, r, HP, true);
     E.after(0.9, () => E.say('AS-10')); E.after(14, () => E.stage === 'plan' && E.say('AS-11'));
 
     function play(dt, tt) {
       const st = E.stage; if (UP.on) return upPlay(dt, tt, st);
+      if (HA.on) return haunt(dt);
       nextDie -= dt; if (nextDie < 0) { nextDie = 75; snuff(); }
       if (st === 'plan') {
         // it leads; you only have to stay with it
@@ -197,7 +195,7 @@ export default {
           const px = plan.position.x, pz = plan.position.z - 0.04; let best = null, bd = 0.27;
           for (const ch in LP) { const d = Math.hypot(LP[ch][0] - px, LP[ch][1] - pz); if (d < bd) { bd = d; best = ch; } }
           if (best === NAME[ni]) { wrong = 0; if ((dwell += dt) > 0.28) { marks.push(mark(best)); A.sample('chime', () => A.sfx.bell(0.14), 0.7, 1 + ni * 0.04); ni++; dwell = 0; E.progress(); if (ni === NAME.length) { flare = 1; held = false; E.setStage('bye'); E.say('AS-15'); } } }
-          else { dwell = 0; if (best && best !== lastWrongCh && HV.length() < 0.35) { if ((wrong += dt) > 1.8) { lastWrongCh = best; wrong = 0; snuff(true); } } else wrong = 0; }
+          else { dwell = 0; if (best && best !== lastWrongCh && HV.length() < 0.35) { if ((wrong += dt) > 1.8) { lastWrongCh = best; wrong = 0; let n = 1 + (Math.random() * 5 | 0); if (!bad++) n = Math.min(n, lit - 1 || 1); E.goal(n === 1 ? 'Not her name. One candle.' : `Not her name. ${['', '', 'Two', 'Three', 'Four', 'Five'][n]} candles.`); snuff(true, n); } } else wrong = 0; }
         }
       }
     }
@@ -229,6 +227,7 @@ export default {
     UP.cr = E.creature({ dress: 0x9a9080 }); UP.her = UP.cr.g; UP.g.add(UP.her); UP.her.visible = false;                         // the one who stands at the foot of the bed
     UP.cr2 = E.creature({ dress: 0x9a9080 }); UP.shock = UP.cr2.g; UP.shock.visible = false; scene.add(UP.shock);                // the one that comes right up to your eyes
     UP.amb = new THREE.HemisphereLight(0x8a8aa0, 0x000000, 0.1); UP.lamp = new THREE.PointLight(0xffd8a0, 0, 7, 1.6); UP.g.add(UP.amb, UP.lamp);
+    const FAR = V3(0, 2.75, -2.2);
     const shockNow = (dur = 0.7) => { UP.scream = dur; A.sample('shriek', null, 1); E.scare(1); E.shake(0.9); };
     // THROUGH THE GLASS. The candles come back, and the mirror swings open like the door it always was. Behind it are the stairs she was carried down.
     function throughGlass() { if (UP.on || UP.leaving) return; UP.leaving = true; E.setStage('glass'); E.say('AS-20'); A.sample('creak', A.sfx.grind, 0.9); const c = E.rest();
@@ -297,8 +296,9 @@ export default {
       if (UP.placed) { d.lerp(PILLOW, Math.min(1, dt * 5)); UP.dface.material.map = CHILD; UP.endT += dt; if (UP.endT > 1.2 && !UP.said) { UP.said = true; E.say('AS-24'); } if (UP.endT > 7) E.end(true); } }
     function upPlay(dt, tt, st) {
       if (st === 'glass' || st === 'hush') return; if (st === 'ward') return wardPlay(dt, tt); if (st === 'give') return givePlay(dt, tt);
-      if (st === 'stairs') { if (UP.enter || E.travelling) return; const up = HP.y > 2.42 && input.present; UP.climb = clamp(UP.climb + (up ? dt / 7 : 0), 0, 1.01); if (up) { E.progress(); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.55; A.sample('step', () => A.sample('thump', null, 0.5), 0.6, 0.85 + Math.random() * 0.2); E.shake(0.08); } }
-        if (UP.climb > 0.52 && !UP.told) { UP.told = true; shockNow(0.45); STR.userData.pics.forEach(p => { p.material.map = GORE; p.material.needsUpdate = true; }); }   // halfway up, something comes down; and after that the family are not as they were
+      if (st === 'stairs') { if (UP.enter || E.travelling) return; E.progress(); if ((UP.stop = Math.max(0, (UP.stop || 0) - dt)) > 0) { if (UP.stop < 0.75 && !UP.told) { UP.told = true; shockNow(0.6); STR.userData.pics.forEach(p => { p.material.map = GORE; p.material.needsUpdate = true; }); } return; }   // your feet do the climbing. Halfway they stop, something comes down, and after that the family are not as they were
+        UP.climb = Math.min(1.01, UP.climb + dt / 8); if ((UP.chimeT -= dt) < 0) { UP.chimeT = 0.6; A.sample('step', () => A.sample('thump', null, 0.5), 0.6, 0.85 + Math.random() * 0.2); E.shake(0.08); }
+        if (UP.climb > 0.52 && !UP.told) { UP.stop = 1.7; A.hush(900); }
         if (UP.climb >= 1) intoNursery(); return; }
       // the music box: wind it by circling your hand round it; it runs down by itself
       const dx = HP.x - BOXP.x, dz = HP.z - BOXP.y, r = Math.hypot(dx, dz);
@@ -315,9 +315,14 @@ export default {
         else if ((UP.ringT -= dt) < 0) { UP.ring = 4.5 + UP.rings * 0.8; UP.open = 0; UP.peekT = 0; }
         return; }
     }
+    // who stands across the table once the candles are out, and how she crosses it
+    function atTable(dt, tt) { const c = E.cam, f = c.getWorldDirection(V3(0, 0, 0)), far = HA.on && HA.hush && !HA.hit;
+      if (UP.scream > 0) { UP.scream -= dt; UP.shock.visible = true; HA.k = Math.min(1, (HA.k || 0) + dt / 0.13); const to = V3(0, 0, 0).copy(c.position).addScaledVector(f, 1.15 + Math.min(0.6, UP.scream) * 0.8).add(V3((Math.random() - 0.5) * 0.06, 0.12 + (Math.random() - 0.5) * 0.06, 0)); UP.shock.position.copy(FAR).lerp(to, HA.k); UP.shock.quaternion.copy(c.quaternion); UP.cr2.glow.intensity = 7; UP.cr2.pose(1, 1, dt, tt); E.fade = 1; }
+      else if (far) { HA.k = 0; UP.shock.visible = true; UP.shock.position.copy(FAR); UP.shock.rotation.set(0, 0, 0); UP.cr2.glow.intensity = 1.6; UP.cr2.pose(0.05, 0.1, dt, tt); }
+      else { HA.k = 0; UP.shock.visible = false; UP.cr2.pose(0, 0, dt, tt); } }
     function upDraw(dt, tt) {
       const st = E.stage; E.danger = st === 'ward' ? ({ listen: 0.75, look: 0.95, come: 1 }[WD.st] ?? 0.4) : st === 'give' ? (UP.placed ? 0 : 0.35 + 0.65 * UP.stepN / (UP.steps || 9)) : st === 'stairs' ? UP.climb * 0.5 : UP.broken ? 0.4 : Math.max(UP.near, UP.ring > 0 ? 0.8 : 0, UP.wound < 0.25 ? 0.4 : 0);
-      UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (input.present ? (st === 'stairs' ? 22 : 13) : st === 'stairs' ? 4 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
+      if (st === 'stairs' && !input.present) UP.lamp.position.set(0.4, 3.4, 3.7); else UP.lamp.position.set(HP.x, HP.y + 0.9, HP.z + 0.3); UP.lamp.intensity = (st === 'stairs' ? 22 : input.present ? 13 : 0) * (0.9 + 0.1 * Math.sin(tt * 11)) * (1 - UP.near * 0.75);
       UP.dancer.rotation.y += dt * 6 * UP.wound; UP.keyW.rotation.x += dt * 4 * UP.wound; UP.meter.scale.x = Math.max(0.001, UP.wound * 0.9); UP.meter.visible = !UP.broken && UP.g.visible; if (st === 'stairs') { const k = UP.climb * (NS - 1); STR.position.set(0, -k * RISE + Math.abs(Math.sin(k * Math.PI)) * -0.05, 2.6 + k * RUN); if (!UP.lampOut) { UP.lampOut = true; scene.add(UP.lamp, UP.amb); } }
       if (st === 'ward' || st === 'hush') { WD.g += ((WD.want ?? 1.6) - WD.g) * Math.min(1, dt * (WD.want === 0 ? 22 : 11)); if (st === 'hush' || WD.st === 'wait' && WD.t > 2.6) WD.g = 1.6; WD.cx = (WD.cx || 0) + ((input.present ? HP.x : WD.cx || 0) - (WD.cx || 0)) * Math.min(1, dt * 9); if (WD.box.visible) WD.cloth(WD.cx, HP.y - 2.72 + 0.31, WD.g * 0.33 * (WD.hit > 0 ? 0 : 1), tt);
         const lookN = WD.st === 'look' || WD.st === 'come'; WD.fy = (WD.fy || 0) + (Math.atan2(Math.sin(WD.face - (WD.fy || 0)), Math.cos(WD.face - (WD.fy || 0)))) * Math.min(1, dt * (lookN ? 16 : 4)); UP.her.visible = st === 'ward'; UP.her.position.set(WD.x, 3.15 + Math.abs(Math.sin(tt * 5)) * (WD.st === 'go' ? 0.05 : 0), WD.z); UP.her.scale.setScalar(0.95); UP.her.rotation.y = WD.fy; UP.cr.glow.intensity = lookN ? 7 : 3.2; UP.cr.pose(WD.st === 'come' ? clamp(WD.t / 7, 0, 0.8) : lookN ? 0.35 : 0, WD.st === 'put' || WD.st === 'go' && UP.doll.visible ? 0.45 : WD.st === 'come' ? 0.7 : 0.08, dt, tt); UP.cr.head.rotation.x += WD.st === 'listen' ? 0.25 : 0; UP.cr.head.rotation.z += WD.st === 'listen' ? 0.5 : 0;
@@ -340,17 +345,15 @@ export default {
         if (live) play(dt, tt);
         if (UP.on) return upDraw(dt, tt);
         const fl = 0.9 + 0.07 * Math.sin(tt * 9.7) + 0.05 * Math.sin(tt * 21.3);
-        light.intensity = (6 + lit * 4.2 + flare * 30) * fl * (1 - cold * 0.6);
+        light.intensity = (6 + lit * 4.2 + flare * 30) * fl * (1 - cold * 0.6) * (HA.on && HA.n <= 0 ? 0.22 : 1);
         if (jolt > 0.01) { jolt *= Math.pow(0.05, dt); E.cam.position.x += (Math.random() - 0.5) * 0.1 * jolt; E.cam.position.y += (Math.random() - 0.5) * 0.08 * jolt; } light.position.x = Math.sin(tt * 5.1) * 0.03; flare *= Math.pow(0.3, dt);
         candles.forEach((q, i) => q.f.scale.y = 0.85 + 0.25 * Math.sin(tt * (9 + i) + i));
         plan.position.y = TY + 0.06; plan.rotation.z += ((held ? Math.sin(tt * 2.1) * 0.12 : 0) - plan.rotation.z) * Math.min(1, dt * 4);
-        smokeUp(tt); cutIn(dt);
-        if (peek > 0) { peek -= dt; if (peek <= 0 && !rush) ghost.visible = false; }
-        if (rush) { ghost.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.5, E.cam.position.z - 2.2), Math.min(1, dt * 7)); ghost.scale.lerp(V3(0.62, 0.62, 0.62), Math.min(1, dt * 7)); ghost.lookAt(E.cam.position); }
+        smokeUp(tt); atTable(dt, tt);
         if (E.stage === 'lost') E.fade = rush && performance.now() - E.endT < 1400 ? 1 : 0.1;
       },
       canJump: t => ['stairs', 'box', 'ring', 'ward', 'give'].includes(t), jump(t) { if (t === 'glass') return throughGlass(); if (t === 'stairs') { goUp(); E.say('AS-20'); return; } goUp('box'); if (t === 'ward' || t === 'give') { UP.rings = 3; UP.dface.material.map = GORE; if (t === 'ward') toWard(); else { WD.on = true; UP.broken = true; UP.box.rotation.z = 1.4; UP.box.position.y = 1.32; UP.dancer.visible = false; WD.at = Math.random() * 4 | 0; E.goal(''); outOfWard(); E.after(4, () => { if (E.stage === 'give' && !UP.spot) { UP.shown = true; E.goal(HIDES[WD.at].say); } }); } } },
-      demo: { plan: t => ({ p: [plan.position.x, 1.3, plan.position.z], g: t < 0.2 ? 0 : 0.8 }), glass: () => ({ p: [0, 1.4, -0.4], g: 0 }), stairs: t => ({ p: [0.5, 1.9 + Math.min(1, t * 2) * 0.95, 3.4], g: 0 }), box: t => ({ p: [BOXP.x + Math.cos(t * 12.5) * 0.7, 1.45, BOXP.y + Math.sin(t * 12.5) * 0.7], g: 0.5 }), ring: t => UP.ring > 0 ? E.shutDemo(t) : {},
+      demo: { plan: t => ({ p: [plan.position.x, 1.3, plan.position.z], g: t < 0.2 ? 0 : 0.8 }), glass: () => ({ p: [0, 1.4, -0.4], g: 0 }), box: t => ({ p: [BOXP.x + Math.cos(t * 12.5) * 0.7, 1.45, BOXP.y + Math.sin(t * 12.5) * 0.7], g: 0.5 }), ring: t => UP.ring > 0 ? E.shutDemo(t) : {},
         ward: t => { const o = Math.max(0, Math.sin(t * 6.28 * 1.5 - 0.6)); return { p: [0.1, 2.36, 7.42], g: [0.55 * (1 - o), 0.5 * (1 - o), 0, 0, 0] }; }, bye: () => ({ p: [GB[0], 1.3, GB[1]], g: 0.9 }), give: t => { if (!UP.carry) return {}; const a = V3(0.6, 2.4, 3.6), k = Math.min(1, t * 1.6); sv2.set(PILLOW.x, PILLOW.y, PILLOW.z - 0.3).sub(E.cam.position).normalize().multiplyScalar(4.6).add(E.cam.position); a.lerp(sv2, k); return { p: [a.x, a.y, a.z], g: 1, k: 0.62 }; } }, get wd() { return WD; }, get up() { return UP; },
       snuff, get spots() { return SPOTS.map(q => [q.x, q.z, q.done]); },
       skip() {
