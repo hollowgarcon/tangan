@@ -200,6 +200,7 @@ function resume() { paused = false; A.duck(false); $('card').classList.add('off'
 function updateHand(dt) {
   HT.set((input.px / innerWidth - 0.5) * 5.4, 3.35 - (input.py / innerHeight) * 3.1, depthZ(input.depth));
   room?.mapHand?.(HT);
+  E.raw.lerp(HT, 1 - Math.pow(0.0005, dt)); if (E.snapTo) HT.copy(E.snapTo);   // when you take hold of something fixed (a pipe), your hand goes to it; E.raw is where your hand really is
   // while you are being carried from one room to the next your hand stays in front of your eyes, wherever they are looking
   carryW += ((trav?.carry ? trav.carry(trav.k) : 0) - carryW) * Math.min(1, dt * 7); if (carryW > 0.01) { const nx = input.px / innerWidth - 0.5, ny = 0.5 - input.py / innerHeight, dz = 2.6 - (depthZ(input.depth) - 0.8) * 0.8; tmp2.set(nx * dz * 1.05, ny * dz * 0.62, -dz).applyQuaternion(cam.quaternion).add(cam.position); HT.lerp(tmp2, Math.min(1, carryW * 1.4)); if (carryW > 0.6) HP.lerp(HT, Math.min(1, dt * 14)); carryQ.copy(cam.quaternion).multiply(tmpQ.setFromAxisAngle(vX.set(1, 0, 0), -0.38)); }
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
@@ -279,6 +280,16 @@ export const E = {
   through(o) { E.E0 = E.stage; const F = v => { if (o.white) post.uniforms.lift.value = (1 - v) * 0.98; else post.uniforms.fade.value = v; }; E.fade = 1; E.fadeRate = 0;
     E.travel({ path: o.out, dur: o.dur || 4, at: 9, push: o.push && (() => o.push === true ? E.reaching() : o.push()), carry: k => o.quick ? 0 : clamp((k - 0.3) * 4, 0, 1), step: (k, dt, go) => { o.step?.(k, dt, go); const q = o.edge ?? 0.86; if (k > q) F(Math.max(0, 1 - (k - q) / (1 - q) * 1.25)); }, done: () => { o.swap(); F(0); E.travel({ path: o.in, dur: o.durIn || 3, at: 9, carry: k => o.quick ? 0 : clamp((0.8 - k) * 5, 0, 1), step: (k, dt) => { o.stepIn?.(k, dt); F(Math.min(1, k * 2.6)); }, done: () => { E.fade = 1; o.done?.(); } }); } }); },
   // the way your hand sits in the room (flat on a table, upright, close to the glass) can change from one part of a box to the next
+  raw: new THREE.Vector3(), snapTo: null,
+  // Pulling, hand over hand. A stroke starts when the hand closes and counts any movement down or toward you from there. It only ever adds up, it survives the camera losing
+  // your grip for a moment, and pumping a closed hand works as well as letting go each time. step() returns how much of a stroke was pulled this frame.
+  puller(len = 0.6) { const P = { on: false, t: 0, best: 0, openT: 0, lostT: 0, justGrip: false, y0: 0, z0: 0, x0: 0,
+    step(dt) { P.justGrip = false; const r = E.raw, seen = input.present; if (!P.on) { if (input.grasp && seen) { P.on = true; P.t = P.best = P.openT = P.lostT = 0; P.justGrip = true; P.y0 = r.y; P.z0 = r.z; P.x0 = r.x; } return 0; }
+      P.t += dt; P.openT = seen && !input.grasp ? P.openT + dt : 0; P.lostT = seen ? 0 : P.lostT + dt; if (P.openT > (input.open ? 0.08 : 0.35) || P.lostT > 0.5) { P.on = false; return 0; } if (!seen) return 0;
+      if (P.t < 0.1) { P.y0 = r.y; P.z0 = r.z; P.x0 = r.x; return 0; }                              // closing the hand moves it a little by itself
+      if (P.best < 0.08) { P.y0 = Math.max(P.y0, r.y); P.z0 = Math.min(P.z0, r.z); }                 // until the pull begins, the start follows your reach
+      const d = Math.max(0, P.y0 - r.y) + Math.max(0, r.z - P.z0) * 1.5 + Math.abs(r.x - P.x0) * 0.35; if (d < P.best - 0.3) { P.best = 0; P.y0 = r.y; P.z0 = r.z; P.x0 = r.x; return 0; }   // the hand has gone back for another
+      const was = Math.min(len, P.best); P.best = Math.max(P.best, d); return (Math.min(len, P.best) - was) / len; } }; return P; },
   hands(o) { Object.assign(room, { flatHand: false, mapHand: null, handS: 1 }, o); H1.yaw = H2.yaw = null; }, rest() { return camBase.toArray(); },
   // going through something: reaching toward it, or raising your hand to it, are both a way of saying forward
   reaching: () => input.present && (depthZ(input.depth) < 0.78 || input.py < innerHeight * 0.42),
@@ -390,6 +401,8 @@ export const E = {
   // a caption pinned to a place in the world (the station's own labels). when() decides if it shows.
   label(text, pos, when = () => true, cls = '') { const el = document.createElement('div'); el.className = 'wlabel ' + cls; el.textContent = text; $('labels').appendChild(el); labels.push({ el, pos, when }); return el; },
   snap, shots, get gesture() { return input.gesture; }, gpos: new THREE.Vector3(),
+  // whether your hand throws a shadow (it stops when its shadow has become something else)
+  shade(on) { if (E._sh === on) return; E._sh = on; for (const H of [H1, H2]) H.g.traverse(m => { m.castShadow = on; }); },
   // someone else's hand (the shopkeeper's): build it at the origin, then move and turn the group
   spareHand(color = 0xd8b890, emissive = 0x6a4a28) { const H = makeHand(new THREE.MeshLambertMaterial({ color, emissive, side: THREE.DoubleSide })); H.style = { th: 1.25 }; H.lean = 0; E.scene.add(H.g); const O0 = new THREE.Vector3(); return { g: H.g, pose(grasp, dt, k = 1.5) { poseHand(H, O0, null, grasp, 0, dt, false, k); } }; },
   // the opening scene is over: remember that, then go on to the box the player picked (or the shelf)
@@ -487,7 +500,7 @@ function startRoom(id, arrive) {
   handMat.color.set(room.hand?.[0] ?? 0xffe2a8); handMat.emissive.set(room.hand?.[1] ?? 0xb07a30);
   applyLook(); applyStyle(room.handStyle); post.uniforms.fade.value = 0;
   sticky = {}; E.danger = 0; A.stopTension(); E.clock = 0; E.fade = 1; E.fadeRate = 0; E.lift = 0; held = null; idle = 0; E.pin = null; E.other.on = false; H2.g.removeFromParent();
-  E.view = null; E.wtag = null; trav = null; carryW = 0; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
+  E.view = null; E.wtag = null; E.snapTo = null; E.shade(true); trav = null; carryW = 0; E.blinky = false; shotAt = []; blinksSeen = face.blinks; { const k = load().tries?.[id] || 0; E.mercy = 1 + 0.3 * clamp(k - 1, 0, 2); }   // after two deaths in a row the box quietly gives you more time
   camBase.set(...room.cam.pos); lookBase.set(...room.cam.look); cam.position.copy(camBase);
   A.skin(room.sfx || {}); clearLabels();
   R = room.build(E); E.setStage(room.first);
