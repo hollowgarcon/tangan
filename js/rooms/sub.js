@@ -64,7 +64,7 @@ export default {
     // the bulkhead
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), STEEL); wall.position.set(0, 2.4, 0); wall.receiveShadow = true; scene.add(wall);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), DARK); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-    for (let i = -3; i <= 3; i++) box(0.14, 5.2, 0.22, DARK, i * 1.55 + 0.4, 2.4, 0.1);
+    for (let i = -3; i <= 3; i++) if (i !== 1) box(0.14, 5.2, 0.22, DARK, i * 1.55 + 0.4, 2.4, 0.1); box(0.14, 1.6, 0.22, DARK, 1.95, 0.7, 0.1); box(0.14, 1.6, 0.22, DARK, 1.95, 4.2, 0.1);   // one rib is cut away for the window
     for (const y of [3.75, 4.0]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 12, 8), BRASS); p.rotation.z = Math.PI / 2; p.position.set(0, y, 0.3); p.castShadow = true; scene.add(p); }
     for (let i = 0; i < 26; i++) disc(0.035, 0.04, DARK, -4 + i * 0.33, 0.35, 0.03, 6);
     // hatch + wheel
@@ -100,14 +100,30 @@ export default {
       for (const w of swells) { w.m.position.set(w.x + Math.sin(tt * 0.35 + w.ph) * 0.7, level + 0.012 + Math.sin(tt * 1.3 + w.ph) * 0.012, w.z); w.m.scale.x = 0.7 + 0.3 * Math.sin(tt * 0.8 + w.ph); }
     };
     // porthole and what swims past it
-    const PC = V3(1.55, 2.35, 0);
-    disc(0.62, 0.02, new THREE.MeshBasicMaterial({ color: 0x031410 }), PC.x, PC.y, 0.05);
+    const PC = V3(1.62, 2.48, 0);
+    disc(0.78, 0.02, new THREE.MeshBasicMaterial({ color: 0x000000 }), PC.x, PC.y, 0.05);
     const thing = new THREE.Group(); thing.position.set(PC.x - 1.6, PC.y, 0.07); scene.add(thing);
-    { const b = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x0a3a2a })); b.scale.set(1.5, 0.8, 1); thing.add(b);
-      const eye = new THREE.Mesh(new THREE.CircleGeometry(0.1, 14), new THREE.MeshBasicMaterial({ color: 0xd6ffe6 })); eye.position.set(0.25, 0.08, 0.01); thing.add(eye); thing.userData.eye = eye; }
-    const clipL = box(1.2, 1.5, 0.05, STEEL, PC.x - 1.25, PC.y, 0.09, false), clipR = box(1.2, 1.5, 0.05, STEEL, PC.x + 1.25, PC.y, 0.09, false);
-    box(3.7, 0.5, 0.05, STEEL, PC.x, PC.y + 0.92, 0.09, false); box(3.7, 0.5, 0.05, STEEL, PC.x, PC.y - 0.92, 0.09, false);
-    { const r = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.08, 8, 26), BRASS); r.position.set(PC.x, PC.y, 0.16); r.castShadow = true; scene.add(r); }
+    // One eye, as big as the window. Shut, the glass is simply black. Open, it is wet and white and full of blood, and it is looking for you.
+    const eye = new THREE.Object3D(); eye.material = null; thing.userData.eye = eye;
+    const EYE = (() => { const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), C = S / 2; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      let q = g.createRadialGradient(C, C, 60, C, C, C); q.addColorStop(0, '#e6fff0'); q.addColorStop(0.62, '#c4f4d8'); q.addColorStop(0.86, '#5aa884'); q.addColorStop(1, '#1c5a42'); g.fillStyle = q; g.fillRect(0, 0, S, S);
+      g.strokeStyle = '#ff0000'; g.lineCap = 'round'; const vein = (x, y, a, w, n) => { for (let k = 0; k < n; k++) { const d = Math.hypot(x - C, y - C); if (d < 196) return; const to = Math.atan2(C - y, C - x); a += (rnd() - 0.5) * 1.1; a += Math.atan2(Math.sin(to - a), Math.cos(to - a)) * 0.3; const nx = x + Math.cos(a) * 26, ny = y + Math.sin(a) * 26; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; w = Math.max(8, w * 0.9); if (rnd() < 0.3) vein(x, y, a + (rnd() < 0.5 ? -0.8 : 0.8), w * 0.75, n - k - 2); } };
+      for (let k = 0; k < 17; k++) { const a = k / 17 * 6.283 + rnd() * 0.25; vein(C + Math.cos(a) * 500, C + Math.sin(a) * 500, a + Math.PI, 22 + rnd() * 12, 9 + (rnd() * 6 | 0)); }
+      const t = new THREE.CanvasTexture(cv); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+      const u = { v: { value: t }, open: { value: 0 }, mad: { value: 0 }, pup: { value: 0.5 }, off: { value: new THREE.Vector2(9, 0) }, look: { value: new THREE.Vector2() }, t: { value: 0 } };
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.78, 44), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 p; void main(){ p = position.xy / .78; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `uniform sampler2D v; uniform float open, mad, pup, t; uniform vec2 off, look; varying vec2 p;
+        void main(){ vec2 q = p - off; vec3 c = vec3(0.); float w = 1. - q.x * q.x * .72, wr = sin(q.x * 23.) * .012 + sin(q.x * 41. + 2.) * .008, up = open * w * .86 + wr * open, lo = -open * w * .72 + wr * open;
+          if (open > .03 && w > 0.) {
+            if (q.y < up && q.y > lo) { vec2 e = q - look * .3; float r = length(q) ; c = texture2D(v, e * .43 + .5).rgb;
+              float d = length(e), a = atan(e.y, e.x), ir = .43 + .012 * sin(a * 9.);
+              if (d < ir) { float s = .5 + .5 * sin(a * 34. + sin(a * 7.) * 2.); c = mix(vec3(.02, .2, .13), vec3(.12, .62, .4), s * smoothstep(ir, .12, d)); if (mad > .5) c = vec3(.75 + .25 * s, 0., 0.); if (d > ir - .05) c = vec3(0., .05, .03); }
+              vec2 s2 = vec2(e.x / mix(.07, .2, pup), e.y / mix(.33, .24, pup)); if (dot(s2, s2) < 1. + .12 * sin(a * 13.)) c = vec3(0.);       // a split pupil, with a ragged edge
+              if (length(e - vec2(-.15, .19)) < .055 || length(e - vec2(-.05, .27)) < .025) c = vec3(.92, 1., .95);                                 // wet
+              c *= mix(.25, 1., smoothstep(0., .2, min(up - q.y, q.y - lo))); }
+            else if (q.y < up + .09 * open && q.y > lo - .09 * open) c = vec3(.05, .3, .2) * (.6 + .4 * sin(q.x * 60. + q.y * 30.)); }           // the lids, folded back
+          gl_FragColor = vec4(c, 1.); }` })); m.position.set(PC.x, PC.y, 0.075); scene.add(m); return { m, u }; })();
+    { const r = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.09, 8, 30), BRASS); r.position.set(PC.x, PC.y, 0.16); r.castShadow = true; scene.add(r); }
     // ballast levers, labelled in rivets
     const levers = [0, 1, 2].map(i => {
       const x = 0.75 + i * 0.6; box(0.16, 0.95, 0.08, DARK, x, 0.95, 0.06);
@@ -206,7 +222,7 @@ export default {
         const watching = cyc > 7.2 && cyc < 10.8;                      // the knocking stops; then the eye opens
         if (watching && !wasWatching) A.sample('eye', null, 0.9); wasWatching = watching;
         eyeOpen += ((watching ? 1 : 0) - eyeOpen) * Math.min(1, dt * (watching ? 2.2 : 6));
-        thing.position.x = PC.x - 0.15 + Math.sin(tt * 0.6) * 0.05; thing.userData.eye.scale.set(1.7, 0.12 + eyeOpen * 1.6, 1);
+        thing.position.x = PC.x - 0.15 + Math.sin(tt * 0.6) * 0.05; 
         if (eyeOpen > 0.85 && torchOn > 0.5) { lit += dt; if (lit > 0.7 * E.mercy) { lit = 0; thing.userData.eye.material = RED; if (warned) { lunge = 1; A.sample('lunge', null, 1); return E.die('seen'); } warned = true; cyc = 10.8; E.scare(0.5); E.goal('It saw your light. Close your hand when its eye opens.'); E.after(1.2, () => thing.userData.eye.material = WHITE); } } else lit = Math.max(0, lit - dt);
         leverAge = input.grasp ? leverAge + dt : 0; if (input.grasp && leverAge < 0.55 && !pull) { const l = levers.find(l => !l.down && Math.hypot(HP.x - l.x, HP.y - l.h.position.y) < 0.4); if (l) { pull = { l, y0: HP.y, h0: l.h.position.y }; A.sample('clank', A.sfx.tap, 0.25, 1.7); E.progress(); } }
         if (pull) {
@@ -371,9 +387,13 @@ export default {
       if (st === 'room') { AFT.cr.glow.intensity = 2.2 + Math.sin(tt * 5.3); AFT.it.lookAt(HP.x, 2.2, 3); AFT.cr.pose(AFT.itStep > 3 ? 0.6 : 0.15, Math.min(1, AFT.itStep * 0.2), dt, tt); AFT.bodies.forEach((b, i) => { b.g.position.y = 1.32 + Math.sin(tt * 0.9 + i * 2) * 0.03; }); }
       if (st === 'door') { AFT.hit = Math.max(0, (AFT.hit || 0) - dt * 3); AFT.slab.position.z = -0.4 + AFT.hit * 0.14 + AFT.slack * 0.05; AFT.bar.scale.x = Math.max(0.001, AFT.hold / 8 * 3); AFT.it.visible = AFT.hit > 0.25; AFT.dogs.rotation.z = 0.5 + AFT.hit * 0.5; if (AFT.it.visible) { AFT.it.position.set(0, 2.75, -0.75); AFT.it.rotation.set(0, 0, 0); AFT.it.scale.setScalar(0.4); AFT.cr.glow.intensity = 3; AFT.cr.pose(1, 0, dt, tt); } }
       if (st === 'trunk') { AFT.wheel.rotation.z += ((AFT.haul || 0) * 2.1 - AFT.wheel.rotation.z) * Math.min(1, dt * 12); AFT.pips.forEach((m, i) => m.material.color.setHex(i < AFT.pulls ? 0xd6ffe6 : 0x1a4a38)); AFT.it.visible = false; }
-      if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 0.9); AFT.cr.glow.intensity = 9; AFT.cr.pose(1, 1, dt, tt); E.fade = 1; }
+      screamDraw(dt, tt);
       if (E.stage === 'won') E.lift = Math.min(0.5, E.lift + dt * 0.06);
     }
+    function screamDraw(dt, tt) { if (AFT.scream > 0) { AFT.scream -= dt; const c = E.cam, f = V3(0, 1.75, 0).sub(c.position).normalize(); AFT.it.visible = true; AFT.it.scale.setScalar(1); AFT.it.position.copy(c.position).addScaledVector(f, 1.1 + Math.min(0.6, AFT.scream) * 0.7); AFT.it.position.y += 0.1; AFT.it.quaternion.copy(c.quaternion); AFT.it.position.addScaledVector(f, 0.9); AFT.cr.glow.intensity = 9; AFT.cr.pose(1, 1, dt, tt); E.fade = 1; } }
+    function eyeDraw(dt, tt) { const u = EYE.u, mad = eye.material === RED, st = E.stage, lerp = (a, b, k) => a + (b - a) * Math.min(1, dt * k); EYE.sc = Math.max(0, (EYE.sc ?? 2) - dt); if (EYE.sc <= 0) { EYE.sc = 0.4 + Math.random() * 1.5; EYE.lx = (Math.random() - 0.5) * 0.8; EYE.ly = (Math.random() - 0.5) * 0.5; }
+      u.t.value = tt; u.off.value.set((thing.position.x - PC.x + 0.15) / 0.78, 0); u.open.value = lunge ? 0 : st === 'blow' ? clamp(eyeOpen * 1.05 - 0.05, 0, 1) : lerp(u.open.value, 1, 6); u.mad.value = mad ? 1 : 0;
+      const seek = mad || torchOn > 0.5 && st !== 'fuses'; u.look.value.set(lerp(u.look.value.x, seek ? clamp((HP.x - PC.x) * 0.35, -0.6, 0.6) : EYE.lx || 0, seek ? 7 : 16) + (mad ? (Math.random() - 0.5) * 0.06 : 0), lerp(u.look.value.y, seek ? clamp((HP.y - PC.y) * 0.3, -0.45, 0.4) : EYE.ly || 0, seek ? 7 : 16)); u.pup.value = lerp(u.pup.value, mad ? 0 : torchOn > 0.5 ? 0.25 : 1, 5); }   // it follows your light; in the dark it looks about, and its pupil opens
     return {
       update(dt, tt, live) {
         if (live) play(dt, tt);
@@ -381,7 +401,7 @@ export default {
         if (gone) thing.position.x += dt * 0.7;
         if (E.stage === 'won') { level = Math.max(0, level - dt * 0.5); E.lift = Math.min(0.45, E.lift + dt * 0.05); }
         if (dart > 0) { dart -= dt * 2.2; thing.position.x = PC.x - 1.6 + (1 - dart) * 3.2; if (dart <= 0) thing.position.x = PC.x - 1.7; }
-        if (lunge) { thing.userData.eye.material = RED; thing.position.lerp(V3(E.cam.position.x, E.cam.position.y - 0.2, E.cam.position.z - 3.2), Math.min(1, dt * 9)); thing.scale.lerp(V3(3.2, 3.2, 3.2), Math.min(1, dt * 9)); torchOn = 1; }
+        eyeDraw(dt, tt); if (lunge) { if (!AFT.seen) { AFT.seen = true; AFT.scream = 1.3; A.sample('sea_shriek', null, 1); E.shake(1); } torchOn = 1; screamDraw(dt, tt); }
         if (E.stage === 'lost') { if (!lunge) level += dt * 0.9; E.fade = lunge ? Math.max(0.05, E.fade - dt * 0.5) : 0.25; }
         water.position.y = level + Math.sin(tt * 1.3) * 0.015;
         const leak = sealed ? 0 : 1 - turn / 1080;
