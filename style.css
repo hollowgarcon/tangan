@@ -41,8 +41,6 @@ button small{display:block;font:500 13px var(--fb);letter-spacing:.08em;opacity:
 #goal,#subs,#story,#nudge{background:var(--uibg,transparent);padding:4px 14px;border-radius:2px}
 
 /* the shelf, the lesson, and the screens you see when you die */
-.shelf button{min-width:150px}
-.shelf button.done{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),5px 5px 0 var(--sogan)}
 #card h1.small{font-size:clamp(40px,6vw,72px)}
 .tut{text-align:left;font:500 22px/1.2 var(--fb);min-width:min(460px,84vw)}
 .tut p{margin:10px 0;opacity:.35;transition:opacity .4s}
@@ -55,10 +53,6 @@ button small{display:block;font:500 13px var(--fb);letter-spacing:.08em;opacity:
 @keyframes deathShake{0%{transform:translate(-5px,2px)}50%{transform:translate(4px,-3px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){#card.death,#card.death h1{animation:none}}
 .lesson{display:flex;flex-direction:column;align-items:center;gap:18px;padding:8vh 8vw;user-select:none}
-.shelf button.locked{background:transparent;color:var(--sogan);box-shadow:inset 0 0 0 2px var(--sogan);cursor:default;opacity:.75}
-.shelf button.sixth{background:var(--cream);animation:sixth 2.4s ease-in-out infinite}
-.shelf button.sixth.done{background:transparent;animation:none}
-@keyframes sixth{50%{transform:translateY(-4px);box-shadow:5px 9px 0 var(--sogan)}}
 #exit{padding:0;box-shadow:none;line-height:36px;text-align:center;position:fixed;left:22px;top:18px;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:var(--night);color:var(--gold);font:400 18px system-ui,sans-serif;opacity:.55;z-index:6;cursor:pointer}
 #exit:hover{opacity:1}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:3}
@@ -68,8 +62,6 @@ button small{display:block;font:500 13px var(--fb);letter-spacing:.08em;opacity:
 #card.death .tag,#card.death .fine{color:#f3e7dd}
 #card.death button.ghost{color:#f3e7dd;border-color:#f3e7dd;box-shadow:inset 0 0 0 2px #f3e7dd}
 #card.death button:not(.ghost){background:#f3e7dd;color:#160404}
-.shelf.nocam button{opacity:.35;filter:grayscale(1);cursor:not-allowed}
-button.big{font-size:22px;padding:16px 30px}
 button.shake{animation:camShake .45s}
 @keyframes camShake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 
@@ -97,3 +89,17 @@ button.shake{animation:camShake .45s}
 .osd b{left:84px;top:28px}.osd b.rec{color:#ff2a2a;animation:rec 1.2s steps(2) infinite}
 .osd i{right:32px;top:28px}.osd u{left:32px;bottom:28px}.osd s{right:84px;bottom:32px}
 @keyframes rec{50%{opacity:.15}}
+
+/* the front of the shop: the picture is the menu, and the page only labels it */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#card.front{display:block;background:none;padding:0}
+#boxes button{position:absolute;background:none;box-shadow:none;padding:0;transform:none}
+#boxes button:focus-visible{outline:2px solid var(--cream);outline-offset:6px}
+#bname{position:absolute;margin:0;transform:translate(-50%,6px);font-size:clamp(22px,2.5vw,38px);line-height:1;letter-spacing:.04em;white-space:nowrap;color:#fff6e0;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;text-shadow:0 2px 0 #000,0 0 14px #000}
+#bname.on{opacity:1;transform:translate(-50%,0)}
+.front footer{position:absolute;left:0;right:0;bottom:3.4vh;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.front footer button{pointer-events:auto;font-size:20px;padding:12px 30px;transition:background .4s,box-shadow .4s}
+.front #status{margin:0;font-size:17px;color:#e9d9b4;max-width:60ch;text-shadow:0 0 6px #000,0 0 2px #000}
+.front nav{position:absolute;right:26px;top:20px;display:flex;gap:22px}
+.front nav button{background:none;box-shadow:none;padding:8px 2px;color:#fff0c8;font-size:17px;opacity:.75}
+.front nav button:hover{opacity:1;transform:none}

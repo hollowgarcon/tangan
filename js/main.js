@@ -5,6 +5,7 @@ import sub from './rooms/sub.js';
 import seance from './rooms/seance.js';
 import shop from './rooms/shop.js';
 import home from './rooms/home.js';
+import shelf from './rooms/shelf.js';
 import lid from './rooms/lid.js';
 A.bindSubs(document.getElementById('subs'));
-boot([dalang, sub, seance, home, shop, lid]);
+boot([dalang, sub, seance, home, shop, lid, shelf]);

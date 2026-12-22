@@ -2,7 +2,7 @@
 
 **Horror escape rooms you play with your real hands, and your real eyes.**
 
-![Lifting the lid of the first box](docs/lid.jpg)
+![The shop: reach for a box and it opens](docs/shop.jpg)
 
 TANGAN (Indonesian for "hands") runs in a browser and is played with a webcam. No controller, no mouse. The camera reads your hands and puts them inside each room, and it reads your face: some things only move when you blink, and the only way to hide is to shut your eyes.
 

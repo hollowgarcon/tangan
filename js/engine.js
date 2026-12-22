@@ -191,7 +191,7 @@ const ready = () => input.mode === 'hand' || MOUSE_OK;
 const clearLabels = () => { labels = []; $('labels').innerHTML = ''; };
 // leaving a box: the X in the corner or Esc. A live room pauses and asks first; a finished one just leaves.
 function askLeave() {
-  if (!R) return;
+  if (!R || room.shelf) return;
   if (paused) return resume();
   if (E.stage === 'won' || E.stage === 'lost') return hub();
   paused = true; A.duck(true); A.stopVoice(); $('subs').classList.remove('on'); $('story').classList.remove('on');
@@ -205,7 +205,7 @@ function updateHand(dt) {
   // while you are being carried from one room to the next your hand stays in front of your eyes, wherever they are looking
   carryW += ((trav?.carry ? trav.carry(trav.k) : 0) - carryW) * Math.min(1, dt * 7); if (carryW > 0.01) { const nx = input.px / innerWidth - 0.5, ny = 0.5 - input.py / innerHeight, dz = 2.6 - (depthZ(input.depth) - 0.8) * 0.8; tmp2.set(nx * dz * 1.05, ny * dz * 0.62, -dz).applyQuaternion(cam.quaternion).add(cam.position); HT.lerp(tmp2, Math.min(1, carryW * 1.4)); if (carryW > 0.6) HP.lerp(HT, Math.min(1, dt * 14)); carryQ.copy(cam.quaternion).multiply(tmpQ.setFromAxisAngle(vX.set(1, 0, 0), -0.38)); }
   const flat = !!room?.flatHand, prev = HP.clone(); HP.lerp(HT, 1 - Math.pow(0.0005, dt)); HV.copy(HP).sub(prev).divideScalar(Math.max(dt, 1e-3));
-  hand.visible = input.present && !!R && !room?.noHand;
+  hand.visible = input.present && !!R && !room?.noHand && !(room.shelf && input.mode !== 'hand');
   // the instant a grab registers the hand tightens and flares, so you always know the game saw your fist
   if (input.grasp && !wasGrasp) pulse = 1; wasGrasp = input.grasp; pulse = Math.max(0, pulse - dt * 5); HM.emissiveIntensity = 1 + pulse * 0.9;
   // a hand the camera has lost leaves a mark where it went, so you know which way to bring it back
@@ -410,7 +410,7 @@ export const E = {
   },
 };
 function nudge() { const n = room?.nudge[E.stage]; if (!n) return; $('nudge').textContent = (input.mode === 'mouse' && n[2]) ? n[2] : n[1]; $('nudge').classList.add('on'); }
-function showCard(html) { const c = $('card'); c.innerHTML = html; c.classList.remove('off'); }
+function showCard(html) { const c = $('card'); c.innerHTML = html; c.classList.remove('off', 'front'); }
 
 /* ---------- rooms + hub ---------- */
 let ROOMS = [];
@@ -421,7 +421,7 @@ const KEEPER = { 'LB-01': { text: 'Ah. A visitor, at this hour. Show me your han
 const keeper = id => A.say('lobby', id, KEEPER[id], { label: 'The Shopkeeper', silent: true });
 // The card you can keep: every box, how long it took, how many times it killed you, how many hints you asked for.
 function resultCard() {
-  const sv = load(), c = document.createElement('canvas'), W = 1200, H = 630; c.width = W; c.height = H; const x = c.getContext('2d'), list = ROOMS.filter(r => !r.intro && !r.lid);
+  const sv = load(), c = document.createElement('canvas'), W = 1200, H = 630; c.width = W; c.height = H; const x = c.getContext('2d'), list = ROOMS.filter(r => !r.intro && !r.lid && !r.shelf);
   x.fillStyle = '#120d0a'; x.fillRect(0, 0, W, H); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(226,160,63,${Math.random() * 0.05})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
   x.strokeStyle = '#e2a03f'; x.lineWidth = 2; x.strokeRect(28, 28, W - 56, H - 56); x.strokeRect(38, 38, W - 76, H - 76);
   x.fillStyle = '#e2a03f'; x.font = '700 84px Georgia, serif'; x.textBaseline = 'alphabetic'; x.fillText('TANGAN', 84, 150); x.font = 'italic 26px Georgia, serif'; x.fillStyle = '#c9b48a'; x.fillText('opened by hand, at night', 88, 192);
@@ -443,15 +443,21 @@ function hub(first) {
   paused = false; $('exit').hidden = true; clearLabels();
   timers.forEach(clearTimeout); timers = []; A.stopMusic(); A.stopVoice(); R = null; room = null; E.stage = 'hub'; $('hint').hidden = true; $('nudge').classList.remove('on'); $('subs').classList.remove('on'); $('goal').classList.remove('on'); $('story').classList.remove('on');
   theme(HUBCSS); $('card').classList.remove('death');
-  { const sv0 = load(), mains = ROOMS.filter(r => !r.intro && !r.lid); if (mains.every(r => sv0.solved[r.id]) && sv0.ended !== 2) { sv0.ended = 2; save(sv0); E.stage = 'hub'; A.music('shop', 0.3, 'none'); keeper('LB-17'); return showResult(true); } }   // the first time every box is open, the game says so
-  const MAIN = ROOMS.filter(r => !r.secret && !r.intro && !r.lid), SECRET = ROOMS.find(r => r.secret), sv = load(), n = MAIN.filter(r => sv.solved[r.id]).length, all = n === MAIN.length, t = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  showCard(`<h1>TANGAN</h1><p class="tag">${SECRET && sv.solved[SECRET.id] ? 'Every box is open. The shop is yours.' : all ? 'The shelf is empty. There is one more box on the counter, and the shopkeeper says it is not his.' : n ? `${n} of ${MAIN.length} boxes opened. The shopkeeper is watching your hands.` : 'A shop that is only open at night. Three boxes on a shelf. Each one is a locked room.'}</p>
-    <div class="row shelf${ready() ? '' : ' nocam'}">${MAIN.map(r => `<button data-room="${r.id}" class="${sv.solved[r.id] ? 'done' : ''}">${r.title}<small>${sv.solved[r.id] ? 'opened \u00b7 ' + t(sv.solved[r.id]) : r.tag}</small></button>`).join('')}${SECRET ? (all ? `<button data-room="${SECRET.id}" class="sixth ${sv.solved[SECRET.id] ? 'done' : ''}">${SECRET.title}<small>${sv.solved[SECRET.id] ? 'opened \u00b7 ' + t(sv.solved[SECRET.id]) : SECRET.tag}</small></button>` : `<button class="locked" data-act="peek">\u00b7 \u00b7 \u00b7<small>${MAIN.length - n} to go</small></button>`) : ''}</div>
-    <div class="row"><button data-act="cam" class="${ready() ? 'ghost' : 'big'}" id="camBtn">${input.mode === 'hand' ? 'Camera is on' : 'Turn on your camera'}</button>${n ? '<button data-act="card" class="ghost">Your card</button>' : ''}<button data-act="tut" class="ghost"${ready() ? '' : ' hidden'} id="tutBtn">Show me how</button></div>
-    <p class="fine" id="status">${input.mode === 'hand' ? 'Sit an arm\u2019s length from the screen and pick a box.' : MOUSE_OK ? 'Test mode: the mouse is your hand. Hold to grab, \u2191 / \u2193 to reach in, keys 1\u20135 for fingers, Space for a second hand.' : 'TANGAN is played with your hands. Turn on your camera to pick up a box. Nothing is recorded or sent anywhere. If something frightens you it may keep one picture of your face in this tab, to show you; it is gone when you close it.'}</p>`);
+  const BOXES = ROOMS.filter(r => !r.intro && !r.lid && !r.shelf), MAIN = BOXES.filter(r => !r.secret), SECRET = BOXES.find(r => r.secret), sv = load(), n = MAIN.filter(r => sv.solved[r.id]).length, list = n === MAIN.length && SECRET ? [...MAIN, SECRET] : MAIN;
+  openShop(list.map(r => r.id));
+  if (BOXES.every(r => sv.solved[r.id]) && sv.ended !== 2) { sv.ended = 2; save(sv); A.music('shop', 0.3, 'none'); keeper('LB-17'); return showResult(true); }   // the first time every box is open, the game says so
+  showCard(`<h1 class="vh">TANGAN</h1><div id="boxes">${list.map(r => `<button data-room="${r.id}" data-name="${r.title}" data-font="${r.fonts[0].replace(/"/g, '')}" aria-label="${r.title}, ${sv.solved[r.id] ? 'opened' : 'not opened yet'}"></button>`).join('')}</div><p id="bname" aria-hidden="true"></p>
+    ${ready() ? `<nav><button data-act="tut" id="tutBtn">Show me how</button>${n ? '<button data-act="card">Your card</button>' : ''}</nav>` : ''}
+    <footer>${ready() ? '' : '<button data-act="cam" id="camBtn">Turn on your camera</button>'}<p id="status" role="status">${ready() ? 'Reach for a box' : 'Your camera stays on this computer. Contains jump scares and gore.'}</p></footer>`);
+  $('card').classList.add('front'); R.bind({ boxes: $('boxes'), name: $('bname'), foot: document.querySelector('.front footer'), line: ready() ? $('status') : null, lines: ['Reach for a box', 'Close your hand'] });
   A.skin({}); ['shopbell', 'scare', 'chime'].forEach(n => A.sample(n, null, 0));
   if (!first) { A.unlock(); A.sample('shopbell', null, 0.6); A.music('shop', 0.3, 'none'); const nw = n > (sv.heard || 0); if (nw) { sv.heard = n; save(sv); } keeper(nw ? ['LB-14', 'LB-15', 'LB-16'][Math.min(3, n) - 1] : 'LB-03'); }
-  else addEventListener('pointerdown', () => { if (E.stage === 'hub' && !R) { A.unlock(); A.music('shop', 0.3, 'none'); } }, { once: true });
+  else addEventListener('pointerdown', () => { if (E.stage === 'hub') { A.unlock(); A.music('shop', 0.3, 'none'); } }, { once: true });
+}
+function openShop(ids) {
+  room = ROOMS.find(r => r.shelf); E.scene = new THREE.Scene(); E.scene.background = new THREE.Color(room.pal[0]); E.scene.add(hand); handMat.color.set(room.hand[0]); handMat.emissive.set(room.hand[1]); applyLook(); applyStyle(room.handStyle);
+  post.uniforms.fade.value = 0; E.fade = 1; E.fadeRate = 1.6; E.lift = 0; E.view = null; E.snapTo = null; E.pin = null; E.danger = 0; A.stopTension(); trav = null; carryW = 0; held = null; jolt = 0; flash = 0; E.blinky = false; shotAt = []; E.shade(true); E.other.on = false; H2.g.removeFromParent(); E.clock = 0; idle = 0;
+  camBase.set(...room.cam.pos); lookBase.set(...room.cam.look); cam.position.copy(camBase); R = room.build(E, ids); E.stage = 'hub';
 }
 // a one-minute lesson that is also the first lock: open hand, closed hand, reach in
 let tutTimer = 0;
@@ -504,20 +510,20 @@ export function boot(rooms) {
     if (b.dataset.act === 'fake') return E.fakeCb?.();
     if (b.dataset.act === 'tut') return ready() ? tutorial(null) : null;
     if (b.dataset.act === 'skiptut') return tutorial.done();
-    if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { $('status').textContent = 'Turn on your camera first. The boxes only open for hands.'; $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } if (E.stage !== 'hub') return startRoom(b.dataset.room); return load().tut ? openBox(b.dataset.room) : tutorial(b.dataset.room); }
+    if (b.dataset.room) { resumeAt = b.dataset.at ? [b.dataset.at, +b.dataset.clock || 0] : null; if (!ready()) { R?.refuse?.(b.dataset.room); $('camBtn')?.classList.add('shake'); setTimeout(() => $('camBtn')?.classList.remove('shake'), 500); return; } if (E.stage !== 'hub') return startRoom(b.dataset.room); return load().tut ? openBox(b.dataset.room) : tutorial(b.dataset.room); }
     if (b.dataset.act === 'card') return showResult(false);
     if (b.dataset.act === 'peek') { if (TEST && ++peeks >= 3) { peeks = 0; const x = ROOMS.find(r => r.secret); if (x) startRoom(x.id); } else A.sfx.tap(); return; }
     if (b.dataset.act === 'resume') return resume();
     if (b.dataset.act === 'hub') return hub();
     if (b.dataset.act === 'cam' && input.mode !== 'hand') {
       b.disabled = true;
-      try { await initHands($('cam'), s => $('status').textContent = s); hub(true); $('status').textContent = 'Camera ready. Sit an arm\u2019s length from the screen and pick a box.'; }
+      try { await initHands($('cam'), s => $('status').textContent = s); hub(true); }
       catch (err) { b.disabled = false; const n = err?.name || ''; $('status').textContent = n === 'NotAllowedError' ? 'Camera access was blocked. Allow the camera for this site in your browser\u2019s address bar, then try again.' : n === 'NotFoundError' ? 'No camera was found. Plug one in, then try again.' : !navigator.mediaDevices ? 'This page cannot use a camera here. Open it over https in Chrome, Edge or Safari.' : 'The camera or hand tracking could not start. Check your connection and try again.'; }
     }
   });
   $('exit').addEventListener('click', askLeave);
-  addEventListener('keydown', e => { if (TEST && e.key === '6' && !R && E.stage === 'hub' && !document.querySelector('.lesson')) { const x = ROOMS.find(r => r.secret); if (x) { A.unlock(); startRoom(x.id); } }
-    if (e.key === 'Escape') { if (R) askLeave(); else if (tutorial.done && !$('card').classList.contains('off') && document.querySelector('.lesson')) tutorial.done(); } });
+  addEventListener('keydown', e => { if (TEST && e.key === '6' && E.stage === 'hub' && !document.querySelector('.lesson')) { const x = ROOMS.find(r => r.secret); if (x) { A.unlock(); startRoom(x.id); } }
+    if (e.key === 'Escape') { if (R && !room.shelf) askLeave(); else if (tutorial.done && !$('card').classList.contains('off') && document.querySelector('.lesson')) tutorial.done(); } });
   $('hint').addEventListener('click', () => { hintsUsed++; hintTier = Math.min(1, hintTier + ($('nudge').classList.contains('on') ? 1 : 0)); nudge(hintTier); idle = 0; });
   window.T3 = { get stage() { return E.stage; }, HP, input, E, face, get R() { return R; }, skip: () => R?.skip(), start: startRoom };
   let last = performance.now(), seen = 0, cal = false;
